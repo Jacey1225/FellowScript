@@ -24,6 +24,8 @@ All `/ask-ai` routes return a uniform `404` while the flag is off for the caller
 |---|---|---|
 | GET | `/ask-ai/{user_id}/chats` | The user's Ask AI chats, most recent first |
 | POST | `/ask-ai/{user_id}/chats` | New chat. `201`, or `409` `chat_limit` (the per-agent cap, 50 by default, now applies to the user's single default AI) |
+| PATCH | `/ask-ai/{user_id}/chats/{chat_id}` | Rename: body `{"title": "..."}`, returns the chat. Control characters are removed and whitespace collapsed; `422` with `detail.code` `invalid_title`, `title_empty` or `title_too_long` (limit `agent_chats.title_max_length`, 80; never truncated). Does not change `last_message_at` |
+| DELETE | `/ask-ai/{user_id}/chats/{chat_id}` | Permanently delete a chat with its messages and summary. `204`; `404` for an unknown, foreign, malformed or already deleted id. Frees a slot under the cap |
 | GET | `/ask-ai/{user_id}/messages?chat_id=` | History for one chat |
 | DELETE | `/ask-ai/{user_id}/messages/{message_id}` | Delete one message |
 | WS | `/ask-ai/ws/{user_id}?chat_id=` | Live chat |
@@ -32,6 +34,17 @@ All `/ask-ai` routes return a uniform `404` while the flag is off for the caller
 | DELETE | `/ask-ai/{user_id}/heartbeat/{heartbeat_id}` | Delete one |
 | POST | `/ask-ai/{user_id}/heartbeats/{heartbeat_id}/commit` | Fire now |
 | POST | `/ask-ai/{user_id}/summarize` | Session summary note |
+
+### Deleted chats and requests without a `chat_id`
+
+- A deleted chat stays deleted. Listing and creating never add a blank chat, so a user (including a new one) can have an empty list. The deterministic default chat is only created to hold legacy messages that have no chat id; deleting it removes those messages too.
+- Without `chat_id`, history and the socket use the default chat if it exists, else the most recent chat. With no chats, history is `{}` and the socket stays open; a chat is created (subject to the cap) on the first saved send. Verse Ask AI never creates a chat.
+- The socket re-checks the chat on every saved send. If the frame's `chat_id` no longer exists, or the chat is deleted while the reply is being generated, nothing is saved and the server sends `{"role": "error", "code": "chat_not_found", ...}` and keeps the socket open. A send without a `chat_id` whose chat was deleted moves to another chat; replies to such sends (and on connections that started with no chat) carry `chat_id: ""`. A send that cannot create a chat at the cap gets `code: "chat_limit"`. Connecting with a deleted or foreign `chat_id` still closes `4404`.
+- Deleted messages no longer count in the activity calendar.
+
+### Renaming and deleting chats (web and iOS)
+
+Each chat row offers Rename and Delete: an options menu on web (contacts list and thread-header popover), swipe, long-press and VoiceOver actions on iOS (Messages, the in-chat Chats sheet and the iPad panel). Delete always asks for confirmation. Lists and saved caches change only after the server confirms; a failure keeps what was there and shows an error. If the open chat is deleted, here or on another device, the thread moves to the most recent chat, or shows `No AI chats yet.` with `Start a chat` and no composer. A message rejected for a deleted chat is returned to the composer and is never resent automatically.
 
 ### Legacy compatibility shims
 

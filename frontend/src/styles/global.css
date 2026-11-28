@@ -4173,3 +4173,10 @@ button.shared-note-card:focus-visible { outline: 2px solid var(--gold); outline-
 .msg-link { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; word-break: break-all; cursor: pointer; }
 .msg-link:hover { text-decoration-thickness: 2px; }
 .msg-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 2px; }
+
+/* Ask AI chat rows: separate open and options buttons, both with visible focus. */
+.askai-row-btn:focus-visible,
+.askai-chat-menu-btn.ant-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}

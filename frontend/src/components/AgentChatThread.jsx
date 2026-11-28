@@ -2,10 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Input, Button, Typography, Spin, Divider } from 'antd';
 import {
   SendOutlined, ArrowLeftOutlined, BookOutlined,
-  EditOutlined, CloseOutlined, RobotOutlined,
+  EditOutlined, CloseOutlined, RobotOutlined, PlusOutlined,
 } from '@ant-design/icons';
 import { AgentMessage } from './RichText.jsx';
 import AgentChatSwitcher from './AgentChatSwitcher.jsx';
+import { CHAT_GONE_MESSAGE } from '../lib/agentChats.js';
 
 const { Text } = Typography;
 
@@ -14,6 +15,14 @@ function agentLabel(agent) {
   if (!agent?.role || agent.role.startsWith('You are a spiritual')) return 'Spiritual Guide';
   const firstLine = agent.role.split('\n').find(l => l.trim());
   return (firstLine || '').slice(0, 26) || 'Agent';
+}
+
+function EmptyIcon() {
+  return (
+    <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'rgba(255,198,26,0.07)', border: '1px solid rgba(255,255,255,0.108)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <RobotOutlined style={{ color: 'rgba(255,198,26,0.4)', fontSize: '1.1rem' }} />
+    </div>
+  );
 }
 
 // ── Agent chat thread ─────────────────────────────────────────────────────────
@@ -47,12 +56,26 @@ export default function AgentChatThread({ chatUi, agent, messages, user, onBack,
     setNotePickerOpen(false);
   };
 
+  // A send the server rejected comes back to an empty composer (never resent).
+  const draft = chatUi?.restoredDraft;
+  useEffect(() => {
+    if (!draft) return;
+    setText(prev => prev || draft.text);
+    chatUi.onDraftRestored?.();
+  }, [draft?.id]);
+
+  const emptyChats = !!chatUi?.chatEmpty;
+  const sendBlocked = !!chatUi?.sendBlocked;
+  const notice = chatUi && (chatUi.createChatError || chatUi.chatNotice || chatUi.historyError);
+  const refreshFailed = sendBlocked && !!chatUi?.chatsError;
+
   const handleSend = () => {
-    if (!text.trim()) return;
+    if (!text.trim() || sendBlocked) return;
     const fullContent = context.length
       ? `${text.trim()}\n\n[Context: ${context.join('; ')}]`
       : text.trim();
-    onSend(fullContent);
+    // Nothing was sent (no open socket or chat): keep what was typed.
+    if (onSend(fullContent) === false) return;
     setText('');
     setContext([]);
   };
@@ -71,10 +94,10 @@ export default function AgentChatThread({ chatUi, agent, messages, user, onBack,
         {chatUi && <AgentChatSwitcher chatUi={chatUi} agentName={agentLabel(agent)} />}
       </div>
 
-      {chatUi && (chatUi.createChatError || chatUi.historyError) && (
+      {notice && (
         <div role="status" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.35rem 1rem', fontSize: '0.72rem', fontFamily: 'inherit', color: 'rgba(242,242,242,0.75)', background: 'rgba(255,198,26,0.06)', borderBottom: '1px solid rgba(255,255,255,0.06)', flexShrink: 0 }}>
-          <span style={{ flex: 1 }}>{chatUi.createChatError || chatUi.historyError}</span>
-          {chatUi.historyError && !chatUi.createChatError && chatUi.historyError !== 'That chat is no longer available.' && (
+          <span style={{ flex: 1 }}>{notice}</span>
+          {chatUi.historyError && !chatUi.createChatError && !chatUi.chatNotice && chatUi.historyError !== CHAT_GONE_MESSAGE && (
             <Button size="small" type="text" onClick={chatUi.onRetryHistory} style={{ color: 'rgba(255,198,26,0.8)' }}>Try again</Button>
           )}
           <CloseOutlined aria-label="Dismiss" role="button" tabIndex={0} onClick={chatUi.onClearChatErrors}
@@ -83,6 +106,25 @@ export default function AgentChatThread({ chatUi, agent, messages, user, onBack,
         </div>
       )}
 
+      {refreshFailed && (
+        <div role="status" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.35rem 1rem', fontSize: '0.72rem', fontFamily: 'inherit', color: 'rgba(242,242,242,0.75)', borderBottom: '1px solid rgba(255,255,255,0.06)', flexShrink: 0 }}>
+          <span style={{ flex: 1 }}>Couldn&apos;t refresh. Showing saved chats.</span>
+          <Button size="small" type="text" onClick={() => chatUi.onRefreshChats()} style={{ color: 'rgba(255,198,26,0.8)' }}>Try again</Button>
+        </div>
+      )}
+
+      {emptyChats && (
+        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.7rem', padding: '1.2rem', textAlign: 'center' }}>
+          <EmptyIcon />
+          <Text style={{ fontSize: '0.75rem', color: 'rgba(242,242,242,0.6)', fontFamily: 'inherit' }}>No AI chats yet.</Text>
+          <Button icon={<PlusOutlined />} onClick={() => chatUi.onCreateChat()} loading={chatUi.creatingChat} disabled={chatUi.creatingChat}
+            style={{ minHeight: 44, background: 'linear-gradient(135deg, var(--gold-light), var(--gold) 60%, var(--gold-dim))', border: 'none', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 600, borderRadius: 999 }}>
+            Start a chat
+          </Button>
+        </div>
+      )}
+
+      {!emptyChats && (<>
       {/* Messages */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
         {chatUi?.historyLoading && messages.length === 0 && (
@@ -90,9 +132,7 @@ export default function AgentChatThread({ chatUi, agent, messages, user, onBack,
         )}
         {messages.length === 0 && !agentThinking && !(chatUi && (chatUi.historyLoading || chatUi.historyError)) && (
           <div style={{ textAlign: 'center', padding: '2.5rem 1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.7rem' }}>
-            <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'rgba(255,198,26,0.07)', border: '1px solid rgba(255,255,255,0.108)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <RobotOutlined style={{ color: 'rgba(255,198,26,0.4)', fontSize: '1.1rem' }} />
-            </div>
+            <EmptyIcon />
             <Text style={{ fontSize: '0.72rem', color: 'rgba(242,242,242,0.22)', fontFamily: 'inherit', fontStyle: 'italic' }}>
               {chatUi?.askAi ? 'Ask AI is ready. Ask anything.' : chatUi ? `Ask ${agentLabel(agent)} anything` : 'Your spiritual guide is ready. Ask anything.'}
             </Text>
@@ -187,8 +227,9 @@ export default function AgentChatThread({ chatUi, agent, messages, user, onBack,
           placeholder="Ask your spiritual guide…"
           style={{ flex: 1, borderRadius: 20, fontSize: '0.82rem' }}
         />
-        <Button type="primary" shape="circle" icon={<SendOutlined />} onClick={handleSend} disabled={!text.trim() || agentThinking} style={{ flexShrink: 0 }} />
+        <Button type="primary" shape="circle" icon={<SendOutlined />} onClick={handleSend} disabled={!text.trim() || agentThinking || sendBlocked} aria-label="Send" style={{ flexShrink: 0 }} />
       </div>
+      </>)}
     </div>
   );
 }

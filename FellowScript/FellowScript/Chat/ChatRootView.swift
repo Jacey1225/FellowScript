@@ -23,6 +23,7 @@ struct ChatRootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var exploreDestination: ExploreDestination?
     @StateObject private var vm: ChatViewModel
+    @StateObject private var askAiChatActions = AskAiChatActionModel()
     /// iPad workspace: hosted in the right panel (no big header/segments/own
     /// background, compact friends/groups list, thread opens inline).
     private let embedded: Bool
@@ -976,6 +977,7 @@ struct ChatRootView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isButton)
                         .accessibilityLabel("AI chat: \(chat.displayTitle)")
+                        .askAiChatRowActions(chat, model: askAiChatActions)
                 }
                 .listStyle(.plain)
                 .refreshable {
@@ -985,9 +987,18 @@ struct ChatRootView: View {
                 .contentMargins(.top, Theme.spacingSM, for: .scrollContent)
                 .contentMargins(.bottom, 110, for: .scrollContent)
                 .scrollTopEdgeFeather()
+                .animation(reduceMotion ? nil : .default, value: filteredAskAiChats.map(\.id))
                 .padding(.top, Theme.spacingLG)
             }
         }
+        // On the container, so it survives the list emptying.
+        .askAiChatActionsHost(askAiChatActions,
+            rename: { id, title in
+                try await vm.renameAskAiChat(id, title: title, userId: appState.currentUser?.user_id ?? "")
+            },
+            delete: { id in
+                try await vm.deleteAskAiChat(id, userId: appState.currentUser?.user_id ?? "")
+            })
     }
 
     @ViewBuilder
@@ -1045,6 +1056,10 @@ final class ChatViewModel: ObservableObject {
     /// True when the last Ask AI chat-list refresh threw; the cached list (if
     /// any) stays on screen and the UI shows a non-blocking retry banner.
     @Published var askAiRefreshFailed = false
+    // Bumped by a successful create/rename/delete so older list reads are dropped.
+    private var askAiGeneration = 0
+    private var mutatingAskAiChatIds = Set<String>()
+    var lastVisitedChats = AgentLastVisitedChatStore()
     @Published var isLoading  = true
     /// Bumped only when a contacts fetch succeeds (never for the cache-first
     /// render or a failed fetch). BadgeCountsStore seeds the unread baseline on it.
@@ -1178,7 +1193,9 @@ final class ChatViewModel: ObservableObject {
         }
 
         let askAi = capabilities.askAiEnabled
-        if askAi, let cached: [FSAgentChat] = await DiskCache.shared.load([FSAgentChat].self, forKey: "askAiChats:\(userId)") {
+        let askAiStart = askAiGeneration
+        if askAi, let cached: [FSAgentChat] = await DiskCache.shared.load([FSAgentChat].self, forKey: "askAiChats:\(userId)"),
+           askAiStart == askAiGeneration {
             askAiChats = cached
         }
 
@@ -1210,12 +1227,16 @@ final class ChatViewModel: ObservableObject {
         // Throw-not-fabricate / preserve-cache: only a proven success replaces
         // the Ask AI list; a failure keeps what is shown and flags the banner.
         if askAi {
-            if let fetchedChats = await askAiTask {
-                askAiChats = fetchedChats
-                askAiRefreshFailed = false
-                await DiskCache.shared.save(fetchedChats, forKey: "askAiChats:\(userId)")
-            } else {
-                askAiRefreshFailed = true
+            let result = await askAiTask
+            // Older than a local change: it must not bring a deleted chat back.
+            if askAiStart == askAiGeneration {
+                if let fetchedChats = result {
+                    askAiChats = fetchedChats
+                    askAiRefreshFailed = false
+                    await DiskCache.shared.save(fetchedChats, forKey: "askAiChats:\(userId)")
+                } else {
+                    askAiRefreshFailed = true
+                }
             }
         }
 
@@ -1241,6 +1262,7 @@ final class ChatViewModel: ObservableObject {
     func createAskAiChat(userId: String) async -> FSAgentChat? {
         do {
             let chat = try await service.createAgentChat(userId: userId, agentId: FSAgent.askAiId)
+            askAiGeneration += 1
             askAiChats.insert(chat, at: 0)
             await DiskCache.shared.save(askAiChats, forKey: "askAiChats:\(userId)")
             return chat
@@ -1248,6 +1270,58 @@ final class ChatViewModel: ObservableObject {
             agentError = (error as? LocalizedError)?.errorDescription ?? "Could not start a new chat."
             return nil
         }
+    }
+
+    // Rename / delete: the list, cache and last-visited chat change only after
+    // server success. Errors are thrown to the surface that asked.
+
+    func renameAskAiChat(_ chatId: String, title: String, userId: String) async throws {
+        guard !mutatingAskAiChatIds.contains(chatId) else { throw AgentChatMutationError.busy }
+        mutatingAskAiChatIds.insert(chatId)
+        defer { mutatingAskAiChatIds.remove(chatId) }
+        let renamed: FSAgentChat
+        do {
+            renamed = try await service.renameAgentChat(userId: userId, chatId: chatId, title: title)
+        } catch AgentChatMutationError.notFound {
+            await refreshAskAiChats(userId: userId)
+            throw AgentChatMutationError.notFound
+        }
+        askAiGeneration += 1
+        // Only a list holding this chat is written (never an unloaded one).
+        guard askAiChats.contains(where: { $0.id == chatId }) else { return }
+        askAiChats = askAiChats.map { $0.id == chatId ? $0.retitled(renamed.title) : $0 }
+        await DiskCache.shared.save(askAiChats, forKey: "askAiChats:\(userId)")
+    }
+
+    func deleteAskAiChat(_ chatId: String, userId: String) async throws {
+        guard !mutatingAskAiChatIds.contains(chatId) else { throw AgentChatMutationError.busy }
+        mutatingAskAiChatIds.insert(chatId)
+        defer { mutatingAskAiChatIds.remove(chatId) }
+        do {
+            try await service.deleteAgentChat(userId: userId, chatId: chatId)
+        } catch AgentChatMutationError.notFound {
+            await refreshAskAiChats(userId: userId)
+            throw AgentChatMutationError.notFound
+        }
+        askAiGeneration += 1
+        agentError = nil   // a slot is free
+        lastVisitedChats.remove(chatId, userId: userId, agentId: FSAgent.askAiId)
+        guard askAiChats.contains(where: { $0.id == chatId }) else { return }
+        askAiChats.removeAll { $0.id == chatId }
+        await DiskCache.shared.save(askAiChats, forKey: "askAiChats:\(userId)")
+    }
+
+    private func refreshAskAiChats(userId: String) async {
+        let generation = askAiGeneration
+        let fetched = try? await service.fetchAgentChats(userId: userId, agentId: FSAgent.askAiId)
+        guard generation == askAiGeneration else { return }
+        guard let fetched else {
+            askAiRefreshFailed = true
+            return
+        }
+        askAiChats = fetched
+        askAiRefreshFailed = false
+        await DiskCache.shared.save(fetched, forKey: "askAiChats:\(userId)")
     }
 
     func createAgent(role: String, userId: String) async {

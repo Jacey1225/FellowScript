@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { AskAiChatMenu, DeleteChatModal, RenameChatModal } from './AskAiChatActions.jsx';
 import JoinWithLinkModal from './JoinWithLinkModal.jsx';
 import { Field, RadioList } from './forms/index.js';
 import { formTheme } from '../lib/formTokens.js';
@@ -82,18 +83,13 @@ function AgentRow({ agent, active, onOpen }) {
 
 // ── Ask AI chat row (flag ask_ai_default_agent) ──────────────────────────────
 
-function AskAiChatRow({ chat, active, onOpen }) {
+function AskAiChatRow({ chat, active, onOpen, onRename, onDelete, mainRef, menuRef }) {
   const untitled = !(chat.title || '').trim();
+  // The open button and the options menu are siblings: no nested controls.
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-current={active ? 'true' : undefined}
-      onClick={onOpen}
-      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
       style={{
-        display: 'flex', alignItems: 'center', gap: '0.5rem', minHeight: 44,
-        padding: '0.35rem 0.8rem', cursor: 'pointer',
+        display: 'flex', alignItems: 'center',
         background: active ? 'rgba(255,198,26,0.12)' : 'transparent',
         borderLeft: `2px solid ${active ? 'var(--gold)' : 'transparent'}`,
         transition: 'background 0.15s, border-color 0.15s',
@@ -101,25 +97,41 @@ function AskAiChatRow({ chat, active, onOpen }) {
       onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'rgba(255,198,26,0.06)'; }}
       onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent'; }}
     >
-      <div style={{
-        width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
-        background: 'rgba(255,198,26,0.12)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        <RobotOutlined aria-hidden="true" style={{ color: 'var(--gold)', fontSize: '0.8rem' }} />
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{
-          fontFamily: "'Inter', sans-serif", fontSize: '0.72rem', overflow: 'hidden',
-          textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          color: untitled ? 'rgba(242,242,242,0.55)' : (active ? 'var(--parchment)' : 'rgba(242,242,242,0.75)'),
+      <button
+        type="button"
+        ref={mainRef}
+        className="askai-row-btn"
+        aria-current={active ? 'true' : undefined}
+        onClick={onOpen}
+        style={{
+          flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', minHeight: 44,
+          padding: '0.35rem 0.8rem', cursor: 'pointer', background: 'transparent', border: 'none',
+          textAlign: 'left', font: 'inherit', color: 'inherit',
+        }}
+      >
+        <span style={{
+          width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
+          background: 'rgba(255,198,26,0.12)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          {chatDisplayTitle(chat)}
-        </div>
-        <div style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.6rem', color: 'rgba(242,242,242,0.5)' }}>
-          {chatDateLabel(chatActivityIso(chat))}
-        </div>
-      </div>
+          <RobotOutlined aria-hidden="true" style={{ color: 'var(--gold)', fontSize: '0.8rem' }} />
+        </span>
+        <span style={{ display: 'block', flex: 1, minWidth: 0 }}>
+          <span style={{
+            display: 'block', fontFamily: "'Inter', sans-serif", fontSize: '0.72rem', overflow: 'hidden',
+            textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            color: untitled ? 'rgba(242,242,242,0.55)' : (active ? 'var(--parchment)' : 'rgba(242,242,242,0.75)'),
+          }}>
+            {chatDisplayTitle(chat)}
+          </span>
+          <span style={{ display: 'block', fontFamily: "'Inter', sans-serif", fontSize: '0.6rem', color: 'rgba(242,242,242,0.5)' }}>
+            {chatDateLabel(chatActivityIso(chat))}
+          </span>
+        </span>
+      </button>
+      {onRename && onDelete && (
+        <AskAiChatMenu chat={chat} onRename={onRename} onDelete={onDelete} buttonRef={menuRef} />
+      )}
     </div>
   );
 }
@@ -130,11 +142,38 @@ function AskAiSection({ askAi, collapsed, onToggle }) {
   const chats = askAi.chats || [];
   const loadingFirst = askAi.loading && chats.length === 0 && !askAi.error;
   const sorted = [...chats].sort((a, b) => String(chatActivityIso(b)).localeCompare(String(chatActivityIso(a))));
+  // Open rename/delete dialog: { type, chat, neighbors }. Lives here so it
+  // survives the row disappearing from the list.
+  const [dialog, setDialog] = useState(null);
+  const mainRefs = useRef(new Map());
+  const menuRefs = useRef(new Map());
+  const newChatRef = useRef(null);
+  const focusTimer = useRef(null);
+  useEffect(() => () => clearTimeout(focusTimer.current), []);
+
+  const openDialog = (type, chat) => {
+    const i = sorted.findIndex(c => c.id === chat.id);
+    setDialog({ type, chat, neighbors: [sorted[i + 1]?.id, sorted[i - 1]?.id].filter(Boolean) });
+  };
+  const closeDialog = (outcome) => {
+    const { type, chat, neighbors } = dialog;
+    setDialog(null);
+    // After the dialog has gone, return focus to a control that still exists.
+    focusTimer.current = setTimeout(() => {
+      const removed = outcome === 'gone' || (type === 'delete' && outcome === 'done');
+      const target = removed
+        ? neighbors.map(id => mainRefs.current.get(id)).find(Boolean)
+        : menuRefs.current.get(chat.id);
+      (target || newChatRef.current)?.focus();
+    }, 0);
+  };
+  const keepRef = (map, id) => (el) => { if (el) map.current.set(id, el); else map.current.delete(id); };
+  const canEdit = !!(askAi.onRenameChat && askAi.onDeleteChat);
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.55rem 0.8rem 0.25rem', borderTop: '1px solid rgba(255,255,255,0.048)', marginTop: '0.3rem' }}>
         <SectionToggle label="Ask AI" collapsed={collapsed} onToggle={onToggle} controlsId="contacts-askai-body" />
-        <Button type="text" size="small" icon={<PlusOutlined />} onClick={askAi.onNewChat}
+        <Button ref={newChatRef} type="text" size="small" icon={<PlusOutlined />} onClick={askAi.onNewChat}
           disabled={askAi.creating} aria-label="New AI chat" title="New AI chat"
           style={{ color: 'rgba(255,198,26,0.5)', padding: '0 3px', minHeight: 28 }} />
       </div>
@@ -170,9 +209,18 @@ function AskAiSection({ askAi, collapsed, onToggle }) {
             </div>
           )}
           {sorted.map(c => (
-            <AskAiChatRow key={c.id} chat={c} active={askAi.activeChatId === c.id} onOpen={() => askAi.onOpenChat(c.id)} />
+            <AskAiChatRow key={c.id} chat={c} active={askAi.activeChatId === c.id} onOpen={() => askAi.onOpenChat(c.id)}
+              onRename={canEdit ? (chat) => openDialog('rename', chat) : undefined}
+              onDelete={canEdit ? (chat) => openDialog('delete', chat) : undefined}
+              mainRef={keepRef(mainRefs, c.id)} menuRef={keepRef(menuRefs, c.id)} />
           ))}
         </div>
+      )}
+      {dialog?.type === 'rename' && (
+        <RenameChatModal key={dialog.chat.id} chat={dialog.chat} onSubmit={askAi.onRenameChat} onClose={closeDialog} />
+      )}
+      {dialog?.type === 'delete' && (
+        <DeleteChatModal key={dialog.chat.id} chat={dialog.chat} onSubmit={askAi.onDeleteChat} onClose={closeDialog} />
       )}
     </>
   );

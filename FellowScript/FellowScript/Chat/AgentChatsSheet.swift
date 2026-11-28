@@ -50,7 +50,14 @@ struct AgentChatsSheet: View {
     var onSelect: (String) -> Void
     var onNewChat: () -> Void
     var onRetry: () -> Void
+    /// Ask AI only: nil keeps legacy agent chats without rename/delete.
+    var actions: AskAiChatActionModel? = nil
+    var onRename: (String, String) async throws -> Void = { _, _ in }
+    var onDelete: (String) async throws -> Void = { _ in }
+    /// The open chat was deleted elsewhere while this sheet is in front.
+    var unavailableNotice: Binding<String?> = .constant(nil)
 
+    @StateObject private var noActions = AskAiChatActionModel()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -70,6 +77,18 @@ struct AgentChatsSheet: View {
             }
         }
         .preferredColorScheme(.dark)
+        // Attached inside the sheet, or the dialogs would not appear.
+        .askAiChatActionsHost(actions ?? noActions, rename: onRename, delete: onDelete)
+        .background(
+            Color.clear.alert("Chat Unavailable", isPresented: Binding(
+                get: { unavailableNotice.wrappedValue != nil },
+                set: { if !$0 { unavailableNotice.wrappedValue = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(unavailableNotice.wrappedValue ?? "")
+            }
+        )
     }
 
     private var titleRow: some View {
@@ -116,7 +135,7 @@ struct AgentChatsSheet: View {
             Spacer(minLength: 0)
         } else if chats.isEmpty {
             VStack(spacing: Theme.spacingSM) {
-                Text("No chats yet")
+                Text(actions == nil ? "No chats yet" : "No AI chats yet.")
                     .font(.inter(Theme.fontSM))
                     .foregroundColor(Theme.textSecondary)
                 PillButton(title: "Start a chat", action: onNewChat)
@@ -125,18 +144,22 @@ struct AgentChatsSheet: View {
             .padding(.top, Theme.spacingXL)
             Spacer(minLength: 0)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(chats) { chat in
-                        ChatRow(chat: chat, isActive: chat.id == activeChatId, reduceMotion: reduceMotion) {
-                            onSelect(chat.id)
-                        }
-                    }
+            // A List so rows support swipe actions.
+            List(chats) { chat in
+                ChatRow(chat: chat, isActive: chat.id == activeChatId, reduceMotion: reduceMotion) {
+                    onSelect(chat.id)
                 }
-                .padding(Theme.spacingMD)
-                .frame(maxWidth: 560)  // keep rows from stretching in wide iPad sheets
-                .frame(maxWidth: .infinity)
+                .askAiChatRowActions(chat, model: actions ?? noActions, enabled: actions != nil)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 4, leading: Theme.spacingMD, bottom: 4, trailing: Theme.spacingMD))
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.vertical, Theme.spacingSM, for: .scrollContent)
+            .animation(reduceMotion ? nil : .default, value: chats.map(\.id))
+            .frame(maxWidth: 560)  // keep rows from stretching in wide iPad sheets
+            .frame(maxWidth: .infinity)
         }
     }
 }

@@ -480,6 +480,24 @@ final class ThrowingTestDataService: DataServiceProtocol {
     var agentChatMessagesError: Error?
     private(set) var fetchAgentMessagesChatIds: [String] = []
 
+    // Rename/delete seams (task 20261127-ask-ai-chat-crud).
+    var renameAgentChatError: Error?
+    var deleteAgentChatError: Error?
+    private(set) var renamedAgentChats: [(id: String, title: String)] = []
+    private(set) var deletedAgentChatIds: [String] = []
+
+    func renameAgentChat(userId: String, chatId: String, title: String) async throws -> FSAgentChat {
+        if let renameAgentChatError { throw renameAgentChatError }
+        renamedAgentChats.append((chatId, title))
+        return FSAgentChat(id: chatId, title: title)
+    }
+
+    func deleteAgentChat(userId: String, chatId: String) async throws {
+        if let deleteAgentChatError { throw deleteAgentChatError }
+        deletedAgentChatIds.append(chatId)
+        agentChatsResult.removeAll { $0.id == chatId }
+    }
+
     func fetchAgentChats(userId: String, agentId: String) async throws -> [FSAgentChat] {
         if let agentChatsError { throw agentChatsError }
         return agentChatsResult

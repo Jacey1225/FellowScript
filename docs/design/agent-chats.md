@@ -35,5 +35,5 @@ The chat routes are gated by the `agent_chats` flag per user; with the flag off 
 |---|---|---|
 | GET | `/agent/{user_id}/{agent_id}/chats` | Chats for the agent, most recent first (`id`, `title`, `created_at`, `last_message_at`) |
 | POST | `/agent/{user_id}/{agent_id}/chats` | Create a chat (empty body). `201` with the new chat, `409` with `{"code":"chat_limit"}` at 50 chats, rate-limited |
-| GET | `/agent/{user_id}/{agent_id}/messages?chat_id=` | History for one chat. Without `chat_id` (flag on) the default chat is used; an unknown or foreign `chat_id` is `404` |
+| GET | `/agent/{user_id}/{agent_id}/messages?chat_id=` | History for one chat. Without `chat_id` (flag on) the default chat is used if it exists, else the most recent chat, else the result is empty; an unknown or foreign `chat_id` is `404` |
 | WS | `/agent/ws/{agent_id}/{user_id}?chat_id=` | Live chat. Outgoing frames are `{"content": text, "chat_id": id}` |

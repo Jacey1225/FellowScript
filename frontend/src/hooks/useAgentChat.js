@@ -4,8 +4,9 @@ import { API, WS_BASE } from '../config.js';
 import { handleBlockedResponse } from '../lib/upgradePrompt.js';
 import { compareTimestamps } from '../utils.js';
 import {
-  AgentChatHttpError, ASK_AI_AGENT, createChatErrorMessage, pickInitialChatId, readAskAiCache,
-  readLastChat, writeAskAiCache, writeLastChat,
+  AgentChatHttpError, ASK_AI_AGENT, ASK_AI_CHAT_LIMIT_MESSAGE, CHAT_DELETE_FAILED_MESSAGE, CHAT_GONE_MESSAGE,
+  CHAT_RENAME_FAILED_MESSAGE, chatTitleErrorMessage, createChatErrorMessage, pickInitialChatId, readAskAiCache,
+  readLastChat, removeLastChat, writeAskAiCache, writeLastChat,
 } from '../lib/agentChats.js';
 import { probeSession, markSessionEnded } from '../lib/sessionEnd.js';
 
@@ -47,6 +48,13 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
   const [historyLoading,       setHistoryLoading]       = useState(false);
   const [heartbeats,           setHeartbeats]           = useState([]);
   const [pendingNotifications, setPendingNotifications] = useState([]);
+  // Ask AI only: the thread has no chat at all (a successful, empty list).
+  const [threadEmpty,          setThreadEmptyState]     = useState(false);
+  // Ask AI only: the open chat was deleted elsewhere and no fallback is known yet.
+  const [sendBlocked,          setSendBlockedState]     = useState(false);
+  const [chatNotice,           setChatNotice]           = useState(null);
+  // { id, text } of a rejected send, for the composer to take back.
+  const [restoredDraft,        setRestoredDraft]        = useState(null);
   const agentWsRef     = useRef(null);
   const heartbeatsRef  = useRef([]);
   const firedTodayRef  = useRef(new Set());
@@ -62,6 +70,27 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
   const messageCacheRef = useRef(new Map());
   multiChatRef.current = multiChat;
   askAiRef.current = askAi;
+  const chatsRef          = useRef([]);
+  const agentWsKeyRef     = useRef(null);  // chat key of the current socket
+  const threadEmptyRef    = useRef(false);
+  const sendBlockedRef    = useRef(false);
+  const openSeqRef        = useRef(0);     // bumps whenever a thread is opened or closed
+  const goneRef           = useRef(new Set()); // deleted chats already handled
+  const mutatingRef       = useRef(new Set()); // chats with a rename/delete in flight
+  const lastSentRef       = useRef(new Map()); // per chat: the not-yet-answered send
+  const draftSeqRef       = useRef(0);
+  const chatGoneRef       = useRef(null);  // handleChatGone, for the socket callbacks
+  const refreshChatsRef   = useRef(null);
+
+  // The list and its ref move together so callbacks can read it immediately.
+  const commitChats = useCallback((next) => {
+    const list = typeof next === 'function' ? next(chatsRef.current) : next;
+    chatsRef.current = list;
+    setChats(list);
+    return list;
+  }, []);
+  const setThreadEmpty = useCallback((on) => { threadEmptyRef.current = on; setThreadEmptyState(on); }, []);
+  const setSendBlocked = useCallback((on) => { sendBlockedRef.current = on; setSendBlockedState(on); }, []);
 
   // Base URL for one assistant's HTTP routes. Ask AI ignores agentId.
   const agentBase = useCallback((agentId) => (
@@ -222,8 +251,26 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
 
   // ── WebSocket ─────────────────────────────────────────────────────────────
 
+  // A send the server rejected was not saved: remove its bubble and offer the
+  // text back to the composer. Never resent automatically.
+  const restoreDraft = useCallback((chatKey) => {
+    const sent = lastSentRef.current.get(chatKey);
+    if (!sent) return;
+    lastSentRef.current.delete(chatKey);
+    setAgentMessages(prev => prev.filter(m => m !== sent.bubble));
+    setRestoredDraft({ id: ++draftSeqRef.current, text: sent.content });
+  }, []);
+
+  // Closed on purpose: the ref is cleared first so onclose never probes.
+  const disconnectAgentWS = useCallback(() => {
+    const ws = agentWsRef.current;
+    agentWsRef.current = null;
+    agentWsKeyRef.current = null;
+    if (ws) ws.close();
+  }, []);
+
   const connectAgentWS = useCallback((agentId, chatId) => {
-    if (agentWsRef.current) agentWsRef.current.close();
+    disconnectAgentWS();
     const key = chatId || LEGACY_CHAT_KEY;
     const qs = chatId ? `?chat_id=${encodeURIComponent(chatId)}` : '';
     const wsPath = askAiRef.current
@@ -231,12 +278,29 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
       : `/agent/ws/${agentId}/${user.user_id}`;
     const ws = new WebSocket(`${WS_BASE}${wsPath}${qs}`);
     agentWsRef.current = ws;
+    agentWsKeyRef.current = key;
     ws.onmessage = (e) => {
+      if (agentWsRef.current !== ws) return; // replaced socket
       try {
         const data = JSON.parse(e.data);
+        // Coded error frames are state changes, never chat bubbles. Keyed on
+        // `code`: chat_id may be "" for a send without one.
+        if (askAiRef.current && data.role === 'error' && data.code === 'chat_not_found') {
+          setPending(key, false);
+          restoreDraft(key);
+          chatGoneRef.current?.(data.chat_id || key);
+          return;
+        }
+        if (askAiRef.current && data.role === 'error' && data.code === 'chat_limit') {
+          setPending(key, false);
+          restoreDraft(key);
+          setCreateChatError(ASK_AI_CHAT_LIMIT_MESSAGE);
+          return;
+        }
         // A frame tagged for another chat never touches this transcript.
         if (multiChatRef.current && data.chat_id && data.chat_id !== key) return;
         setPending(key, false);
+        lastSentRef.current.delete(key);
         setAgentMessages(prev => [...prev, {
           text:      data.content,
           mine:      false,
@@ -249,21 +313,26 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
         console.error('Failed to parse incoming agent WS message:', err);
       }
     };
-    ws.onclose = () => {
+    ws.onclose = (e) => {
+      // A replaced socket must not clear a newer socket's state for this chat.
+      if (agentWsRef.current !== ws) {
+        if (agentWsKeyRef.current !== key) setPending(key, false);
+        return;
+      }
       setPending(key, false);
-      // No reconnect here. If the socket was not closed on purpose (the ref
-      // still points at it), check whether the session ended so the user sees
-      // the global "Your session ended" banner instead of a silent dead chat.
-      if (agentWsRef.current !== ws) return;
+      // 4404: the chat was deleted (here or on another device).
+      if (askAiRef.current && chatId && e?.code === 4404) {
+        chatGoneRef.current?.(chatId);
+        return;
+      }
+      // No reconnect here. The socket was not closed on purpose, so check
+      // whether the session ended so the user sees the global "Your session
+      // ended" banner instead of a silent dead chat.
       probeSession(user.user_id).then((state) => {
         if (state === 'ended') markSessionEnded();
       });
     };
-  }, [user, setPending]);
-
-  const disconnectAgentWS = useCallback(() => {
-    if (agentWsRef.current) { agentWsRef.current.close(); agentWsRef.current = null; }
-  }, []);
+  }, [user, setPending, disconnectAgentWS, restoreDraft]);
 
   // ── Chats (flag agent_chats) ──────────────────────────────────────────────
 
@@ -307,51 +376,153 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
     }
   }, [user, agentBase]);
 
-  const activateChat = useCallback(async (agent, chatId) => {
-    activeChatRef.current = chatId;
-    setActiveChatId(chatId);
-    if (chatId) writeLastChat(user.user_id, agent.id, chatId);
-    setAgentMessages(messageCacheRef.current.get(chatId || LEGACY_CHAT_KEY) || []);
-    connectAgentWS(agent.id, chatId);
-    return loadHistory(agent.id, chatId);
-  }, [user, connectAgentWS, loadHistory]);
-
-  // Re-fetch the list. A failed refresh keeps the existing list and sets
-  // chatsError; it never blanks or fabricates chats. Returns the list or null.
-  const refreshChats = useCallback(async (agent) => {
+  // Fetch and apply the list. A failed load keeps the existing list and sets
+  // chatsError; it never blanks or fabricates chats. status: 'ok' | 'error' |
+  // 'stale' (superseded by a newer load or a mutation) | 'skip'.
+  const loadChatList = useCallback(async (agent) => {
     const ask = askAiRef.current;
     const target = ask ? ASK_AI_AGENT : (agent || activeAgentRef.current);
-    if (!user || !target) return null;
+    if (!user || !target) return { status: 'skip' };
     const seq = ++chatsSeqRef.current;
     setChatsLoading(true);
     try {
       const list = await fetchChatList(target.id);
       // Ask AI's list is not tied to an open thread, so only the sequence guard applies.
-      if (seq !== chatsSeqRef.current || (!ask && activeAgentRef.current?.id !== target.id)) return null;
+      if (seq !== chatsSeqRef.current || (!ask && activeAgentRef.current?.id !== target.id)) return { status: 'stale' };
       if (ask) writeAskAiCache(user.user_id, list);
-      setChats(list);
+      commitChats(list);
       setChatsLoaded(true);
       setChatsError(null);
       setChatsLoading(false);
-      return list;
+      return { status: 'ok', list };
     } catch (err) {
-      if (seq !== chatsSeqRef.current) return null;
+      if (seq !== chatsSeqRef.current) return { status: 'stale' };
       console.error('Failed to load agent chats:', err);
       // Ask AI: with nothing on screen yet, fall back to the last saved list
       // (flagged by chatsError) rather than showing a failed load as empty.
-      if (ask) setChats(prev => (prev.length ? prev : readAskAiCache(user.user_id)));
+      if (ask) commitChats(prev => (prev.length ? prev : readAskAiCache(user.user_id)));
       setChatsError("Couldn't load chats");
       setChatsLoading(false);
-      return null;
+      return { status: 'error' };
     }
-  }, [user, fetchChatList]);
+  }, [user, fetchChatList, commitChats]);
+
+  // Same, retried while superseded, for callers that must have an answer.
+  const loadChatListSettled = useCallback(async (agent, stillWanted) => {
+    let result = await loadChatList(agent);
+    for (let i = 0; i < 2 && result.status === 'stale' && stillWanted(); i += 1) {
+      result = await loadChatList(agent);
+    }
+    return result;
+  }, [loadChatList]);
+
+  const activateChat = useCallback(async (agent, chatId) => {
+    activeChatRef.current = chatId;
+    setActiveChatId(chatId);
+    setThreadEmpty(false);
+    setSendBlocked(false);
+    if (chatId) {
+      goneRef.current.delete(chatId);
+      writeLastChat(user.user_id, agent.id, chatId);
+    }
+    setAgentMessages(messageCacheRef.current.get(chatId || LEGACY_CHAT_KEY) || []);
+    connectAgentWS(agent.id, chatId);
+    const result = await loadHistory(agent.id, chatId);
+    if (result === 'not_found' && askAiRef.current) await chatGoneRef.current?.(chatId);
+    return result;
+  }, [user, connectAgentWS, loadHistory, setThreadEmpty, setSendBlocked]);
+
+  // Open thread with no chat: no socket, no chat_id-less request, no auto-create.
+  const enterEmptyState = useCallback(() => {
+    disconnectAgentWS();
+    historySeqRef.current += 1;
+    activeChatRef.current = null;
+    setActiveChatId(null);
+    setAgentMessages([]);
+    setHistoryError(null);
+    setHistoryLoading(false);
+    setSendBlocked(false);
+    setThreadEmpty(true);
+  }, [disconnectAgentWS, setSendBlocked, setThreadEmpty]);
+
+  // Drop everything held for a chat that no longer exists.
+  const forgetChat = useCallback((chatId) => {
+    if (!chatId) return;
+    messageCacheRef.current.delete(chatId);
+    lastSentRef.current.delete(chatId);
+    setPending(chatId, false);
+    removeLastChat(user.user_id, ASK_AI_AGENT.id, chatId);
+  }, [user, setPending]);
+
+  // Ask AI: the open chat turned out to be deleted (error frame, close 4404,
+  // history 404, or a list without it). Only a successful list decides where to
+  // go next. `chatId` is '' for the no-chat_id connection.
+  const handleChatGone = useCallback(async (chatId, knownList = null) => {
+    const id = chatId || '';
+    const agent = activeAgentRef.current;
+    const isActive = () => (activeChatRef.current || '') === id;
+    if (!agent || !isActive()) {
+      if (!knownList) await refreshChatsRef.current?.();
+      return;
+    }
+    if (goneRef.current.has(id)) return;
+    goneRef.current.add(id);
+    const opened = openSeqRef.current;
+    const stillWanted = () => openSeqRef.current === opened && isActive();
+    setPending(id, false);
+    disconnectAgentWS();
+    historySeqRef.current += 1;
+    setHistoryLoading(false);
+    setHistoryError(null);
+    setSendBlocked(true);
+    setChatNotice(CHAT_GONE_MESSAGE);
+    let list = knownList;
+    if (!list) {
+      const result = await loadChatListSettled(agent, stillWanted);
+      if (result.status !== 'ok') { goneRef.current.delete(id); return; }
+      list = result.list;
+    }
+    // Still listed (or the no-chat connection): do not remember it as gone.
+    if (!id || list.some(c => c.id === id)) goneRef.current.delete(id);
+    // A chat the server lists but rejects is left blocked: no reconnect loop.
+    if (!stillWanted() || (id && list.some(c => c.id === id))) return;
+    forgetChat(id);
+    if (list.length) await activateChat(agent, list[0].id);
+    else enterEmptyState();
+  }, [setPending, disconnectAgentWS, setSendBlocked, loadChatListSettled, forgetChat, activateChat, enterEmptyState]);
+  chatGoneRef.current = handleChatGone;
+
+  // Re-fetch the list. Returns the list, or null when it did not apply.
+  const refreshChats = useCallback(async (agent) => {
+    const result = await loadChatList(agent);
+    if (result.status !== 'ok') return null;
+    const { list } = result;
+    const open = activeAgentRef.current;
+    if (!askAiRef.current || !open) return list;
+    // Bring the open thread in line with the list just received.
+    const active = activeChatRef.current;
+    if (active) {
+      if (mutatingRef.current.has(active)) return list;
+      if (!list.some(c => c.id === active)) handleChatGone(active, list);
+      else if (sendBlockedRef.current) activateChat(open, active);
+    } else if (sendBlockedRef.current) {
+      handleChatGone('', list);
+    } else if (threadEmptyRef.current) {
+      if (list.length) activateChat(open, list[0].id);
+    } else if (!list.length && agentWsRef.current) {
+      enterEmptyState();
+    }
+    return list;
+  }, [loadChatList, handleChatGone, activateChat, enterEmptyState]);
+  refreshChatsRef.current = refreshChats;
 
   const selectChat = useCallback(async (chatId) => {
     const agent = activeAgentRef.current;
-    if (!agent || !chatId || chatId === activeChatRef.current) return;
+    if (!agent || !chatId || (chatId === activeChatRef.current && !sendBlockedRef.current)) return;
     setCreateChatError(null);
+    setChatNotice(null);
     const result = await activateChat(agent, chatId);
-    if (result === 'not_found') {
+    if (result === 'not_found' && !askAiRef.current) {
       // Foreign/unknown chat: say so, refetch, fall back (never a fallback by the server).
       setHistoryError('That chat is no longer available.');
       const list = await refreshChats(agent);
@@ -382,12 +553,17 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
       const chat = await res.json();
       if (!ask && activeAgentRef.current?.id !== agent.id) return null;
       if (ask && !activeAgentRef.current) { activeAgentRef.current = agent; setActiveAgent(agent); }
-      setChats(prev => {
-        const next = [chat, ...prev.filter(c => c.id !== chat.id)];
-        if (ask) writeAskAiCache(user.user_id, next);
-        return next;
-      });
+      // A list fetch that started before this create must not drop the new chat.
+      chatsSeqRef.current += 1;
+      setChatsLoading(false);
+      const next = commitChats(prev => [chat, ...prev.filter(c => c.id !== chat.id)]);
+      if (ask) writeAskAiCache(user.user_id, next);
+      setThreadEmpty(false);
+      setSendBlocked(false);
+      setChatNotice(null);
       messageCacheRef.current.set(chat.id, []);
+      historySeqRef.current += 1;
+      setHistoryLoading(false);
       setHistoryError(null);
       activeChatRef.current = chat.id;
       setActiveChatId(chat.id);
@@ -403,7 +579,79 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
     } finally {
       setCreatingChat(false);
     }
-  }, [user, creatingChat, connectAgentWS, agentBase]);
+  }, [user, creatingChat, connectAgentWS, agentBase, commitChats, setThreadEmpty, setSendBlocked]);
+
+  // ── Rename / delete (Ask AI) ──────────────────────────────────────────────
+  // Nothing changes locally until the server confirms. Both resolve
+  // { ok: true } or { ok: false, reason, message }; reason is 'not_found',
+  // 'invalid', 'error' or 'busy' (a change to this chat is already running).
+
+  const mutateChat = useCallback(async (chatId, init, failedMessage, onSuccess) => {
+    if (!user || !chatId) return { ok: false, reason: 'error', message: failedMessage };
+    if (mutatingRef.current.has(chatId)) return { ok: false, reason: 'busy', message: null };
+    mutatingRef.current.add(chatId);
+    let notFound = false;
+    try {
+      const res = await fetch(`${agentBase(ASK_AI_AGENT.id)}/chats/${encodeURIComponent(chatId)}`, init);
+      if (res.status === 404) {
+        notFound = true;
+        return { ok: false, reason: 'not_found', message: CHAT_GONE_MESSAGE };
+      }
+      if (res.status === 422) {
+        let detail = null;
+        try { detail = (await res.json())?.detail; } catch { /* no body */ }
+        return { ok: false, reason: 'invalid', message: chatTitleErrorMessage(detail?.code, detail?.max_length) };
+      }
+      if (!res.ok) throw new AgentChatHttpError(res.status);
+      await onSuccess(res);
+      return { ok: true };
+    } catch (err) {
+      console.error('Failed to change agent chat:', err);
+      return { ok: false, reason: 'error', message: failedMessage };
+    } finally {
+      mutatingRef.current.delete(chatId);
+      if (notFound) refreshChats();
+    }
+  }, [user, agentBase, refreshChats]);
+
+  // Applies a confirmed list change and discards list fetches started before it.
+  const applyChatMutation = useCallback((change) => {
+    chatsSeqRef.current += 1;
+    setChatsLoading(false);
+    const next = commitChats(change);
+    writeAskAiCache(user.user_id, next);
+    return next;
+  }, [user, commitChats]);
+
+  const renameChat = useCallback((chatId, title) => mutateChat(
+    chatId,
+    { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) },
+    CHAT_RENAME_FAILED_MESSAGE,
+    async (res) => {
+      const chat = await res.json();
+      if (typeof chat?.title !== 'string') throw new Error('Rename returned no chat');
+      applyChatMutation(prev => prev.map(c => (c.id === chatId ? { ...c, ...chat, id: chatId } : c)));
+    },
+  ), [mutateChat, applyChatMutation]);
+
+  const deleteChat = useCallback((chatId) => mutateChat(
+    chatId,
+    { method: 'DELETE' },
+    CHAT_DELETE_FAILED_MESSAGE,
+    () => {
+      const next = applyChatMutation(prev => prev.filter(c => c.id !== chatId));
+      setCreateChatError(null); // a slot is free
+      goneRef.current.add(chatId);
+      forgetChat(chatId);
+      // Judged now, not at click time. A closed thread opens and connects nothing.
+      const agent = activeAgentRef.current;
+      if (!agent || activeChatRef.current !== chatId) return;
+      setChatNotice(null);
+      disconnectAgentWS();
+      if (next.length) activateChat(agent, next[0].id);
+      else enterEmptyState();
+    },
+  ), [mutateChat, applyChatMutation, forgetChat, disconnectAgentWS, activateChat, enterEmptyState]);
 
   const retryHistory = useCallback(() => {
     const agent = activeAgentRef.current;
@@ -413,17 +661,25 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
   const clearChatErrors = useCallback(() => {
     setCreateChatError(null);
     setHistoryError(null);
+    setChatNotice(null);
   }, []);
 
   const resetChatState = useCallback(() => {
     chatsSeqRef.current += 1;
     historySeqRef.current += 1;
+    openSeqRef.current += 1;
     activeChatRef.current = null;
     messageCacheRef.current = new Map();
+    goneRef.current = new Set();
+    lastSentRef.current = new Map();
+    setThreadEmpty(false);
+    setSendBlocked(false);
+    setChatNotice(null);
+    setRestoredDraft(null);
     // Ask AI's chat list outlives any one open thread (it is the Messages
     // section), so only the per-thread state resets there.
     if (!askAiRef.current) {
-      setChats([]);
+      commitChats([]);
       setChatsLoaded(false);
       setChatsError(null);
     }
@@ -432,7 +688,7 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
     setCreateChatError(null);
     setHistoryError(null);
     setHistoryLoading(false);
-  }, []);
+  }, [commitChats, setThreadEmpty, setSendBlocked]);
 
   // ── Open / close ──────────────────────────────────────────────────────────
 
@@ -458,17 +714,30 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
       return;
     }
 
-    const list = await refreshChats(agent);
-    if (activeAgentRef.current?.id !== agent.id) return;
-    if (list === null) {
+    const ask = askAiRef.current;
+    // Ask AI: an old socket must not take sends while the list loads.
+    if (ask) disconnectAgentWS();
+    const opened = openSeqRef.current;
+    // Something else (a create, a newer open) may take over while this waits.
+    const superseded = () => ask && (openSeqRef.current !== opened || !!activeChatRef.current);
+    const result = ask
+      ? await loadChatListSettled(agent, () => !superseded())
+      : await loadChatList(agent);
+    if (activeAgentRef.current?.id !== agent.id || superseded()) return;
+    if (result.status !== 'ok') {
       // List failed: chatsError is set. Absent chat_id is the server's default
       // chat, so history and sends still work without inventing a chat.
       await activateChat(agent, null);
       return;
     }
+    const { list } = result;
+    if (ask && !list.length) {
+      enterEmptyState();
+      return { empty: true };
+    }
     const wanted = preferredChatId && list.some(c => c.id === preferredChatId) ? preferredChatId : null;
     await activateChat(agent, wanted || pickInitialChatId(list, readLastChat(user.user_id, agent.id)));
-  }, [user, resetChatState, refreshChats, activateChat, connectAgentWS]);
+  }, [user, resetChatState, loadChatList, loadChatListSettled, activateChat, enterEmptyState, disconnectAgentWS, connectAgentWS]);
 
   const closeAgentChat = useCallback(() => {
     activeAgentRef.current = null;
@@ -480,16 +749,21 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
 
   // ── Send ──────────────────────────────────────────────────────────────────
 
+  // Returns false when nothing was sent, so the composer keeps its text.
   const sendAgentMessage = useCallback((content) => {
-    if (!agentWsRef.current || agentWsRef.current.readyState !== 1) return;
+    if (!agentWsRef.current || agentWsRef.current.readyState !== 1) return false;
+    if (sendBlockedRef.current || threadEmptyRef.current) return false;
     const chatId = multiChatRef.current ? activeChatRef.current : null;
     const frame = chatId ? { content, chat_id: chatId } : { content };
     agentWsRef.current.send(JSON.stringify(frame));
-    setAgentMessages(prev => [...prev, {
-      text: content, mine: true, timestamp: new Date().toISOString(), sender: '',
-    }]);
+    const bubble = { text: content, mine: true, timestamp: new Date().toISOString(), sender: '' };
+    lastSentRef.current.set(chatId || LEGACY_CHAT_KEY, { content, bubble });
+    setAgentMessages(prev => [...prev, bubble]);
     setPending(chatId || LEGACY_CHAT_KEY, true);
+    return true;
   }, [setPending]);
+
+  const clearRestoredDraft = useCallback(() => setRestoredDraft(null), []);
 
   // ── CRUD ──────────────────────────────────────────────────────────────────
 
@@ -641,5 +915,6 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
     heartbeats, pendingNotifications,
     loadAgents, loadHeartbeats, openAgentChat, closeAgentChat, sendAgentMessage,
     createAgent, updateAgent, deleteAgent, addHeartbeat, summarizeSession,
+    renameChat, deleteChat, chatEmpty: threadEmpty, sendBlocked, chatNotice, restoredDraft, clearRestoredDraft,
   };
 }

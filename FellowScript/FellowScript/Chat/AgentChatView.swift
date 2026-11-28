@@ -38,6 +38,11 @@ struct AgentLastVisitedChatStore {
     func set(_ chatId: String, userId: String, agentId: String) {
         defaults.set(chatId, forKey: key(userId, agentId))
     }
+    /// Forgets the stored chat, only if it is `chatId`.
+    func remove(_ chatId: String, userId: String, agentId: String) {
+        guard self.chatId(userId: userId, agentId: agentId) == chatId else { return }
+        defaults.removeObject(forKey: key(userId, agentId))
+    }
 }
 
 // ── ViewModel (WebSocket + history) ──────────────────────────────────────────
@@ -58,6 +63,22 @@ final class AgentChatViewModel: ObservableObject {
     /// Surfaced as the "Couldn't Start Chat" alert.
     @Published var createChatError: String? = nil
     private(set) var chatsEnabled = false
+    // Ask AI rename/delete (and a chat deleted elsewhere).
+    /// A successful list was empty: no socket, no composer, no auto-create.
+    @Published private(set) var hasNoChats = false
+    /// The open chat is gone and no fallback is known yet.
+    @Published private(set) var isSendBlocked = false
+    /// "Chat Unavailable" alert.
+    @Published var chatUnavailableNotice: String? = nil
+    /// Text of a send the server rejected, for the composer to take back.
+    @Published var restoredDraft: String? = nil
+    private var isAskAi: Bool { agentId == FSAgent.askAiId }
+    private var hasLoadedChats = false
+    // Bumped by a successful create/rename/delete so older list fetches are dropped.
+    private var chatsGeneration = 0
+    private var mutatingChatIds = Set<String>()
+    private var handledGoneIds = Set<String>()
+    private var lastSent: [String: FSAgentMessage] = [:]
     // Chats with a send in flight; isThinking reflects the active chat only.
     private var pendingChats = Set<String>()
     private var service: DataServiceProtocol?
@@ -99,8 +120,22 @@ final class AgentChatViewModel: ObservableObject {
         self.agentId = agentId
         self.userId  = userId
         self.chatsEnabled = chatsEnabled
+        self.wsBase = service.wsBase
+        isDisconnecting = false
+        // A repeated load decides these again from a fresh list.
+        hasNoChats = false
+        isSendBlocked = false
         if chatsEnabled {
-            await loadChats()
+            var result = await fetchChatList()
+            if isAskAi {
+                // Superseded by a change made while loading: ask again.
+                if case .stale = result { result = await fetchChatList() }
+                if case .ok(let list) = result, list.isEmpty {
+                    enterEmptyState()
+                    return
+                }
+            }
+            if case .ok(let list) = result { pickActiveChat(from: list) }
             if activeChatId != nil {
                 await loadActiveHistory()
             } else {
@@ -109,30 +144,72 @@ final class AgentChatViewModel: ObservableObject {
                 // fabricated locally.
                 messages = (try? await service.fetchAgentMessages(userId: userId, agentId: agentId)) ?? []
             }
+            // The chat turned out to be gone: the fallback owns the socket.
+            if isAskAi && (isSendBlocked || hasNoChats || wsTask != nil) { return }
         } else {
             messages = (try? await service.fetchAgentMessages(userId: userId, agentId: agentId)) ?? []
         }
+        // The view may have gone away while this was loading.
+        guard !isDisconnecting else { return }
         connectWebSocket(wsBase: service.wsBase, agentId: agentId, userId: userId)
     }
 
-    /// Fetches the chat list and picks the active chat: the stored
-    /// last-visited id if it is still in the list, otherwise the most recent.
-    /// On failure the previously shown list is kept (preserve-cache).
-    func loadChats() async {
-        guard let service else { return }
+    private enum ChatListResult {
+        case ok([FSAgentChat]), failed, stale
+    }
+
+    /// Fetches and applies the list. On failure the previously shown list is
+    /// kept (preserve-cache). A result older than a local change is dropped.
+    private func fetchChatList() async -> ChatListResult {
+        guard let service else { return .failed }
+        let generation = chatsGeneration
         isLoadingChats = true
         chatsError = nil
         defer { isLoadingChats = false }
         do {
             let fetched = try await service.fetchAgentChats(userId: userId, agentId: agentId)
+            guard generation == chatsGeneration else { return .stale }
             chats = fetched
-            if activeChatId == nil || !fetched.contains(where: { $0.id == activeChatId }) {
-                let stored = lastVisited.chatId(userId: userId, agentId: agentId)
-                activeChatId = fetched.first(where: { $0.id == stored })?.id ?? fetched.first?.id
-                if let id = activeChatId { lastVisited.set(id, userId: userId, agentId: agentId) }
-            }
+            hasLoadedChats = true
+            return .ok(fetched)
         } catch {
+            guard generation == chatsGeneration else { return .stale }
             chatsError = "Couldn't load chats"
+            return .failed
+        }
+    }
+
+    /// The stored last-visited id if it is still in the list, otherwise the
+    /// most recent chat.
+    private func pickActiveChat(from list: [FSAgentChat]) {
+        if activeChatId == nil || !list.contains(where: { $0.id == activeChatId }) {
+            let stored = lastVisited.chatId(userId: userId, agentId: agentId)
+            activeChatId = list.first(where: { $0.id == stored })?.id ?? list.first?.id
+            if let id = activeChatId { lastVisited.set(id, userId: userId, agentId: agentId) }
+        }
+    }
+
+    /// Re-fetches the chat list and brings the open thread in line with it.
+    func loadChats() async {
+        guard case .ok(let list) = await fetchChatList() else { return }
+        guard isAskAi else {
+            pickActiveChat(from: list)
+            return
+        }
+        if let active = activeChatId {
+            if mutatingChatIds.contains(active) { return }
+            if !list.contains(where: { $0.id == active }) {
+                await chatGone(active, knownList: list)
+            } else if isSendBlocked {
+                await activate(active)
+            }
+        } else if isSendBlocked {
+            await chatGone("", knownList: list)
+        } else if list.isEmpty {
+            enterEmptyState()
+        } else {
+            let stored = lastVisited.chatId(userId: userId, agentId: agentId)
+            await activate(list.first(where: { $0.id == stored })?.id ?? list[0].id)
         }
     }
 
@@ -147,15 +224,113 @@ final class AgentChatViewModel: ObservableObject {
             messages = fetched
         } catch {
             guard activeChatId == chatId else { return }
+            // Ask AI: a list without this chat means it was deleted.
+            if isAskAi, case .ok(let list) = await fetchChatList(), !list.contains(where: { $0.id == chatId }) {
+                await chatGone(chatId, knownList: list)
+                return
+            }
+            guard activeChatId == chatId else { return }
             messages = []
             sendError = "Couldn't load this chat."
         }
         refreshThinking()
     }
 
+    /// Make `chatId` the open chat on a fresh socket (after a fallback).
+    private func activate(_ chatId: String) async {
+        activeChatId = chatId
+        lastVisited.set(chatId, userId: userId, agentId: agentId)
+        messages = []
+        isSendBlocked = false
+        hasNoChats = false
+        handledGoneIds.remove(chatId)
+        refreshThinking()
+        reconnectForActiveChat()
+        await loadActiveHistory()
+    }
+
+    private func reconnectForActiveChat() {
+        closeSocket()
+        // Never reconnect for a view that has gone away.
+        guard !isDisconnecting, !wsBase.isEmpty, !sessionEnded else { return }
+        reconnectAttempt = 0
+        connectWebSocket(wsBase: wsBase, agentId: agentId, userId: userId)
+    }
+
+    /// Intentional close: the task is dropped first, so its failure is ignored
+    /// and no reconnect follows.
+    private func closeSocket() {
+        reconnectTask?.cancel()
+        let task = wsTask
+        wsTask = nil
+        task?.cancel(with: .goingAway, reason: nil)
+        isConnected = true
+    }
+
+    private func enterEmptyState() {
+        closeSocket()
+        activeChatId = nil
+        messages = []
+        pendingChats.removeAll()
+        lastSent.removeAll()
+        isThinking = false
+        isSendBlocked = false
+        isLoadingHistory = false
+        hasNoChats = true
+    }
+
+    /// Drops everything held for a chat that no longer exists.
+    private func forgetChat(_ chatId: String) {
+        guard !chatId.isEmpty else { return }
+        pendingChats.remove(chatId)
+        lastSent[chatId] = nil
+        lastVisited.remove(chatId, userId: userId, agentId: agentId)
+    }
+
+    /// The open Ask AI chat turned out to be deleted. Only a successful list
+    /// decides where to go next. `chatId` is "" for a socket with no chat.
+    func chatGone(_ chatId: String, knownList: [FSAgentChat]? = nil) async {
+        guard isAskAi, (activeChatId ?? "") == chatId,
+              !mutatingChatIds.contains(chatId), !handledGoneIds.contains(chatId) else { return }
+        handledGoneIds.insert(chatId)
+        pendingChats.remove(chatId)
+        refreshThinking()
+        closeSocket()
+        isSendBlocked = true
+        chatUnavailableNotice = AskAiChatCopy.gone
+        let list: [FSAgentChat]
+        if let knownList {
+            list = knownList
+        } else {
+            var result = await fetchChatList()
+            if case .stale = result { result = await fetchChatList() }
+            guard case .ok(let fetched) = result else {
+                handledGoneIds.remove(chatId)
+                return
+            }
+            list = fetched
+        }
+        let stillListed = list.contains { $0.id == chatId }
+        if chatId.isEmpty || stillListed { handledGoneIds.remove(chatId) }
+        // A chat the server lists but rejects stays blocked: no reconnect loop.
+        guard (activeChatId ?? "") == chatId, !stillListed else { return }
+        forgetChat(chatId)
+        if let next = list.first {
+            await activate(next.id)
+        } else {
+            enterEmptyState()
+        }
+    }
+
     /// Switch to an existing chat from the Chats sheet.
     func selectChat(_ id: String) async {
-        guard chatsEnabled, id != activeChatId, chats.contains(where: { $0.id == id }) else { return }
+        guard chatsEnabled, id != activeChatId || isSendBlocked,
+              chats.contains(where: { $0.id == id }) else { return }
+        chatUnavailableNotice = nil
+        if isSendBlocked {
+            await activate(id)
+            return
+        }
         activeChatId = id
         lastVisited.set(id, userId: userId, agentId: agentId)
         messages = []
@@ -171,13 +346,92 @@ final class AgentChatViewModel: ObservableObject {
         defer { isCreatingChat = false }
         do {
             let chat = try await service.createAgentChat(userId: userId, agentId: agentId)
+            let needsSocket = hasNoChats || isSendBlocked
+            chatsGeneration += 1
             chats.insert(chat, at: 0)
             activeChatId = chat.id
             lastVisited.set(chat.id, userId: userId, agentId: agentId)
             messages = []
+            hasNoChats = false
+            isSendBlocked = false
+            chatUnavailableNotice = nil
             refreshThinking()
+            if needsSocket { reconnectForActiveChat() }
         } catch {
             createChatError = error.localizedDescription
+        }
+    }
+
+    // ── Rename / delete (Ask AI) ──────────────────────────────────────────────
+    // Lists, caches and the last-visited chat change only after server success.
+
+    func renameChat(_ chatId: String, title: String) async throws {
+        guard let service else { throw AppError.networkError(AskAiChatCopy.renameFailed) }
+        guard !mutatingChatIds.contains(chatId) else { throw AgentChatMutationError.busy }
+        mutatingChatIds.insert(chatId)
+        let renamed: FSAgentChat
+        do {
+            renamed = try await service.renameAgentChat(userId: userId, chatId: chatId, title: title)
+            mutatingChatIds.remove(chatId)
+        } catch {
+            mutatingChatIds.remove(chatId)
+            if error as? AgentChatMutationError == .notFound { await refreshAfterNotFound() }
+            throw error
+        }
+        chatsGeneration += 1
+        let apply: ([FSAgentChat]) -> [FSAgentChat] = { list in
+            list.map { $0.id == chatId ? $0.retitled(renamed.title) : $0 }
+        }
+        chats = apply(chats)
+        await updateAskAiCache(apply)
+    }
+
+    func deleteChat(_ chatId: String) async throws {
+        guard let service else { throw AppError.networkError(AskAiChatCopy.deleteFailed) }
+        guard !mutatingChatIds.contains(chatId) else { throw AgentChatMutationError.busy }
+        mutatingChatIds.insert(chatId)
+        do {
+            try await service.deleteAgentChat(userId: userId, chatId: chatId)
+        } catch {
+            mutatingChatIds.remove(chatId)
+            if error as? AgentChatMutationError == .notFound { await refreshAfterNotFound() }
+            throw error
+        }
+        defer { mutatingChatIds.remove(chatId) }
+        chatsGeneration += 1
+        createChatError = nil   // a slot is free
+        let apply: ([FSAgentChat]) -> [FSAgentChat] = { list in list.filter { $0.id != chatId } }
+        chats = apply(chats)
+        handledGoneIds.insert(chatId)
+        forgetChat(chatId)
+        await updateAskAiCache(apply)
+        // Judged now, not at tap time.
+        guard activeChatId == chatId else { return }
+        chatUnavailableNotice = nil
+        closeSocket()
+        guard !isDisconnecting else { return }
+        if let next = chats.first {
+            await activate(next.id)
+        } else {
+            enterEmptyState()
+        }
+    }
+
+    /// The surface that made the request shows its own notice.
+    private func refreshAfterNotFound() async {
+        await loadChats()
+        chatUnavailableNotice = nil
+    }
+
+    /// Writes the Ask AI list cache; a list that was never loaded is not
+    /// written over it (the cached copy is edited instead).
+    private func updateAskAiCache(_ apply: ([FSAgentChat]) -> [FSAgentChat]) async {
+        guard isAskAi else { return }
+        let key = "askAiChats:\(userId)"
+        if hasLoadedChats {
+            await DiskCache.shared.save(chats, forKey: key)
+        } else if let cached: [FSAgentChat] = await DiskCache.shared.load([FSAgentChat].self, forKey: key) {
+            await DiskCache.shared.save(apply(cached), forKey: key)
         }
     }
 
@@ -186,10 +440,12 @@ final class AgentChatViewModel: ObservableObject {
     }
 
     func sendMessage(text: String) {
-        guard !text.isEmpty && !isThinking else { return }
+        guard !text.isEmpty && !isThinking && !hasNoChats && !isSendBlocked else { return }
         let iso = ISO8601DateFormatter().string(from: Date())
-        messages.append(FSAgentMessage(id: UUID().uuidString, text: text, mine: true, timestamp: iso))
+        let outgoing = FSAgentMessage(id: UUID().uuidString, text: text, mine: true, timestamp: iso)
+        messages.append(outgoing)
         let sendChat = activeChatId
+        lastSent[sendChat ?? ""] = outgoing
         pendingChats.insert(sendChat ?? "")
         refreshThinking()
         var body = ["content": text]
@@ -216,6 +472,51 @@ final class AgentChatViewModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 30_000_000_000)
             if self?.pendingChats.remove(sendChat ?? "") != nil { self?.refreshThinking() }
         }
+    }
+
+    /// One incoming socket frame. Ask AI's coded error frames are state
+    /// changes keyed on `code` (chat_id may be ""), never chat bubbles.
+    func handleSocketText(_ text: String) {
+        guard let data = text.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        let frameChat = json["chat_id"] as? String
+        if isAskAi, json["role"] as? String == "error", let code = json["code"] as? String,
+           code == "chat_not_found" || code == "chat_limit" {
+            // One socket serves every chat here, so a tagged frame may be about
+            // a chat that is no longer on screen. "" means the active one.
+            let active = activeChatId ?? ""
+            let key = frameChat.flatMap { $0.isEmpty ? nil : $0 } ?? active
+            pendingChats.remove(key)
+            refreshThinking()
+            if key == active {
+                restoreDraft(key)
+            } else {
+                lastSent[key] = nil   // never put into another chat's composer
+            }
+            if code == "chat_limit" {
+                createChatError = AskAiChatCopy.chatLimit
+            } else if key == active {
+                Task { await self.chatGone(key) }
+            } else {
+                Task { await self.loadChats() }
+            }
+            return
+        }
+        guard let content = json["content"] as? String else { return }
+        let reply = FSAgentMessage(
+            id:        UUID().uuidString,
+            text:      content,
+            mine:      false,
+            timestamp: (json["timestamp"] as? String) ?? ISO8601DateFormatter().string(from: Date())
+        )
+        handleReply(reply, frameChat: frameChat)
+    }
+
+    /// The rejected send was not saved: drop its bubble and hand the text back.
+    private func restoreDraft(_ chatKey: String) {
+        guard let sent = lastSent.removeValue(forKey: chatKey) else { return }
+        messages.removeAll { $0.id == sent.id }
+        restoredDraft = sent.text
     }
 
     func disconnect() {
@@ -251,11 +552,10 @@ final class AgentChatViewModel: ObservableObject {
         // reconnectAttempt is reset instead in receiveLoop()'s `.success`
         // case, once a frame actually arrives and the connection is
         // confirmed genuinely live.
-        receiveLoop()
+        receiveLoop(on: wsTask)
     }
 
-    private func receiveLoop() {
-        let t = wsTask
+    private func receiveLoop(on t: URLSessionWebSocketTask?) {
         t?.receive { [weak self] result in
             guard let self else { return }
             switch result {
@@ -264,25 +564,17 @@ final class AgentChatViewModel: ObservableObject {
                 // this is the "genuinely fresh/successful connection" point,
                 // not merely a call to connectWebSocket(). Reset backoff here.
                 self.reconnectAttempt = 0
-                if case .string(let text) = msg,
-                   let data = text.data(using: .utf8),
-                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                   let content = json["content"] as? String {
-                    let reply = FSAgentMessage(
-                        id:        UUID().uuidString,
-                        text:      content,
-                        mine:      false,
-                        timestamp: (json["timestamp"] as? String) ?? ISO8601DateFormatter().string(from: Date())
-                    )
-                    let frameChat = json["chat_id"] as? String
+                if case .string(let text) = msg {
                     Task { @MainActor in
-                        self.handleReply(reply, frameChat: frameChat)
+                        // Frames from a replaced socket are ignored.
+                        guard self.wsTask === t else { return }
+                        self.handleSocketText(text)
                     }
                 }
                 // Keep listening regardless of whether this particular frame
                 // parsed — an unparseable frame (e.g. a control frame)
                 // shouldn't end the loop the same way a dropped connection does.
-                self.receiveLoop()
+                self.receiveLoop(on: t)
             case .failure:
                 // The task itself failed. This used to just return, silently
                 // ending the chat for the rest of the view's lifetime.
@@ -302,6 +594,7 @@ final class AgentChatViewModel: ObservableObject {
     func handleReply(_ reply: FSAgentMessage, frameChat: String?) {
         let target = frameChat ?? activeChatId
         pendingChats.remove(target ?? "")
+        lastSent[target ?? ""] = nil
         if frameChat == nil || frameChat == activeChatId || activeChatId == nil {
             messages.append(reply)
         }
@@ -323,8 +616,17 @@ final class AgentChatViewModel: ObservableObject {
             wsTask = nil
             isConnected = false
             sessionEnded = true
-        case .retry(let delay): scheduleReconnect(after: delay)
+        case .retry(let delay):
+            scheduleReconnect(after: delay)
+            // A deleted chat is rejected on every retry: check the list, and
+            // if it is gone move on (which cancels the backoff).
+            if isAskAi, let chatId = activeChatId { Task { await self.verifyChatStillExists(chatId) } }
         }
+    }
+
+    private func verifyChatStillExists(_ chatId: String) async {
+        guard case .ok(let list) = await fetchChatList(), !list.contains(where: { $0.id == chatId }) else { return }
+        await chatGone(chatId, knownList: list)
     }
 
     /// Manual Retry from the session-ended banner.
@@ -381,6 +683,7 @@ struct AgentChatView: View {
     @StateObject private var vm = AgentChatViewModel()
     @State private var inputText = ""
     @State private var showChatsSheet = false
+    @StateObject private var chatActions = AskAiChatActionModel()
     // Task 20260908-chat-scroll-to-bottom-on-open, second pass -- same
     // root cause/fix as ChatThreadView.swift: calling `proxy.scrollTo`
     // imperatively from inside `.task` right after an `await` continuation
@@ -448,6 +751,7 @@ struct AgentChatView: View {
             .modifier(SessionEndedWiring(
                 appEnded: appState.sessionEnded, vmEnded: vm.sessionEnded,
                 onAppEnded: { vm.noteSessionEnded() }, onVmEnded: { appState.markSessionEnded() }))
+            .modifier(AgentChatDeletedWiring(vm: vm, inputText: $inputText, sheetShown: showChatsSheet))
     }
 
     private var content: some View {
@@ -490,6 +794,21 @@ struct AgentChatView: View {
                     .accessibilityLabel("Reconnecting to agent")
                 }
 
+                // The open chat is gone and the list could not be refreshed.
+                if vm.isSendBlocked && vm.chatsError != nil {
+                    HStack {
+                        Text("Couldn't refresh. Showing saved chats.")
+                            .font(.inter(Theme.fontSM))
+                            .foregroundColor(Theme.textSecondary)
+                        Spacer()
+                        Button("Retry") { Task { await vm.loadChats() } }
+                            .font(.inter(Theme.fontSM))
+                            .foregroundColor(Theme.gold)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .padding(.horizontal, Theme.spacingMD)
+                }
+
                 // ── Message list ──────────────────────────────────────────
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -499,6 +818,8 @@ struct AgentChatView: View {
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, Theme.spacingXL)
                                     .accessibilityLabel("Loading chat")
+                            } else if vm.hasNoChats {
+                                noChatsState
                             } else if vm.chatsEnabled && vm.messages.isEmpty && !vm.isThinking {
                                 newChatEmptyState
                                     .transition(.opacity)
@@ -586,7 +907,8 @@ struct AgentChatView: View {
             // applied to the same latent pattern there.
             .dismissesKeyboardOnScrollAndTap()
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                composer
+                // No chat, no composer: "Start a chat" is the way in.
+                if !vm.hasNoChats { composer }
             }
         }
         .preferredColorScheme(.dark)
@@ -636,7 +958,11 @@ struct AgentChatView: View {
                     showChatsSheet = false
                     Task { await vm.createChat() }
                 },
-                onRetry: { Task { await vm.loadChats() } }
+                onRetry: { Task { await vm.loadChats() } },
+                actions: agent.isAskAi ? chatActions : nil,
+                onRename: { id, title in try await vm.renameChat(id, title: title) },
+                onDelete: { id in try await vm.deleteChat(id) },
+                unavailableNotice: $vm.chatUnavailableNotice
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
@@ -713,6 +1039,26 @@ struct AgentChatView: View {
         }
     }
 
+    // Ask AI with no chats at all (new user, or the last one deleted).
+    private var noChatsState: some View {
+        VStack(spacing: Theme.spacingMD) {
+            Image(systemName: "brain")
+                .font(.system(size: 40, weight: .light))
+                .foregroundColor(Theme.gold.opacity(0.30))
+                .accessibilityHidden(true)
+            Text("No AI chats yet.")
+                .font(.inter(Theme.fontSM))
+                .foregroundColor(Theme.textSecondary)
+            Button("Start a chat") { Task { await vm.createChat() } }
+                .font(.inter(Theme.fontBody, weight: .bold))
+                .foregroundColor(Theme.gold)
+                .frame(minWidth: 44, minHeight: 44)
+                .disabled(vm.isCreatingChat)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Theme.spacingXL)
+    }
+
     // Quiet empty state for a brand-new chat; disappears on the first message.
     private var newChatEmptyState: some View {
         VStack(spacing: Theme.spacingSM) {
@@ -779,8 +1125,38 @@ struct AgentChatView: View {
     private func sendMessage() {
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        // Nothing can be sent: keep what was typed.
+        guard !vm.isSendBlocked, !vm.hasNoChats else { return }
         vm.sendMessage(text: trimmed)
         inputText = ""
+    }
+}
+
+// Deleted-chat wiring, kept out of the already-long `content` chain: hands a
+// rejected send back to the composer and shows the "Chat Unavailable" alert
+// when the thread is the visible surface (the Chats sheet shows its own).
+private struct AgentChatDeletedWiring: ViewModifier {
+    @ObservedObject var vm: AgentChatViewModel
+    @Binding var inputText: String
+    let sheetShown: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: vm.restoredDraft) { _, draft in
+                guard let draft else { return }
+                if inputText.isEmpty { inputText = draft }
+                vm.restoredDraft = nil
+            }
+            .background(
+                Color.clear.alert("Chat Unavailable", isPresented: Binding(
+                    get: { !sheetShown && vm.chatUnavailableNotice != nil },
+                    set: { if !$0 && !sheetShown { vm.chatUnavailableNotice = nil } }
+                )) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(vm.chatUnavailableNotice ?? "")
+                }
+            )
     }
 }
 

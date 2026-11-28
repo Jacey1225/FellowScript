@@ -435,6 +435,8 @@ VoIP device (one token per user).
 ## Agent (AI Check-ins)
 
 > Flag `ask_ai_default_agent` (default off): clients use the agent-id-free `/ask-ai/{user_id}/...` routes and the `/agent/{user_id}/{agent_id}/...` routes below become compatibility shims for older builds (ownership still enforced; guessed ids `404`). See [Ask AI](../design/ask-ai.md).
+>
+> `PATCH /ask-ai/{user_id}/chats/{chat_id}` (body `{title}`) renames one Ask AI chat and returns it; `422` for an empty, too long (80) or invalid title. `DELETE` on the same path permanently deletes the chat, its messages and summary (`204`). Both are `404` for an unknown, foreign or deleted chat. There is no legacy `/agent` equivalent.
 
 | Method | Route | Description |
 |---|---|---|

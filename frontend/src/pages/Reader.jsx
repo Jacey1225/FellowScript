@@ -139,6 +139,7 @@ export default function Reader() {
     chats, chatsLoading, chatsError, activeChatId, createChatError, creatingChat,
     historyError, historyLoading,
     selectChat, createChat, refreshChats, retryHistory, clearChatErrors,
+    renameChat, deleteChat, chatEmpty, sendBlocked, chatNotice, restoredDraft: agentDraft, clearRestoredDraft,
   } = useAgentChat({ user, onNoteSaved: loadNotes, multiChat: agentChatsEnabled, askAi: askAiEnabled });
 
   const { bookmarks, loadBookmarks, addBookmark, removeBookmark } = useBookmarks({ user });
@@ -346,6 +347,14 @@ export default function Reader() {
     await openAgentChat(ASK_AI_AGENT, typeof chatId === 'string' ? chatId : null);
   }, [openAgentChat, closeChat]);
 
+  // "Start a chat": open the latest chat, or create one when there are none.
+  const handleStartAskAi = useCallback(async () => {
+    closeChat();
+    handleRailSelectRef.current?.(PANEL_IDS.AGENT_CHAT);
+    const opened = await openAgentChat(ASK_AI_AGENT);
+    if (opened?.empty) await createChat();
+  }, [openAgentChat, createChat, closeChat]);
+
   const handleNewAskAiChat = useCallback(async () => {
     closeChat();
     handleRailSelectRef.current?.(PANEL_IDS.AGENT_CHAT);
@@ -513,6 +522,7 @@ export default function Reader() {
       creating: creatingChat, createError: createChatError,
       onOpenChat: handleOpenAskAi, onNewChat: handleNewAskAiChat, onRefresh: refreshChats,
       onClearCreateError: clearChatErrors,
+      onRenameChat: renameChat, onDeleteChat: deleteChat,
     } : null,
     threadView, threadMessages, threadPage, threadLoad, restoredDraft,
     onOpenThread: openThread, onCloseThread: closeThread, onRetryThread: retryThread,
@@ -524,7 +534,7 @@ export default function Reader() {
       onToggle: togglePin, onUnpin: unpinFromList, ensureLoaded: ensureMessageLoaded,
     },
   }), [askAiEnabled, chats, chatsLoading, chatsError, activeChatId, activeAgent, creatingChat, createChatError,
-       handleOpenAskAi, handleNewAskAiChat, refreshChats, clearChatErrors, addGroupMembers, retryFailedMessage, toggleReaction, pinList, pinsEnabled, loadPins, loadMorePins, togglePin, unpinFromList, ensureMessageLoaded, threadView, threadMessages, threadPage, threadLoad, restoredDraft, openThread, closeThread, retryThread,
+       handleOpenAskAi, handleNewAskAiChat, refreshChats, clearChatErrors, renameChat, deleteChat, addGroupMembers, retryFailedMessage, toggleReaction, pinList, pinsEnabled, loadPins, loadMorePins, togglePin, unpinFromList, ensureMessageLoaded, threadView, threadMessages, threadPage, threadLoad, restoredDraft, openThread, closeThread, retryThread,
        loadOlderThread, sendThreadMessage, startThread, deleteMessage, restoreMessage,
        olderPage, loadOlder, applyGroupChange, dropGroup, user, friends, msgGroups, currentContact, messages, groupMembers, handleOpenChat, handleViewProfile, handleCloseChat,
        addFriend, removeFriend, reportUser, blockUser, createGroup, updateGroup, leaveGroup,
@@ -551,14 +561,17 @@ export default function Reader() {
     user, agents, agentMessages, activeAgent, agentThinking,
     onOpenAgent: handleOpenAgent, onCloseAgent: handleCloseAgent, onNewAgent: handleNewAgent,
     sendAgentMessage,
-    askAi: askAiEnabled, onOpenAskAi: handleOpenAskAi,
+    askAi: askAiEnabled, onOpenAskAi: handleOpenAskAi, onStartAskAi: handleStartAskAi,
+    onRenameChat: renameChat, onDeleteChat: deleteChat,
+    chatEmpty, sendBlocked, chatNotice, restoredDraft: agentDraft, onDraftRestored: clearRestoredDraft,
     multiChat: agentChatsEnabled, chats, chatsLoading, chatsError, activeChatId,
     createChatError, creatingChat, historyError, historyLoading,
     onSelectChat: selectChat, onCreateChat: createChat, onRefreshChats: refreshChats,
     onRetryHistory: retryHistory, onClearChatErrors: clearChatErrors,
     curBook, curChapter, curVerse, allNotes, onNavigateVerse: handleNavigateVerse,
   }), [user, agents, agentMessages, activeAgent, agentThinking, handleOpenAgent, handleCloseAgent,
-       handleNewAgent, sendAgentMessage, askAiEnabled, handleOpenAskAi, agentChatsEnabled, chats, chatsLoading, chatsError,
+       handleNewAgent, sendAgentMessage, askAiEnabled, handleOpenAskAi, handleStartAskAi, renameChat, deleteChat,
+       chatEmpty, sendBlocked, chatNotice, agentDraft, clearRestoredDraft, agentChatsEnabled, chats, chatsLoading, chatsError,
        activeChatId, createChatError, creatingChat, historyError, historyLoading,
        selectChat, createChat, refreshChats, retryHistory, clearChatErrors, curBook, curChapter, curVerse, allNotes, handleNavigateVerse]);
 

@@ -126,8 +126,8 @@ def main():
         chats = client.get(f"/agent/{u1}/{a1}/chats", headers=h1).json()["chats"]
         check("list ordered most recent first (default bumped above new)", chats[0]["id"] == default and chats[1]["id"] == new, str([c["id"] for c in chats]))
         check("new chat auto-titled on first message", chats[1]["title"] == "hello new chat", chats[1]["title"])
-        check("chats scoped per agent (other agent has own default only)",
-              len(client.get(f"/agent/{u1}/{a1b}/chats", headers=h1).json()["chats"]) == 1)
+        check("chats scoped per agent (other agent has none; no blank default is auto-created)",
+              client.get(f"/agent/{u1}/{a1b}/chats", headers=h1).json()["chats"] == [])
 
         print("== per-send chat switch + revalidation")
         with client.websocket_connect(f"/agent/ws/{a1}/{u1}?chat_id={default}", headers=h1) as ws:
@@ -178,8 +178,8 @@ def main():
         print("== cap")
         cap = get_agent_chats_config().max_chats_per_agent
         sql("INSERT INTO agent_chats (user_id, agent_id) SELECT %s, %s FROM generate_series(1, %s)",
-            (u1, a1b, cap - 1))
-        # a1b has default (1 after earlier list) + cap-1 = cap
+            (u1, a1b, cap))
+        # a1b had no chats (no auto default), so cap inserted rows = cap
         r = client.post(f"/agent/{u1}/{a1b}/chats", headers=h1)
         check("create at cap -> 409 chat_limit", r.status_code == 409 and "chat_limit" in r.text, r.text)
 

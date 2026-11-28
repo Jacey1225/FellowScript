@@ -139,6 +139,10 @@ protocol DataServiceProtocol {
     func fetchAgentChats(userId: String, agentId: String) async throws -> [FSAgentChat]
     func createAgentChat(userId: String, agentId: String) async throws -> FSAgentChat
     func fetchAgentMessages(userId: String, agentId: String, chatId: String) async throws -> [FSAgentMessage]
+    // Ask AI chats only (/ask-ai surface). Both throw AgentChatMutationError
+    // for 404 (notFound) and 422 (invalidTitle).
+    func renameAgentChat(userId: String, chatId: String, title: String) async throws -> FSAgentChat
+    func deleteAgentChat(userId: String, chatId: String) async throws
     func fetchHeartbeats(userId: String, agentId: String) async throws -> [FSHeartbeat]
 
     // Agents (write)
@@ -902,6 +906,12 @@ final class MockDataService: DataServiceProtocol {
     func createAgentChat(userId: String, agentId: String) async throws -> FSAgentChat {
         FSAgentChat(id: UUID().uuidString)
     }
+
+    func renameAgentChat(userId: String, chatId: String, title: String) async throws -> FSAgentChat {
+        FSAgentChat(id: chatId, title: title)
+    }
+
+    func deleteAgentChat(userId: String, chatId: String) async throws {}
 
     func fetchAgentMessages(userId: String, agentId: String, chatId: String) async throws -> [FSAgentMessage] {
         chatId == Self.mockAgentChats[0].id ? Self.mockAgentMessages : []

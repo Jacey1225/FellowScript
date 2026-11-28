@@ -43,7 +43,8 @@ export default function AgentChatPanel() {
     user, agents, agentMessages, activeAgent, agentThinking,
     onOpenAgent, onCloseAgent, onNewAgent, sendAgentMessage,
     curBook, curChapter, curVerse, allNotes, onNavigateVerse,
-    askAi, onOpenAskAi,
+    askAi, onOpenAskAi, onStartAskAi,
+    onRenameChat, onDeleteChat, chatEmpty, sendBlocked, chatNotice, restoredDraft, onDraftRestored,
     multiChat, chats, chatsLoading, chatsError, activeChatId, createChatError, creatingChat,
     historyError, historyLoading,
     onSelectChat, onCreateChat, onRefreshChats, onRetryHistory, onClearChatErrors,
@@ -55,6 +56,10 @@ export default function AgentChatPanel() {
     chats: chats || [], chatsLoading, chatsError, activeChatId, createChatError, creatingChat,
     historyError, historyLoading,
     onSelectChat, onCreateChat, onRefreshChats, onRetryHistory, onClearChatErrors,
+    // Ask AI only: rename/delete and the no-chat / deleted-elsewhere states.
+    ...(askAi ? {
+      onRenameChat, onDeleteChat, chatEmpty, sendBlocked, chatNotice, restoredDraft, onDraftRestored,
+    } : {}),
   } : undefined;
 
   const enabledAgents = (agents || []).filter(a => a.enabled !== false);
@@ -105,7 +110,7 @@ export default function AgentChatPanel() {
                 : 'Choose an agent above to continue chatting.'}
             </Text>
             {askAi && (
-              <Button size="small" icon={<PlusOutlined />} onClick={onOpenAskAi}
+              <Button size="small" icon={<PlusOutlined />} onClick={() => (onStartAskAi || onOpenAskAi)?.()}
                 style={{ background: 'linear-gradient(135deg, var(--gold-light), var(--gold) 60%, var(--gold-dim))', border: 'none', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 600, borderRadius: 999 }}>
                 Start a chat
               </Button>

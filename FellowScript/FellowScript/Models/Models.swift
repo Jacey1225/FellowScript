@@ -980,6 +980,11 @@ struct FSAgentChat: Identifiable, Codable, Equatable {
 
     /// Row label: server auto-title, or "New chat" while still empty.
     var displayTitle: String { title.isEmpty ? "New chat" : title }
+
+    /// The same chat under a new title (activity order is unchanged).
+    func retitled(_ newTitle: String) -> FSAgentChat {
+        FSAgentChat(id: id, title: newTitle, createdAt: createdAt, lastMessageAt: lastMessageAt)
+    }
 }
 
 struct FSAgentMessage: Identifiable, Codable {

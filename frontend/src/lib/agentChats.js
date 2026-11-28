@@ -10,7 +10,40 @@ export const DEFAULT_MAX_CHATS = 50;
 export const ASK_AI_ID = 'ask-ai';
 export const ASK_AI_LABEL = 'Ask AI';
 export const ASK_AI_AGENT = Object.freeze({ id: ASK_AI_ID, name: ASK_AI_LABEL });
-export const ASK_AI_CHAT_LIMIT_MESSAGE = "You've reached the chat limit for Ask AI.";
+export const ASK_AI_CHAT_LIMIT_MESSAGE = "You've reached the chat limit for Ask AI. Delete a chat to start a new one.";
+
+// Rename and delete (Ask AI chats only).
+export const CHAT_TITLE_MAX = 80;
+export const CHAT_TITLE_COUNTER_FROM = 64;
+export const CHAT_GONE_MESSAGE = 'That chat is no longer available.';
+export const CHAT_ALREADY_DELETED_MESSAGE = 'That chat was already deleted.';
+export const CHAT_RENAME_FAILED_MESSAGE = "Couldn't rename this chat. Check your connection and try again.";
+export const CHAT_DELETE_FAILED_MESSAGE = "Couldn't delete this chat. Check your connection and try again.";
+
+export function chatTitleErrorMessage(code, max = CHAT_TITLE_MAX) {
+  if (code === 'title_empty') return 'Enter a name for this chat.';
+  if (code === 'title_too_long') return `Names can be up to ${max} characters.`;
+  return "That name can't be used.";
+}
+
+// Must match the server's normalize_title: whitespace becomes a space, other
+// control and surrogate code points are removed, spaces are collapsed and
+// trimmed. A title of only invisible format characters is empty. Length is in
+// code points. Never truncates.
+export function normalizeChatTitle(raw) {
+  const title = String(raw ?? '')
+    .replace(/[\p{White_Space}\u001c-\u001f]/gu, ' ')
+    .replace(/[\p{Cc}\p{Cs}]/gu, '')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^ | $/g, '');
+  const length = [...title].length;
+  return {
+    title,
+    length,
+    empty: /^[ \p{Cf}]*$/u.test(title),
+    tooLong: length > CHAT_TITLE_MAX,
+  };
+}
 
 // Last successful Ask AI chat list, so a failed refresh (or a cold start with
 // the network down) can still show saved chats instead of a blank or invented
@@ -41,6 +74,13 @@ export function readLastChat(userId, agentId) {
 export function writeLastChat(userId, agentId, chatId) {
   try {
     if (chatId) window.localStorage.setItem(lastChatKey(userId, agentId), chatId);
+  } catch { /* storage unavailable: restore is best-effort */ }
+}
+
+// Forget the last-visited chat, only if it is the given one.
+export function removeLastChat(userId, agentId, chatId) {
+  try {
+    if (readLastChat(userId, agentId) === chatId) window.localStorage.removeItem(lastChatKey(userId, agentId));
   } catch { /* storage unavailable: restore is best-effort */ }
 }
 

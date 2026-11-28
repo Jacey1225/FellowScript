@@ -11,6 +11,8 @@ struct WorkspaceAskAiPanel: View {
     @EnvironmentObject private var appState: AppState
     /// nil = list; otherwise the conversation key of the open chat.
     @State private var openKey: String?
+    @StateObject private var chatActions = AskAiChatActionModel()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var userId: String { appState.currentUser?.user_id ?? "" }
 
@@ -21,6 +23,9 @@ struct WorkspaceAskAiPanel: View {
                     .id(key)
             } else {
                 listView
+                    .askAiChatActionsHost(chatActions,
+                        rename: { id, title in try await vm.renameAskAiChat(id, title: title, userId: userId) },
+                        delete: { id in try await vm.deleteAskAiChat(id, userId: userId) })
             }
         }
         .task {
@@ -97,9 +102,11 @@ struct WorkspaceAskAiPanel: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isButton)
                         .accessibilityLabel("AI chat: \(chat.displayTitle)")
+                        .askAiChatRowActions(chat, model: chatActions)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+                .animation(reduceMotion ? nil : .default, value: vm.askAiChats.map(\.id))
                 .refreshable { await vm.refresh(service: appState.service, userId: userId) }
             }
         }

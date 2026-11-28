@@ -98,7 +98,13 @@ extension NetworkService {
     }
 
     func createAgentChat(userId: String, agentId: String) async throws -> FSAgentChat {
-        let data = try await checkedRequestRaw("\(Self.agentBase(userId: userId, agentId: agentId))/chats", method: "POST", jsonObject: [String: Any]())
+        let data: Data
+        do {
+            data = try await checkedRequestRaw("\(Self.agentBase(userId: userId, agentId: agentId))/chats", method: "POST", jsonObject: [String: Any]())
+        } catch AppError.networkError(let message) where agentId == FSAgent.askAiId && message == "Server error 409" {
+            // 409 chat_limit (its detail is an object, so no server message).
+            throw AppError.networkError(AskAiChatCopy.chatLimit)
+        }
         guard let chat = decode(FSAgentChat.self, from: data, endpoint: "POST /agent/{user_id}/{agent_id}/chats") else {
             throw AppError.networkError(extractErrorDetail(from: data) ?? "Could not start a new chat.")
         }
@@ -115,6 +121,48 @@ extension NetworkService {
         return dict.map { key, m in
             FSAgentMessage(id: key, text: m.content, mine: m.title == "user", timestamp: m.timestamp ?? "")
         }.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    // PATCH  /ask-ai/{userId}/chats/{chatId}  {"title"} -> the chat
+    // DELETE /ask-ai/{userId}/chats/{chatId}             -> 204
+
+    func renameAgentChat(userId: String, chatId: String, title: String) async throws -> FSAgentChat {
+        let data = try await askAiChatMutation(userId: userId, chatId: chatId, method: "PATCH", body: ["title": title])
+        guard let chat = decode(FSAgentChat.self, from: data, endpoint: "PATCH /ask-ai/{user_id}/chats/{chat_id}") else {
+            throw AppError.networkError("Could not rename this chat.")
+        }
+        return chat
+    }
+
+    func deleteAgentChat(userId: String, chatId: String) async throws {
+        _ = try await askAiChatMutation(userId: userId, chatId: chatId, method: "DELETE", body: nil)
+    }
+
+    /// Never retried. 404 and 422 become typed errors; anything else that is
+    /// not a success throws through the shared mapping (including the 401 path).
+    private func askAiChatMutation(userId: String, chatId: String, method: String, body: [String: Any]?) async throws -> Data {
+        let id = chatId.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? chatId
+        var req = URLRequest(url: url("/ask-ai/\(userId)/chats/\(id)"))
+        req.httpMethod = method
+        req.timeoutInterval = Self.requestTimeout
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, response) = try await URLSession.shared.data(for: req)
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 404:
+            throw AgentChatMutationError.notFound
+        case 422:
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let detail = json?["detail"] as? [String: Any]
+            throw AgentChatMutationError.invalidTitle(
+                code: detail?["code"] as? String ?? "invalid_title",
+                maxLength: detail?["max_length"] as? Int ?? AskAiChatTitle.maxLength)
+        default:
+            try throwIfError(response, data)
+            return data
+        }
     }
 
     func fetchHeartbeats(userId: String, agentId: String) async throws -> [FSHeartbeat] {

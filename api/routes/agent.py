@@ -1,9 +1,11 @@
-from fastapi import APIRouter, HTTPException, Request, Response, WebSocket, Depends
+from fastapi import APIRouter, Body, HTTPException, Request, Response, WebSocket, Depends
 from backend import content_store
 from backend.interactions.agent import AgentManager, detect_leaked_action_json
 from backend.interactions.groups import GroupsManager
 from backend.interactions import flags
-from backend.interactions.agent_chats import AgentChatStore, ChatLimitError, ask_ai_enabled, multi_chat_enabled
+from backend.interactions.agent_chats import (
+    AgentChatStore, ChatLimitError, ChatTitleError, ask_ai_enabled, multi_chat_enabled, normalize_title,
+)
 from backend.interactions.agent_chats_config import get_agent_chats_config
 from backend.interactions import session_summary_fanout as fanout
 from backend.interactions.note_markup import NoteMarkupError, normalize_note_markup
@@ -15,6 +17,7 @@ from backend.auth.dependencies import require_match, authenticate_ws
 from schemas.agent import AgentHeartbeats
 from schemas.agent import _DEFAULT_ROLE as DEFAULT_ROLE
 from datetime import datetime
+from typing import Any
 import asyncio
 import functools
 import uuid
@@ -209,8 +212,9 @@ def _create_chat_impl(user_id: str, agent_id: str) -> dict:
 async def get_messages(user_id: str, agent_id: str, chat_id: str | None = None,
                        _: str = Depends(require_match("user_id"))) -> dict:
     """Flag off and no chat_id: legacy flat history, unchanged. Flag on:
-    absent chat_id -> the default chat; a chat_id must belong to (caller,
-    agent) or 404 (never a fallback). A chat_id with the flag off is 404."""
+    absent chat_id -> the default chat if it exists, else the most recent one,
+    else ``{}`` (nothing is created); a chat_id must belong to (caller, agent)
+    or 404 (never a fallback). A chat_id with the flag off is 404."""
     db = AgentManager(user_id)
     try:
         if not multi_chat_enabled(user_id):
@@ -224,7 +228,9 @@ async def get_messages(user_id: str, agent_id: str, chat_id: str | None = None,
         store = AgentChatStore(db)
         resolved = store.resolve(agent_id, chat_id)
         if resolved is None:
-            raise _chat_not_found()
+            if chat_id:
+                raise _chat_not_found()
+            return {}
         return store.get_messages(agent_id, resolved)
     finally:
         db.close()
@@ -765,6 +771,46 @@ def ask_ai_create_chat(request: Request, response: Response, user_id: str,
                        _: str = Depends(require_match("user_id"))) -> dict:
     _require_ask_ai(user_id)
     return _create_chat_impl(user_id, _own_default(user_id))
+
+
+@ask_ai_router.patch("/{user_id}/chats/{chat_id}")
+def ask_ai_rename_chat(user_id: str, chat_id: str, body: Any = Body(None),
+                       _: str = Depends(require_match("user_id"))) -> dict:
+    """Rename one of the caller's chats (``{"title": str}``) and return it.
+    422 ``invalid_title`` / ``title_empty`` / ``title_too_long``; an unknown,
+    unowned or malformed chat id is the uniform 404."""
+    _require_ask_ai(user_id)
+    try:
+        title = normalize_title(body.get("title") if isinstance(body, dict) else None)
+    except ChatTitleError as e:
+        raise HTTPException(status_code=422, detail={
+            "code": e.code, "message": e.message,
+            "max_length": get_agent_chats_config().title_max_length,
+        })
+    db = AgentManager(user_id)
+    try:
+        chat = AgentChatStore(db).rename_chat(db.ensure_default_agent(), chat_id, title)
+    finally:
+        db.close()
+    if chat is None:
+        raise _chat_not_found()
+    logger.info("AGENT_CHAT_RENAME user=%s chat=%s", user_id, chat["id"])
+    return chat
+
+
+@ask_ai_router.delete("/{user_id}/chats/{chat_id}", status_code=204)
+def ask_ai_delete_chat(user_id: str, chat_id: str, _: str = Depends(require_match("user_id"))) -> None:
+    """Permanently delete one of the caller's chats, its messages and its
+    summary. An unknown, unowned, malformed or already-deleted id is 404."""
+    _require_ask_ai(user_id)
+    db = AgentManager(user_id)
+    try:
+        deleted = AgentChatStore(db).delete_chat(db.ensure_default_agent(), chat_id)
+    finally:
+        db.close()
+    if not deleted:
+        raise _chat_not_found()
+    logger.info("AGENT_CHAT_DELETE user=%s chat=%s", user_id, uuid.UUID(chat_id))
 
 
 @ask_ai_router.get("/{user_id}/messages")

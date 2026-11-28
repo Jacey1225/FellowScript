@@ -20,7 +20,7 @@ from backend.errors import SaveFailedError, TimelineGenerationError, TemplateDer
 from backend.interactions import note_template as nt
 from backend.interactions.groups import GroupsManager
 from backend.interactions import flags
-from backend.interactions.agent_chats import AgentChatStore, ask_ai_enabled, multi_chat_enabled
+from backend.interactions.agent_chats import AgentChatStore, ChatLimitError, ask_ai_enabled, multi_chat_enabled
 from backend.interactions import agent_memory
 from backend.interactions.verse_context import VerseContextError, build_verse_message, parse_verse_context
 from backend.interactions.agent_memory_config import get_agent_memory_config
@@ -149,6 +149,22 @@ def detect_leaked_action_json(response: str) -> Optional[dict]:
 
 _DEFAULT_AGENT_NS = uuid.UUID("2b7c1e0a-8f14-4a6d-b1c9-3f5d6a9e7c42")
 DEFAULT_AGENT_NAME = "Ask AI"
+
+
+def _chat_gone_frame(agent_id: str, chat_id: str, coded: bool = True) -> dict:
+    """Error frame for a send whose chat does not exist (or is not the
+    caller's). ``coded`` is False only on the flag-off path, whose frame is
+    unchanged."""
+    frame = {
+        "role":      "error",
+        "content":   "That chat could not be found.",
+        "agent_id":  agent_id,
+        "chat_id":   chat_id,
+        "timestamp": str(datetime.now()),
+    }
+    if coded:
+        frame["code"] = "chat_not_found"
+    return frame
 
 
 class AgentManager(DBManager):
@@ -1405,6 +1421,23 @@ class AgentManager(DBManager):
         # Same idempotent/ownership-via-WHERE reasoning as delete_agent above.
         self.delete(self.msg_table, {"_id": message_id, "user_id": self.user_id})
 
+    def _save_chat_turn(self, store: Optional[AgentChatStore], msg: AgentMessages) -> bool:
+        """Save one live-chat turn. False (nothing written) when its chat has
+        been deleted, including between the check and the insert (the foreign
+        key rejects it). Any other failed write raises as usual."""
+        if not msg.chat_id:
+            self.save_agent_message(msg)
+            return True
+        if store.get_chat(msg.agent_id, msg.chat_id) is None:
+            return False
+        try:
+            self.save_agent_message(msg)
+        except SaveFailedError:
+            if store.get_chat(msg.agent_id, msg.chat_id) is None:
+                return False
+            raise
+        return True
+
     # ── AI Chat ───────────────────────────────────────────────────────────────
 
     def _call_api(self, agent_role: str, messages: list[dict], summary: Optional[str] = None) -> str:
@@ -1503,7 +1536,9 @@ class AgentManager(DBManager):
             store    = AgentChatStore(self)
             mem_chat = store.resolve(agent_id, chat_id)
             if mem_chat is None:
-                raise LookupError("chat not found")
+                if chat_id:
+                    raise LookupError("chat not found")
+                mem_chat = store.create_chat(agent_id)["id"]
             summary, history = agent_memory.AgentMemoryStore(self).build_context(agent_id, mem_chat)
         now = datetime.now()
         self.save_agent_message(AgentMessages(
@@ -1544,9 +1579,11 @@ class AgentManager(DBManager):
             return
         # Multi-chat (flag agent_chats). Flag off: byte-for-byte legacy
         # behavior (chat_id ignored ONLY when absent; a supplied chat_id with
-        # the flag off is refused, never silently dropped). Flag on: absent
-        # chat_id -> the default chat; a supplied one must belong to
-        # (caller, agent) or the socket closes 4404 (fail closed).
+        # the flag off is refused, never silently dropped). Flag on: a supplied
+        # chat_id must belong to (caller, agent) or the socket closes 4404
+        # (fail closed); absent -> the default or most recent chat, and if the
+        # caller has none the socket stays open and nothing is created until
+        # the first persisted send.
         multi = multi_chat_enabled(self.user_id)
         store = AgentChatStore(self) if multi else None
         active_chat = ""
@@ -1555,10 +1592,14 @@ class AgentManager(DBManager):
             return
         if multi:
             resolved = store.resolve(agent_id, chat_id)
-            if resolved is None:
+            if resolved is None and chat_id:
                 await ws.close(code=4404)
                 return
-            active_chat = resolved
+            active_chat = resolved or ""
+        # True once this connection's own chat was not the one it started on
+        # (it had none, or it was deleted). Frames answering a send without a
+        # chat_id are then tagged "" so a client with no active chat shows them.
+        untagged = multi and not active_chat
         loop = asyncio.get_running_loop()
         agent_role = self._agent_role(agent_id)
         # Sliding window of recent message timestamps, scoped to this one
@@ -1570,21 +1611,26 @@ class AgentManager(DBManager):
                 user_content = payload.get("content", "").strip()
                 if not user_content:
                     continue
-                msg_chat = active_chat
+                # The target chat is re-checked on every persisted send: it may
+                # have been deleted here or on another device since connect.
+                persisted = payload.get("verse_context") is None
                 payload_chat = payload.get("chat_id")
-                if payload_chat and payload_chat != active_chat:
-                    # Per-send chat switch: re-validate ownership every time.
-                    resolved = store.resolve(agent_id, payload_chat) if multi else None
-                    if resolved is None:
-                        await ws.send_json({
-                            "role":      "error",
-                            "content":   "That chat could not be found.",
-                            "agent_id":  agent_id,
-                            "chat_id":   str(payload_chat)[:64],
-                            "timestamp": str(datetime.now()),
-                        })
+                msg_chat = active_chat
+                frame_chat = "" if untagged else active_chat
+                if payload_chat and (persisted or payload_chat != active_chat):
+                    # Explicit target: must be owned, never replaced by another.
+                    found = store.get_chat(agent_id, payload_chat) if multi else None
+                    if found is None:
+                        await ws.send_json(_chat_gone_frame(agent_id, str(payload_chat)[:64], multi))
                         continue
-                    msg_chat = resolved
+                    msg_chat = frame_chat = found["id"]
+                elif multi and persisted and not payload_chat:
+                    if active_chat and store.get_chat(agent_id, active_chat) is None:
+                        active_chat, untagged = "", True
+                    if not active_chat:
+                        active_chat = store.resolve(agent_id, None) or ""
+                    msg_chat = active_chat
+                    frame_chat = "" if untagged else active_chat
 
                 now_monotonic = time.monotonic()
                 while message_times and now_monotonic - message_times[0] > _CHAT_RATE_LIMIT_WINDOW_SECONDS:
@@ -1594,7 +1640,7 @@ class AgentManager(DBManager):
                         "role":      "error",
                         "content":   "You're sending messages too quickly. Please wait a moment and try again.",
                         "agent_id":  agent_id,
-                        "chat_id":   msg_chat,
+                        "chat_id":   frame_chat,
                         "timestamp": str(datetime.now()),
                     })
                     continue
@@ -1645,6 +1691,21 @@ class AgentManager(DBManager):
                     })
                     continue
 
+                if multi and not msg_chat:
+                    # First persisted send with no chat: the capped create path.
+                    try:
+                        msg_chat = active_chat = store.create_chat(agent_id)["id"]
+                    except ChatLimitError:
+                        await ws.send_json({
+                            "role":      "error",
+                            "code":      "chat_limit",
+                            "content":   "You've reached the chat limit. Delete a chat to start a new one.",
+                            "agent_id":  agent_id,
+                            "chat_id":   frame_chat,
+                            "timestamp": str(datetime.now()),
+                        })
+                        continue
+
                 # Per-chat memory: read BEFORE the new turn is saved so the
                 # window never contains the message being sent.
                 memory_on = bool(msg_chat) and self._memory_enabled()
@@ -1656,10 +1717,12 @@ class AgentManager(DBManager):
 
                 user_ts = datetime.now()
                 # Persist user turn immediately so it survives even if the API call fails
-                self.save_agent_message(AgentMessages(
+                if not self._save_chat_turn(store, AgentMessages(
                     chat_id=msg_chat, agent_id=agent_id, user_id=self.user_id,
                     content=user_content, title="user", timestamp=user_ts
-                ))
+                )):
+                    await ws.send_json(_chat_gone_frame(agent_id, frame_chat))
+                    continue
                 if msg_chat:
                     store.touch(agent_id, msg_chat, user_content)
 
@@ -1681,16 +1744,19 @@ class AgentManager(DBManager):
                         "role":      "error",
                         "content":   "I'm having trouble connecting right now. Please try again in a moment.",
                         "agent_id":  agent_id,
-                        "chat_id":   msg_chat,
+                        "chat_id":   frame_chat,
                         "timestamp": str(user_ts),
                     })
                     continue
 
                 assistant_ts = datetime.now()
-                self.save_agent_message(AgentMessages(
+                if not self._save_chat_turn(store, AgentMessages(
                     chat_id=msg_chat, agent_id=agent_id, user_id=self.user_id,
                     content=response_text, title="assistant", timestamp=assistant_ts
-                ))
+                )):
+                    # Deleted while the model was replying: drop the reply.
+                    await ws.send_json(_chat_gone_frame(agent_id, frame_chat))
+                    continue
                 if msg_chat:
                     store.touch(agent_id, msg_chat)
                 if memory_on:
@@ -1700,7 +1766,7 @@ class AgentManager(DBManager):
                     "role":      "assistant",
                     "content":   response_text,
                     "agent_id":  agent_id,
-                    "chat_id":   msg_chat,
+                    "chat_id":   frame_chat,
                     "timestamp": str(assistant_ts),
                 })
 
