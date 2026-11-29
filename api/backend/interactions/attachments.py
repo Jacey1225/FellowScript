@@ -75,6 +75,11 @@ DOWNLOAD_URL_TTL_SECONDS = 3600
 
 ATTACHMENT_KEY_PREFIX = "attachments"
 
+# The attachment kinds that own an upload of ours, so may carry an object key.
+# Every other kind (none, gif, shared verse/note) must have none: a key under
+# them is never stored on send, never presigned and never queued for deletion.
+KEYED_KINDS = ("image", "video", "file")
+
 # Per-kind allowlists + size caps. GIF is deliberately absent: GIF bytes
 # never touch our storage or these limits at all -- only the provider's
 # URL/ID is stored (backend/interactions/gif_search.py).

@@ -36,7 +36,7 @@ import uuid
 from db import DBManager
 from backend import content_store
 from backend.interactions import flags, message_mentions
-from backend.interactions.attachments import generate_download_url
+from backend.interactions.attachments import KEYED_KINDS, generate_download_url
 from backend.interactions.lifecycle import enqueue_s3_deletes
 from backend.interactions.send_guard import validate_attachment_key
 from backend.interactions.groups import live_member_ids
@@ -191,7 +191,8 @@ def restored_frame(restored: dict) -> dict:
         "seq": restored["seq"],
         "attachment_kind": restored["attachment_kind"],
         "attachment_meta": restored["attachment_meta"],
-        "attachment_url": generate_download_url(key) if key else None,
+        "attachment_url": (generate_download_url(key)
+                           if key and restored["attachment_kind"] in KEYED_KINDS else None),
         # Omitted when none; ``fan_out`` also drops it for recipients whose flag is off.
         **({"mentions": restored["mentions"]} if restored.get("mentions") else {}),
     }

@@ -5,7 +5,7 @@ from schemas.users import User
 from db import DBManager
 from backend import content_store
 from backend.errors import SaveFailedError
-from backend.interactions.attachments import generate_download_url
+from backend.interactions.attachments import KEYED_KINDS, generate_download_url
 from backend.interactions.blocks import BlockManager
 from backend.interactions.friend_peer import dm_peer, friend_view
 from backend.interactions.html_text import clean_shared_note_meta
@@ -271,7 +271,8 @@ class FriendsManager(DBManager):
             "timestamp": str(timestamp),
             "attachment_kind": attachment_kind,
             "attachment_meta": clean_shared_note_meta(attachment_kind, attachment_meta or {}),
-            "attachment_url": generate_download_url(attachment_key) if attachment_key else None,
+            "attachment_url": (generate_download_url(attachment_key)
+                               if attachment_key and attachment_kind in KEYED_KINDS else None),
             # Additive stable id (string UUID); every other key is unchanged.
             "id": str(_id),
         }
@@ -352,7 +353,7 @@ class FriendsManager(DBManager):
                 "timestamp": paging.format_timestamp(ts),
                 "attachment_kind": kind,
                 "attachment_meta": clean_shared_note_meta(kind, meta),
-                "attachment_url": generate_download_url(key) if key else None,
+                "attachment_url": generate_download_url(key) if key and kind in KEYED_KINDS else None,
             })
         attach_reactions(self, messages, self.user_id)
         attach_pins(self, messages, self.user_id)

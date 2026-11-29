@@ -12,7 +12,8 @@ Rules:
     group's live member list (sender included); client ``to_users`` is ignored.
   * DM send (``group_id`` falsy): ``to_users`` is exactly one string, not the
     sender, an existing user and a friend. A blocked pair is dropped silently.
-  * image/video/file attachment keys must be under ``attachments/<sender_id>/``.
+  * image/video/file attachment keys must be under ``attachments/<sender_id>/``;
+    no other kind may carry a key.
 
 Logging: callers log the internal ``cause`` at INFO with ids only. This module
 logs at most a WARNING with the exception type name, never message content.
@@ -21,13 +22,12 @@ import logging
 import uuid
 from dataclasses import dataclass
 
-from backend.interactions.attachments import ATTACHMENT_KEY_PREFIX
+from backend.interactions.attachments import ATTACHMENT_KEY_PREFIX, KEYED_KINDS
 from backend.interactions.groups import live_member_ids
 
 logger = logging.getLogger(__name__)
 
 MAX_ATTACHMENT_KEY_LEN = 512
-_KEYED_KINDS = ("image", "video", "file")
 
 
 @dataclass(frozen=True)
@@ -67,10 +67,11 @@ def _canonical_uuid(value) -> str | None:
 def validate_attachment_key(sender_id: str, kind, key) -> bool:
     """True when ``key`` is acceptable for ``kind`` sent by ``sender_id``.
 
-    GIFs and messages with no attachment carry no key and always pass.
+    GIFs, shares and messages with no attachment own no upload: they pass only
+    without a key (the send paths discard a client-supplied one beforehand).
     """
-    if kind not in _KEYED_KINDS:
-        return True
+    if kind not in KEYED_KINDS:
+        return not key
     if not isinstance(key, str) or not isinstance(sender_id, str) or not sender_id:
         return False
     if len(key) > MAX_ATTACHMENT_KEY_LEN:

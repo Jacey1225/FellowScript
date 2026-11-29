@@ -245,7 +245,7 @@ On receive (live WebSocket delivery, or DM/group history load), the server never
 }
 ```
 
-An attachment_kind outside `image`/`video`/`file`/`gif`, or one missing the reference its kind actually needs, is silently dropped server-side (never persisted) rather than saved with a broken reference.
+An attachment_kind outside `image`/`video`/`file`/`gif`, or one missing the reference its kind actually needs, is silently dropped server-side (never persisted) rather than saved with a broken reference. An `attachment_key` sent with `gif`, a shared verse/note or no `attachment_kind` is discarded: nothing is stored and `attachment_url` is null.
 
 | Method | Route | Description |
 |---|---|---|

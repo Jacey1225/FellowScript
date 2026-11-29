@@ -10,7 +10,7 @@ from db import DBManager, _redact_db_error
 from backend import content_store
 from backend.content_config import get_content_config
 from backend.errors import SaveFailedError
-from backend.interactions.attachments import generate_download_url
+from backend.interactions.attachments import KEYED_KINDS, generate_download_url
 from backend.interactions.html_text import clean_shared_note_meta
 from backend.interactions import chat_announcements, lifecycle, member_joined_line, paging
 from backend.interactions.message_pins import attach_pins
@@ -344,7 +344,7 @@ class GroupsManager(DBManager):
             # attachment_meta).
             data = dict(data)
             attachment_key = data.pop("attachment_key", None)
-            if attachment_key:
+            if attachment_key and data.get("attachment_kind") in KEYED_KINDS:
                 data["attachment_url"] = generate_download_url(attachment_key)
             # Ordering/soft-delete columns are internal: the legacy shape is
             # unchanged except for the additive ``id`` (string UUID), added
@@ -480,7 +480,7 @@ class GroupsManager(DBManager):
                 "timestamp": paging.format_timestamp(ts),
                 "attachment_kind": kind,
                 "attachment_meta": clean_shared_note_meta(kind, meta),
-                "attachment_url": generate_download_url(key) if key else None,
+                "attachment_url": generate_download_url(key) if key and kind in KEYED_KINDS else None,
                 **({"system_kind": sys_kind} if sys_kind in (MEMBER_JOINED_KIND, chat_announcements.SYSTEM_KIND) else {}),
             })
         attach_reactions(self, messages, self.user_id)

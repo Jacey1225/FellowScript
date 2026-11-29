@@ -14,7 +14,7 @@ from backend.interactions import shared_objects
 from db import DBManager, _connect
 from backend import content_store
 from backend.errors import SaveFailedError
-from backend.interactions.attachments import generate_download_url
+from backend.interactions.attachments import KEYED_KINDS, generate_download_url
 from backend.interactions import flags, message_mentions, message_replies
 from backend.interactions.chat_config import get_pagination_config
 from backend.interactions.paging import format_timestamp
@@ -506,6 +506,10 @@ class ConnectionManager(DBManager):
                     from_user_id, attachment_kind,
                 )
                 return
+        if attachment_kind not in KEYED_KINDS:
+            # No upload of our own, so any client-supplied key is discarded: it
+            # must reach neither the stored row nor the live frame's URL.
+            attachment_key = payload["attachment_key"] = None
 
         # Guideline 1.2 content filter — this is the one message-creation path
         # with no HTTP request/response cycle, so a rejection can't be a normal
@@ -644,7 +648,6 @@ class ConnectionManager(DBManager):
                 return
             payload["text"] = text
             payload["attachment_meta"] = attachment_meta
-            payload["attachment_key"] = None
 
         # Reply target (flag ``chat_replies``). The client sends only the target id;
         # only the target id is stored and every refusal is one
