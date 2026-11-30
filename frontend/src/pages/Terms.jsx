@@ -63,7 +63,7 @@ export default function Terms() {
 
       <main style={S.main}>
         <h1 style={S.pageTitle}>Terms of Service</h1>
-        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: July 27, 2026</p>
+        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: November 29, 2026</p>
 
         {/* 1 */}
         <div style={S.section}>
@@ -117,6 +117,7 @@ export default function Terms() {
           <h2 style={S.h2}>5. User Content</h2>
           <p style={S.p}>You retain ownership of the content you create on FellowScript (notes, highlights, messages). By posting content, you grant us a non-exclusive, royalty-free, worldwide license to store, display, and distribute your content solely for the purpose of operating and improving the Service.</p>
           <p style={S.p}>You represent that you have the right to share any content you post, and that your content does not infringe on the intellectual property rights of any third party.</p>
+          <p style={S.p}>Voice messages are content you create, and the Acceptable Use and Zero-Tolerance Policy applies to them. Only record other people with their permission. How recordings are stored, who can play them and how they are deleted is described in our <Link to="/privacy" style={S.a}>Privacy Policy</Link>.</p>
           <p style={S.p}>Content you mark as "public" is visible to other users of the Service. Content you mark as "private" is accessible only to you. We do not intentionally share private content with other users.</p>
         </div>
 

@@ -158,8 +158,8 @@ Added 2026-09-29 (group info panel). A muted member still receives messages in-t
 | `from_user` | UUID FK → `users` (SET NULL on delete) | Nulled when author is deleted |
 | `group_id` | UUID FK → `groups` (SET NULL on delete) | Null for a DM |
 | `text` | TEXT NOT NULL | Defaults to `""` — an attachment-only message carries no text |
-| `attachment_kind` | TEXT, nullable | `image` / `video` / `file` / `gif`, or null for a text-only message (task 20260904-messaging-attachments) |
-| `attachment_key` | TEXT, nullable | S3 object key for `image`/`video`/`file` only — never a URL; discarded on send, and never presigned, for any other kind (including `gif` and no attachment). Resolved to a fresh presigned GET at read time (`backend/interactions/attachments.py`), never returned to a client as-is |
+| `attachment_kind` | TEXT, nullable | `image` / `video` / `file` / `voice` / `gif`, or null for a text-only message (task 20260904-messaging-attachments) |
+| `attachment_key` | TEXT, nullable | S3 object key for `image`/`video`/`file`/`voice` only — never a URL; discarded on send, and never presigned, for any other kind (including `gif` and no attachment). Resolved to a fresh presigned GET at read time (`backend/interactions/attachments.py`), never returned to a client as-is |
 | `attachment_meta` | JSONB DEFAULT `'{}'` | Kind-specific: GIF provider id/url/width/height, or a file's display filename — GIF bytes never touch our own storage at all |
 | `timestamp` | TIMESTAMPTZ | |
 

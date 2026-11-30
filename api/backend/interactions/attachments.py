@@ -78,7 +78,7 @@ ATTACHMENT_KEY_PREFIX = "attachments"
 # The attachment kinds that own an upload of ours, so may carry an object key.
 # Every other kind (none, gif, shared verse/note) must have none: a key under
 # them is never stored on send, never presigned and never queued for deletion.
-KEYED_KINDS = ("image", "video", "file")
+KEYED_KINDS = ("image", "video", "file", "voice")
 
 # Per-kind allowlists + size caps. GIF is deliberately absent: GIF bytes
 # never touch our storage or these limits at all -- only the provider's
@@ -107,6 +107,12 @@ PER_KIND_LIMITS: dict[str, dict] = {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         },
     },
+    # Voice messages (backend/interactions/voice_messages.py): AAC in MP4 only,
+    # so one stored format plays on every client.
+    "voice": {
+        "max_size_mb": 10,
+        "allowed_mime": {"audio/mp4"},
+    },
 }
 
 # Server-derived extension for each allowed MIME type -- never the client's
@@ -119,6 +125,7 @@ _MIME_EXTENSIONS: dict[str, str] = {
     "image/heic": ".heic",
     "video/mp4": ".mp4",
     "video/quicktime": ".mov",
+    "audio/mp4": ".m4a",
     "application/pdf": ".pdf",
     "text/plain": ".txt",
     "application/msword": ".doc",
@@ -223,7 +230,7 @@ def generate_upload_policy(
         user_id: The *authenticated* caller's own user_id (never
             client-supplied path data) -- becomes part of the object key.
         attachment_kind: One of ``PER_KIND_LIMITS``' keys ("image", "video",
-            "file"). "gif" is never valid here -- GIFs never upload to our S3.
+            "file", "voice"). "gif" is never valid here -- GIFs never upload to our S3.
         content_type: The MIME type the client intends to upload; validated
             against the per-kind allowlist and cryptographically pinned into
             the returned policy's conditions (a client can't swap the
@@ -278,7 +285,7 @@ def generate_upload_policy(
     }
 
 
-def generate_download_url(object_key: str | None) -> str | None:
+def generate_download_url(object_key: str | None, expires_in: int = DOWNLOAD_URL_TTL_SECONDS) -> str | None:
     """Issue a fresh, short-lived presigned GET for rendering one attachment.
 
     Returns ``None`` (rather than raising) for a blank key, or if S3 isn't
@@ -293,7 +300,7 @@ def generate_download_url(object_key: str | None) -> str | None:
         return _client().generate_presigned_url(
             "get_object",
             Params={"Bucket": S3_BUCKET_NAME, "Key": object_key},
-            ExpiresIn=DOWNLOAD_URL_TTL_SECONDS,
+            ExpiresIn=expires_in,
         )
     except (AttachmentConfigError, ClientError) as e:
         logger.error("Could not presign GET for attachment %s: %s", object_key, e)

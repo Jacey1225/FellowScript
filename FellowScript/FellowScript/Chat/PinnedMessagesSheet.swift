@@ -213,11 +213,19 @@ struct PinnedMessagesSheet: View {
                                     .foregroundColor(Theme.textSecondary)
                             }
                         }
-                        Text(pin.previewText)
-                            .font(.inter(Theme.fontBody))
-                            .foregroundColor(Theme.parchment)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            if pin.message.attachmentKind == FSAttachmentKind.voice.rawValue {
+                                Image(systemName: "mic.fill")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(Theme.textSecondary)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(pin.previewText)
+                                .font(.inter(Theme.fontBody))
+                                .foregroundColor(Theme.parchment)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
                         Text(by)
                             .font(.inter(Theme.fontXS))
                             .foregroundColor(Theme.textSecondary)

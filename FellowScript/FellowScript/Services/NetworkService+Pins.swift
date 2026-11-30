@@ -88,6 +88,7 @@ nonisolated struct FSPinnedMessage: Decodable, Equatable, Identifiable {
 
     /// One short visible line: the clipped text, else the attachment label.
     var previewText: String {
+        if message.attachmentKind == FSVoice.kind { return FSVoice.label }
         let t = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.isEmpty { return t }
         switch message.attachmentKind.flatMap(FSAttachmentKind.init(rawValue:)) {
@@ -97,6 +98,7 @@ nonisolated struct FSPinnedMessage: Decodable, Equatable, Identifiable {
         case .file:  return "File"
         case .sharedVerse: return "Verse"
         case .sharedNote:  return "Note"
+        case .voice:  return FSVoice.label
         case nil:    return "Message"
         }
     }

@@ -54,14 +54,14 @@ extension NetworkService {
                            paged.page != nil, let rows = paged.messages {
                             // Server order, newest page last: no string re-sort.
                             if let last = rows.last {
-                                preview  = last.text ?? ""
+                                preview  = FSVoice.contactPreview(text: last.text, attachmentKind: last.attachment_kind)
                                 lastAt   = last.timestamp
                                 lastFrom = (last.mine ?? false) ? userId : last.from_user
                             }
                         } else if let resp = self.decode(RawMsgPayload.self, from: md) {
                             let all  = resp.payload?.allMsgs ?? []
                             let last = all.sorted { $0.timestamp < $1.timestamp }.last
-                            preview  = last?.text ?? ""
+                            preview  = FSVoice.contactPreview(text: last?.text, attachmentKind: last?.attachment_kind)
                             lastAt   = last?.timestamp ?? ""
                             lastFrom = last?.from_user
                         }
@@ -104,7 +104,7 @@ extension NetworkService {
                 lastMsg    = allMsgs.sorted { $0.timestamp < $1.timestamp }.last
                 lastFromId = lastMsg?.from_user
             }
-            let preview  = lastMsg?.text ?? ""
+            let preview  = FSVoice.contactPreview(text: lastMsg?.text, attachmentKind: lastMsg?.attachment_kind)
             // Backend `members` is the list of member usernames (excluding self).
             let memberNames = resp.members ?? []
             groupContacts.append(FSContact(id: gid, name: title, type: .group,

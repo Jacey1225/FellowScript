@@ -26,7 +26,7 @@ import uuid
 
 from db import DBManager
 from backend import content_store
-from backend.interactions import paging
+from backend.interactions import paging, voice_messages
 from backend.interactions.attachments import generate_download_url
 from backend.interactions.groups import author_set
 from backend.interactions.html_text import clean_shared_note_meta
@@ -78,6 +78,8 @@ def clean_title(raw, max_length: int) -> str:
 
 
 def _label_or_text(text: str | None, kind: str | None, length: int) -> str:
+    if kind == voice_messages.KIND:  # before the text: that is only the old-client fallback
+        return voice_messages.LABEL[:length]
     flat = " ".join((text or "").split())
     if flat:
         return flat[:length]
@@ -463,7 +465,6 @@ class ThreadsManager(DBManager):
         transaction; the cascade removes the dependent rows.
         """
         from backend.interactions.lifecycle import enqueue_s3_deletes
-        from backend.interactions.send_guard import validate_attachment_key
 
         gid, tid = canon(group_id), canon(thread_id)
         if not (gid and tid and self.user_id):
@@ -494,7 +495,8 @@ class ThreadsManager(DBManager):
                 "               AND o.thread_id <> tm.thread_id)",
                 (tid,),
             )
-            keys = [k for author, kind, k in self.cur.fetchall() if author and validate_attachment_key(author, kind, k)]
+            keys = [k for author, kind, k in self.cur.fetchall()
+                    if voice_messages.deletable_key(author, kind, k)]
             self.cur.execute("DELETE FROM threads WHERE _id = %s::uuid", (tid,))
             if keys:
                 enqueue_s3_deletes(self.cur, keys)

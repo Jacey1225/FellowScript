@@ -63,7 +63,7 @@ export default function Privacy() {
 
       <main style={S.main}>
         <h1 style={S.pageTitle}>Privacy Policy</h1>
-        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: November 6, 2026</p>
+        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: November 29, 2026</p>
 
         {/* 1 */}
         <div style={S.section}>
@@ -98,7 +98,7 @@ export default function Privacy() {
           <ul style={S.ul}>
             <li style={S.li}>Bible study notes (public and private)</li>
             <li style={S.li}>Verse highlights and bookmarks</li>
-            <li style={S.li}>Messages sent within groups or direct conversations</li>
+            <li style={S.li}>Messages sent within groups or direct conversations, including voice messages you choose to record and send</li>
             <li style={S.li}>AI chat history and your scheduled devotions (the prompts and times you choose, and the notes they produce)</li>
             <li style={S.li}>Custom notification schedules and reminder prompts you configure</li>
           </ul>
@@ -122,6 +122,17 @@ export default function Privacy() {
             <li style={S.li}>To write the summary, the transcribed text is sent to our AI infrastructure provider (OpenRouter). Only the resulting summary is kept, saved as a note in your account. The transcript is not shown to anyone.</li>
           </ul>
 
+          <p style={{ ...S.p, marginTop: '0.75rem', marginBottom: '0.4rem' }}><strong style={S.strong}>Voice Messages</strong></p>
+          <ul style={S.ul}>
+            <li style={S.li}>We ask for microphone access only when you choose to record. Nothing is uploaded while you record or preview; the recording is uploaded only after you tap Send. If you cancel or discard it before tapping Send, it is not sent to us. If you tap Send and the message does not go through, an uploaded copy may remain in our storage even if you then discard it. It is not shown to anyone, and it is not removed automatically, including when you delete your account.</li>
+            <li style={S.li}>Sent recordings are stored with our cloud provider (Amazon Web Services). They are not transcribed and are not sent to any AI provider.</li>
+            <li style={S.li}>A recording in a direct message can be played by you and the person you sent it to. A recording in a group chat or group thread can be played by current members of that group. Access also ends where blocking or account suspension applies. Playback uses temporary links that expire.</li>
+            <li style={S.li}>If someone reports a voice message, our moderators can listen to it.</li>
+            <li style={S.li}>Where message deletion is available, you can delete your own voice message in a group's main chat. It disappears right away, and the recording is queued for permanent deletion after 30 days. Voice messages in direct messages and threads cannot be deleted one at a time. Thread recordings are removed when the thread or its group is deleted. Main chat recordings of a deleted group are hidden and queued for permanent deletion after 30 days.</li>
+            <li style={S.li}>When you delete your account, your voice recordings are queued for permanent deletion. An empty message entry, without audio, may remain.</li>
+            <li style={S.li}>A recording with an open report is kept until the report is closed, including after the message or your account is deleted. The exception is that deleting a thread, or the group that contains it, removes that thread's recordings.</li>
+          </ul>
+
           <p style={{ ...S.p, marginTop: '0.75rem', marginBottom: '0.4rem' }}><strong style={S.strong}>Usage Information</strong></p>
           <ul style={S.ul}>
             <li style={S.li}>Your current Bible reading position (book and chapter) is saved locally on your device only, so the app can resume where you left off. It is not transmitted to or stored on our servers.</li>
@@ -133,7 +144,7 @@ export default function Privacy() {
           <ul style={S.ul}>
             <li style={S.li}>Location data of any kind</li>
             <li style={S.li}>Contacts or address book data</li>
-            <li style={S.li}>Camera or microphone data (except during optional video call sessions, which are not recorded, and the temporary live transcription used for Session Summaries described above)</li>
+            <li style={S.li}>Camera or microphone data, except voice messages you choose to record and send (described above), optional video call sessions, which are not recorded, and the temporary live transcription used for Session Summaries described above</li>
             <li style={S.li}>Advertising identifiers (IDFA or GAID)</li>
             <li style={S.li}>Browsing history outside of the Service</li>
           </ul>
@@ -146,7 +157,7 @@ export default function Privacy() {
           <ul style={S.ul}>
             <li style={S.li}>Create and manage your account</li>
             <li style={S.li}>Sync your notes, highlights, and reading progress across sessions</li>
-            <li style={S.li}>Enable community features (group messaging, shared highlights, friend connections)</li>
+            <li style={S.li}>Enable community features (group messaging and voice messages, shared highlights, friend connections)</li>
             <li style={S.li}>Power AI-assisted Bible study features via our AI infrastructure provider</li>
             <li style={S.li}>Write Session Summaries from the live transcription of session calls (paid feature, when turned on for the session)</li>
             <li style={S.li}>Send push notifications you have configured (reminders, devotionals, chat messages)</li>

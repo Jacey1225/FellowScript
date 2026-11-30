@@ -37,6 +37,7 @@ SEED_FLAG_NAMES = (
     "chat_mentions",
     "group_media",
     "chat_announcements",
+    "voice_messages",
 )
 
 

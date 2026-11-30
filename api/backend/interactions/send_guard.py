@@ -12,8 +12,9 @@ Rules:
     group's live member list (sender included); client ``to_users`` is ignored.
   * DM send (``group_id`` falsy): ``to_users`` is exactly one string, not the
     sender, an existing user and a friend. A blocked pair is dropped silently.
-  * image/video/file attachment keys must be under ``attachments/<sender_id>/``;
-    no other kind may carry a key.
+  * image/video/file/voice attachment keys must be under
+    ``attachments/<sender_id>/`` (a voice key must also end in ``.m4a``); no
+    other kind may carry a key.
 
 Logging: callers log the internal ``cause`` at INFO with ids only. This module
 logs at most a WARNING with the exception type name, never message content.
@@ -22,6 +23,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 
+from backend.interactions import voice_messages
 from backend.interactions.attachments import ATTACHMENT_KEY_PREFIX, KEYED_KINDS
 from backend.interactions.groups import live_member_ids
 
@@ -78,6 +80,8 @@ def validate_attachment_key(sender_id: str, kind, key) -> bool:
         return False
     if ".." in key or "\\" in key or "\x00" in key:
         return False
+    if kind == voice_messages.KIND and not key.endswith(voice_messages.KEY_SUFFIX):
+        return False
     prefix = f"{ATTACHMENT_KEY_PREFIX}/{sender_id}/"
     return key.startswith(prefix) and len(key) > len(prefix)
 
@@ -125,7 +129,7 @@ def is_friend(cur, a: str, b: str) -> bool:
     return cur.fetchone() is not None
 
 
-def _is_blocked_pair(cur, a: str, b: str) -> bool:
+def is_blocked_pair(cur, a: str, b: str) -> bool:
     cur.execute(
         "SELECT 1 FROM blocked_users WHERE (blocker_id = %s::uuid AND blocked_id = %s::uuid) "
         "OR (blocker_id = %s::uuid AND blocked_id = %s::uuid)",
@@ -158,7 +162,7 @@ def _authorize_dm(cur, sender: str, payload: dict) -> "SendDecision | Reject | D
         return SendDecision("dm", None, [to_users[0]])
     # Rejection path only: a blocked pair is dropped silently (blocking deletes
     # the friendship rows, so it would otherwise surface as a visible error).
-    if recipient_exists and _is_blocked_pair(cur, sender, recipient):
+    if recipient_exists and is_blocked_pair(cur, sender, recipient):
         return Drop("blocked")
     if not sender_ok:
         return Reject("sender_unavailable")

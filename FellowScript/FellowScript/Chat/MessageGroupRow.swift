@@ -370,7 +370,7 @@ struct MessageGroupRow: View {
                         .padding(.vertical, isMedia ? 0 : 10)
                     // A shared verse/note's `text` is only the old-client
                     // fallback line; the widget/card already shows everything.
-                    if !message.text.isEmpty && !isShared {
+                    if !message.text.isEmpty && !isShared && message.attachmentKindEnum != .voice {
                         MentionText(text: message.text, mentions: message.mentions)
                             .font(.inter(Theme.fontBody))
                             .foregroundColor(Theme.parchment)
@@ -412,7 +412,8 @@ struct MessageGroupRow: View {
                 .stroke(Theme.gold, lineWidth: 2)
                 .opacity(highlightedMessageId == message.id ? 1 : 0)
         )
-        .accessibilityLabel(accessibilityLabel(for: message))
+        .fsBubbleAccessibility(isVoice: message.attachmentKindEnum == .voice, label: accessibilityLabel(for: message))
+        .environment(\.fsVoiceRowActions, message.attachmentKindEnum == .voice ? (actionsFor?(message) ?? []) : [])
         .messageActions(actionsFor?(message) ?? [], reactions: reactionsFor?(message))
         .onboardingFrameAnchor(message.id == tourAnchorMessageId ? .ownMessage : nil)
     }
@@ -480,6 +481,7 @@ struct MessageGroupRow: View {
         case .file:  return "\(group.senderName): file attachment, \(message.attachmentMeta?.filename ?? "file"), double tap to download"
         case .sharedVerse: return SharedObjectText.verseAccessibilityLabel(message, sender: group.senderName)
         case .sharedNote:  return SharedObjectText.noteAccessibilityLabel(message, sender: group.senderName)
+        case .voice: return FSVoice.accessibilityLabel(sender: group.senderName, durationMs: message.attachmentMeta?.durationMs)
         }
     }
 
@@ -558,6 +560,8 @@ private struct SwipeToReply: ViewModifier {
                     DragGesture(minimumDistance: 20)
                         .onChanged { v in
                             let w = v.translation.width
+                            // A voice scrubber drag is not a swipe to reply.
+                            guard !VoiceMessagePlayer.shared.isScrubbing else { return }
                             guard SwipeToReplyLogic.isReplyDrag(width: w, height: v.translation.height) else { return }
                             dx = SwipeToReplyLogic.offset(forWidth: w)
                             if !armed, SwipeToReplyLogic.isArmed(width: w) { armed = true; UIImpactFeedbackGenerator(style: .light).impactOccurred() }

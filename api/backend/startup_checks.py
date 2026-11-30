@@ -123,6 +123,12 @@ def check_profile_config() -> None:
     validate_profile_config()
 
 
+def check_voice_messages_config() -> None:
+    from backend.interactions.voice_messages_config import validate_voice_messages_config
+
+    validate_voice_messages_config()
+
+
 CHECKS = (
     check_flag_registry,
     check_chat_pagination_config,
@@ -142,6 +148,7 @@ CHECKS = (
     check_email_verification_config,
     check_session_rooms_config,
     check_profile_config,
+    check_voice_messages_config,
 )
 
 

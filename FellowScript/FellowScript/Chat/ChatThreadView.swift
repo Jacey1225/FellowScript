@@ -454,13 +454,16 @@ final class ChatThreadViewModel: ObservableObject {
                 attachmentMeta = FSAttachmentMeta(filename: attachment.fileName)
             case .image, .video:
                 attachmentMeta = FSAttachmentMeta(width: attachment.width, height: attachment.height)
+            case .voice:
+                attachmentMeta = FSAttachmentMeta(durationMs: attachment.durationMs)
             case .sharedVerse, .sharedNote:
                 break   // never staged from the composer
             }
             if case .uploaded(let objectKey) = attachment.uploadState {
                 body["attachment_key"] = objectKey
             }
-            localPreview = LocalAttachmentPreview(image: attachment.image, videoURL: attachment.videoURL)
+            localPreview = LocalAttachmentPreview(image: attachment.image, videoURL: attachment.videoURL,
+                                                  voiceURL: attachment.audioURL)
         }
 
         // Task 20261012-share-verses-notes-in-chat: a verse/note share rides the
@@ -586,6 +589,7 @@ final class ChatThreadViewModel: ObservableObject {
                 mainStash = st
                 pendingAttachmentByMessageId.removeValue(forKey: clientRef)
                 if let preview = localAttachmentPreviews.removeValue(forKey: clientRef) { localAttachmentPreviews[id] = preview }
+                VoiceMessagePlayer.shared.rekey(from: clientRef, to: id)
             }
         }
     }
@@ -596,6 +600,7 @@ final class ChatThreadViewModel: ObservableObject {
         pendingSharedByMessageId.removeValue(forKey: clientRef)
         failedMessageIds.remove(clientRef)
         if let preview = localAttachmentPreviews.removeValue(forKey: clientRef) { localAttachmentPreviews[id] = preview }
+        VoiceMessagePlayer.shared.rekey(from: clientRef, to: id)
         ackRevision += 1
     }
 
@@ -907,12 +912,18 @@ final class ChatThreadViewModel: ObservableObject {
         if var t = activeThread, t.rootMessageId == id { t.rootDeleted = true; activeThread = t }
     }
 
+    /// Thread header text for a restored root. A voice message's stored text is
+    /// the line for clients that predate the kind and is never shown.
+    private static func rootPreview(for message: FSMessage) -> String {
+        message.attachmentKindEnum == .voice ? FSVoice.label : message.text
+    }
+
     private func handleMessageRestored(_ json: [String: Any]) {
         guard frameBelongsToCurrentGroup(json), let msg = FSMessage(restoredFrame: json) else { return }
         mutateMain { $0 = fsInsertRestored($0, msg) }
         if var t = activeThread, t.rootMessageId == msg.id {
             t.rootDeleted = false
-            t.rootPreview = msg.text
+            t.rootPreview = Self.rootPreview(for: msg)
             activeThread = t
         }
     }
@@ -974,6 +985,8 @@ final class ChatThreadViewModel: ObservableObject {
     }
 
     private func removeMainMessage(_ id: String) {
+        VoiceMessagePlayer.shared.forget(id)   // stop and drop cached audio
+        VoiceFiles.remove(localAttachmentPreviews[id]?.voiceURL)
         mutateMain { $0.removeAll { $0.id == id } }
     }
 
@@ -1145,7 +1158,7 @@ final class ChatThreadViewModel: ObservableObject {
         mutateMain { $0 = fsInsertRestored($0, message) }
         if var t = activeThread, t.rootMessageId == message.id {
             t.rootDeleted = false
-            t.rootPreview = message.text
+            t.rootPreview = Self.rootPreview(for: message)
             activeThread = t
         }
     }
@@ -1440,6 +1453,9 @@ struct ChatThreadView: View {
     // ── Message actions + threads (task 20261001-message-threads) ────────────
     @State private var toasts: [ChatToast] = []
     @State private var reportTarget: FSContact? = nil
+    // Task 20261128-chat-voice-messages.
+    @StateObject private var voice = VoiceRecorderModel()
+    @State private var voiceReport: VoiceReportTarget? = nil
     // Task 20261010-chat-reactions: message whose full emoji picker is open.
     @State private var reactionPickerMessage: FSMessage? = nil
     @State private var blockConfirmTarget: FSContact? = nil
@@ -2121,6 +2137,9 @@ struct ChatThreadView: View {
             }
         }
         .onDisappear { vm.disconnect() }
+        .modifier(VoiceThreadSupport(recorder: voice, report: $voiceReport, text: text,
+                                     conversationKey: "\(contact.id)|\(vm.activeThread?.id ?? "")",
+                                     service: appState.service, toast: { showToast($0, seconds: 4) }))
         // App-lifecycle wiring (task 20260902-chat-push-notification-failure)
         // — complements onDisappear above, which only fires when this view
         // itself leaves the hierarchy, not when the whole app is backgrounded
@@ -2502,6 +2521,10 @@ struct ChatThreadView: View {
             if let id = vm.senderUserId(for: message) {
                 blockConfirmTarget = FSContact(id: id, name: message.sender, type: .friend)
             }
+        case .reportMessage:
+            // The server derives the author from the message id.
+            voiceReport = VoiceReportTarget(id: message.id, senderId: vm.senderUserId(for: message) ?? "",
+                                            senderName: message.sender, inThread: vm.isThreadOpen)
         }
     }
 
@@ -3070,36 +3093,9 @@ struct ChatThreadView: View {
                 GroupInfoChipRow(categories: groupInfoCategories, selected: $infoCategory, pinCount: vm.pinCount,
                                  compact: !embedded, badges: infoBadges)
             }
-            HStack(spacing: 10) {
-                attachButton.onboardingAnchor(.composerAttach)
-
-                TextField("", text: $text,
-                          prompt: Text(vm.isThreadOpen ? "Reply in thread…" : "Type a message…").foregroundColor(Theme.textSecondary), axis: .vertical)
-                    .font(.inter(Theme.fontBody))
-                    .foregroundColor(Theme.parchment)
-                    .lineLimit(1...4)
-                    .padding(.horizontal, Theme.spacingMD)
-                    .padding(.vertical, Theme.spacingSM)
-                    .background(Color.white.opacity(0.05))
-                    .overlay(Capsule().stroke(Theme.borderGoldDim, lineWidth: 1))
-                    .clipShape(Capsule())
-                    .focused($composerFocused)
-                    .submitLabel(.send)
-                    .onSubmit(sendMessage)
-                    .accessibilityLabel("Message input field")
-
-                Button(action: sendMessage) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(Theme.ink)
-                        .frame(width: 38, height: 38)
-                        .background(canSend ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.gold.opacity(0.35)))
-                        .clipShape(Circle())
-                }
-                .disabled(!canSend)
-                .onboardingAnchor(.composerSend)
-                .accessibilityLabel("Send message")
-            }
+            VoiceComposerNotices(recorder: voice)
+            // A voice take replaces the whole input row.
+            inputRow
             .padding(.horizontal, Theme.spacingMD)
             .padding(.top, Theme.spacingSM)
             .padding(.bottom, Theme.spacingMD)
@@ -3158,6 +3154,49 @@ struct ChatThreadView: View {
         .modifier(ComposerAttachCoordination(attachMode: $showAttachSheet, composerFocused: $composerFocused,
                                              category: infoCategory, isThreadOpen: vm.isThreadOpen,
                                              collapse: { setAttachMode(false) }))
+    }
+
+    /// The text row, or the voice recorder bar while a take exists.
+    @ViewBuilder
+    private var inputRow: some View {
+        if voice.isActive {
+            VoiceRecorderBar(recorder: voice, onSend: sendVoiceMessage)
+        } else {
+            HStack(spacing: 10) {
+                attachButton.onboardingAnchor(.composerAttach)
+
+                TextField("", text: $text,
+                          prompt: Text(vm.isThreadOpen ? "Reply in thread…" : "Type a message…").foregroundColor(Theme.textSecondary), axis: .vertical)
+                    .font(.inter(Theme.fontBody))
+                    .foregroundColor(Theme.parchment)
+                    .lineLimit(1...4)
+                    .padding(.horizontal, Theme.spacingMD)
+                    .padding(.vertical, Theme.spacingSM)
+                    .background(Color.white.opacity(0.05))
+                    .overlay(Capsule().stroke(Theme.borderGoldDim, lineWidth: 1))
+                    .clipShape(Capsule())
+                    .focused($composerFocused)
+                    .submitLabel(.send)
+                    .onSubmit(sendMessage)
+                    .accessibilityLabel("Message input field")
+
+                if showsMicButton {
+                    VoiceMicButton(action: startVoiceRecording)
+                }
+
+                Button(action: sendMessage) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(Theme.ink)
+                        .frame(width: 38, height: 38)
+                        .background(canSend ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.gold.opacity(0.35)))
+                        .clipShape(Circle())
+                }
+                .disabled(!canSend)
+                .onboardingAnchor(.composerSend)
+                .accessibilityLabel("Send message")
+            }
+        }
     }
 
     // ── @mentions (task 20261017-chat-mentions) ──────────────────────────────
@@ -3313,7 +3352,7 @@ struct ChatThreadView: View {
         case .image: maxBytes = 15  * 1024 * 1024
         case .video: maxBytes = 250 * 1024 * 1024
         case .file:  maxBytes = 50  * 1024 * 1024
-        case .gif, .sharedVerse, .sharedNote: return nil
+        case .gif, .sharedVerse, .sharedNote, .voice: return nil   // voice is capped by the recorder
         }
         guard data.count <= maxBytes else {
             return AttachmentErrorCopy.forOversize(kind: attachment.kind)
@@ -3386,6 +3425,36 @@ struct ChatThreadView: View {
         stagedUploadState = nil
         attachmentErrorMsg = nil
         setAttachMode(false)
+    }
+
+    // ── Voice messages (task 20261128-chat-voice-messages) ───────────────────
+
+    /// The flag gates only the record control; playback and Report always work.
+    private var showsMicButton: Bool {
+        appState.capabilities.isEnabled(FSVoice.featureFlag) && stagedAttachment == nil
+            && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func startVoiceRecording() {
+        setAttachMode(false)
+        composerFocused = false
+        attachmentErrorMsg = nil
+        voice.start()
+    }
+
+    private func sendVoiceMessage() {
+        let uid = appState.currentUser?.user_id ?? ""
+        let threadId = vm.activeThread?.id
+        voice.send(userId: uid, service: appState.service) { attachment in
+            // Never into another thread, and keep the take while offline.
+            guard vm.activeThread?.id == threadId, vm.isConnected, !vm.sessionEnded else { return false }
+            let reply: FSReplyRef? = (replyTarget != nil && repliesEnabled)
+                ? replyTarget.map { FSReplyRef(id: $0.id, text: $0.replyPreviewText, author: $0.replyAuthorName, authorId: $0.mine ? uid : vm.senderUserId(for: $0)) }
+                : nil
+            vm.sendMessage(text: FSVoice.fallbackText, attachment: attachment, contact: contact, userId: uid, reply: reply)
+            replyTarget = nil
+            return true
+        }
     }
 
     private func addMembers(_ selected: [FSContact]) {

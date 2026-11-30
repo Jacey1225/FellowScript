@@ -12,6 +12,7 @@ import {
 import { parseReactions, toggled, setting, updatingCount, addReaction, removeReaction, addThreadReaction, removeThreadReaction } from '../lib/reactions.js';
 import { isProfileId } from '../lib/profileId.js';
 import { replyFromWire } from '../lib/replies.js';
+import { VOICE_KIND, VOICE_LABEL, revokeVoiceUrls } from '../lib/voice.js';
 import { MENTION_FEATURE, mentionFields, toWireMentions, verifyMentions } from '../lib/mentions.js';
 import {
   PIN_FEATURE, PIN_PAGE_LIMIT, PIN_LIST_ERROR, PinError, pinFields,
@@ -40,6 +41,12 @@ const WS_OFFLINE_AFTER_ATTEMPTS = 3;
 
 // Task 20261001-chat-pagination: state of the open thread's older-page loader.
 const PAGING_IDLE = { paged: false, hasMore: false, loading: false, error: false, loadedCount: 0, loadedTick: 0 };
+
+// Contact-row preview for the newest message: a voice message shows its label,
+// never the old-client fallback text it carries.
+const previewOf = (msg) => (
+  (msg.attachment_kind || msg.attachmentKind) === VOICE_KIND ? VOICE_LABEL : (msg.text || '')
+);
 
 export function useMessaging({ user }) {
   const [friends,        setFriends]        = useState([]);
@@ -447,12 +454,12 @@ export function useMessaging({ user }) {
           const md  = await mr.json();
           const pg  = parsePage(md.payload);
           if (pg) {
-            preview = pg.messages.length ? (pg.messages[pg.messages.length - 1].text || '') : '';
+            preview = pg.messages.length ? previewOf(pg.messages[pg.messages.length - 1]) : '';
           } else {
             const all = [...(md.payload?.host_msgs || []), ...(md.payload?.other_msgs || [])];
             if (all.length) {
               all.sort(compareTimestamps);
-              preview = all[all.length - 1].text || '';
+              preview = previewOf(all[all.length - 1]);
             }
           }
         }
@@ -487,7 +494,7 @@ export function useMessaging({ user }) {
           let preview = '';
           if (allMsgs.length) {
             if (!pg) allMsgs.sort(compareTimestamps);
-            preview = allMsgs[allMsgs.length - 1].text || '';
+            preview = previewOf(allMsgs[allMsgs.length - 1]);
           }
           const entry = { id: gid, name: g.title || gid, type: 'group', group_id: gid, toUsers: g.users || [], preview, photoUrl: g.photo_url || null };
           groupEntryCache.current[gid] = { meta, entry };
@@ -527,6 +534,8 @@ export function useMessaging({ user }) {
   }, []);
 
   const resetThread = useCallback(() => {
+    revokeVoiceUrls(threadMessagesRef.current);
+    threadMessagesRef.current = [];
     threadTokenRef.current += 1;
     threadPageRef.current = { cursor: null, hasMore: false, loading: false };
     threadViewRef.current = null;
@@ -673,6 +682,7 @@ export function useMessaging({ user }) {
       attachmentKind: attachment ? attachment.kind : null,
       attachmentMeta: attachment ? (attachment.meta || null) : null,
       attachmentUrl: (attachment && attachment.kind === 'gif') ? null : (attachment?.localUrl || null),
+      ...(attachment && attachment.kind === VOICE_KIND ? { retryAttachment: attachment } : {}),
       ...(mentions ? { mentions } : {}),
     }]);
     return true;
@@ -796,6 +806,12 @@ export function useMessaging({ user }) {
       if (!tv) return;
       const pending = [...threadMessagesRef.current].reverse().find(m => m.pending && !m.id);
       if (!pending) return;
+      // A refused voice message keeps its bubble (and its audio) for retry.
+      if (pending.attachmentKind === VOICE_KIND) {
+        setThreadMessages(prev => prev.map(m => (m.clientRef === pending.clientRef
+          ? { ...m, pending: false, failed: true, threadId: tv.thread.id } : m)));
+        return;
+      }
       setThreadMessages(prev => prev.filter(m => m !== pending && m.clientRef !== pending.clientRef));
       if (pending.text && !pending.attachmentKind) {
         setRestoredDraft(prev => ({ tick: (prev ? prev.tick : 0) + 1, text: pending.text }));
@@ -812,6 +828,7 @@ export function useMessaging({ user }) {
   const openChat = useCallback(async (contact) => {
     const token = ++chatTokenRef.current;
     clearAckTimers();
+    revokeVoiceUrls(messagesRef.current);
     resetThread();
     pageRef.current = { cursor: null, hasMore: false, loading: false, paged: false };
     setOlderPage(PAGING_IDLE);
@@ -897,6 +914,7 @@ export function useMessaging({ user }) {
   const closeChat = useCallback(() => {
     chatTokenRef.current += 1;
     clearAckTimers();
+    revokeVoiceUrls(messagesRef.current);
     resetThread();
     pageRef.current = { cursor: null, hasMore: false, loading: false, paged: false };
     setOlderPage(PAGING_IDLE);
@@ -1043,9 +1061,19 @@ export function useMessaging({ user }) {
   // Retry a failed bubble: drop it and send the same text/attachment again.
   const retryFailedMessage = useCallback((m) => {
     if (!m || !m.failed) return;
+    // A failed thread bubble goes back to its own thread, never the main chat.
+    if (m.threadId) {
+      if (threadViewRef.current?.thread.id !== m.threadId) return;
+      if (sendThreadMessage(m.text, m.retryAttachment || null, m.reply || null, m.mentions || null)) {
+        setThreadMessages(prev => prev.filter(x => x !== m));
+      } else {
+        message.error({ content: "Couldn't send that message. Please try again.", key: 'fs-ws-send-error', duration: 4 });
+      }
+      return;
+    }
     setMessages(prev => prev.filter(x => x !== m));
     sendMessage(m.text, m.retryAttachment || null, m.reply || null, m.mentions || null);
-  }, [sendMessage]);
+  }, [sendMessage, sendThreadMessage]);
 
   // ── Reactions (task 20261011-desktop-chat-replies-reactions) ───────────────
   // Mirrors ChatThreadView.toggleReaction / handleReactionUpdated. Group and DM
@@ -1349,7 +1377,9 @@ export function useMessaging({ user }) {
       try { const d = await res.json(); detail = d.detail || detail; } catch (err) {
         console.error('Failed to parse upload-url error response:', err);
       }
-      throw new Error(detail);
+      const error = new Error(typeof detail === 'string' ? detail : "That file type isn't supported here.");
+      error.status = res.status;
+      throw error;
     }
     return res.json(); // { url, fields, object_key, expires_in }
   }, [user]);

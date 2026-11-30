@@ -174,6 +174,10 @@ register("chat_mentions")
 # call-time default prompt and the fixed scheduled-devotion push copy. Implies multi-chat.
 # Exposed in capabilities for clients. Ships OFF; flip only AFTER the merge script has run.
 register("ask_ai_default_agent")
+# Voice messages in DMs, groups and threads (task 20261128-chat-voice-messages). Gates the voice
+# upload URL, voice sends on both paths and the clients' record control (sender's state). Playback,
+# rendering, deletion and reporting are never gated. Canary allowed. Ships OFF.
+register("voice_messages")
 
 
 def _load_snapshot() -> dict[str, tuple[str, frozenset[str]]]:

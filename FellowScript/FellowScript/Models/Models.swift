@@ -610,6 +610,8 @@ struct FSAttachmentMeta: Codable, Equatable {
     var isGroupNote:   Bool?   = nil
     var ownerUsername: String? = nil
     var ownerId:       String? = nil
+    // Task 20261128-chat-voice-messages: `voice` only, rebuilt server-side.
+    var durationMs:    Int?    = nil
 
     enum CodingKeys: String, CodingKey {
         case filename
@@ -625,6 +627,7 @@ struct FSAttachmentMeta: Codable, Equatable {
         case isGroupNote = "is_group_note"
         case ownerUsername = "owner_username"
         case ownerId = "owner_id"
+        case durationMs = "duration_ms"
     }
 }
 
@@ -683,6 +686,8 @@ extension FSMessage {
     /// A short description of this message for the composer bar and the
     /// optimistic quote: its text, else the attachment kind.
     var replyPreviewText: String {
+        // A voice message's text is only the old-client fallback line.
+        if attachmentKindEnum == .voice { return FSVoice.label }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.isEmpty { return String(t.prefix(Self.replySnippetLimit)) }
         switch attachmentKindEnum {
@@ -692,6 +697,7 @@ extension FSMessage {
         case .file:  return "File"
         case .sharedVerse: return "Verse"
         case .sharedNote:  return "Note"
+        case .voice:  return FSVoice.label
         case nil:    return "Message"
         }
     }
@@ -770,6 +776,9 @@ struct FSMessage: Identifiable, Codable {
 /// both the composer's picker and the thread's renderer key off.
 enum FSAttachmentKind: String {
     case image, video, file, gif
+    // Task 20261128-chat-voice-messages: a recording (AAC in MP4); `text` is
+    // only the old-client fallback line.
+    case voice
     // Task 20261012-share-verses-notes-in-chat: structured chat shares. No
     // object key; the payload rides in `attachment_meta` (built server-side)
     // and `text` is only the old-client fallback line.

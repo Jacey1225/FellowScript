@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 # (an unrecognized kind is dropped, never coerced) can validate against the
 # same source of truth a route/schema failure would otherwise hide behind a
 # generic 422.
-ATTACHMENT_KINDS = frozenset({"image", "video", "file", "gif"})
+ATTACHMENT_KINDS = frozenset({"image", "video", "file", "gif", "voice"})
 
 
 class Message(BaseModel):
@@ -19,7 +19,7 @@ class Message(BaseModel):
     text: str = ""
     # Nullable, coexisting with `text` -- unset for an ordinary text-only
     # message. `attachment_key` is the S3 *object key* (never a URL) for
-    # image/video/file kinds; always None for "gif" (GIF bytes never touch
+    # image/video/file/voice kinds; always None for "gif" (GIF bytes never touch
     # our storage -- only the provider's id/url, carried in `attachment_meta`,
     # is ever stored). See backend/interactions/attachments.py.
     attachment_kind: str | None = None

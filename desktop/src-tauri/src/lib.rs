@@ -9,6 +9,13 @@ use tauri_plugin_opener::OpenerExt;
 // 20260908-desktop-reload-button) -- matched against in `.on_menu_event`.
 const RELOAD_MENU_ITEM_ID: &str = "reload";
 
+// Task 20261128-chat-voice-messages: tells the live web page that this build
+// has the microphone usage string and entitlement, so it may offer voice
+// recording. Older shipped builds load the same page without this marker and
+// keep the record control hidden. A read-only boolean: no IPC surface.
+const VOICE_MARKER_SCRIPT: &str =
+  "Object.defineProperty(window, '__FELLOWSCRIPT_VOICE__', { value: true });";
+
 // The single window declared in `tauri.conf.json` has no explicit `label`,
 // so Tauri assigns it the default label "main" (also what
 // `capabilities/default.json`'s `windows` array already references).
@@ -265,6 +272,7 @@ pub fn run() {
         .clone();
       let opener_handle = app.handle().clone();
       WebviewWindowBuilder::from_config(app.handle(), &window_config)?
+        .initialization_script(VOICE_MARKER_SCRIPT)
         // Defense-in-depth for the desktop scope lockdown (task
         // 20260906-desktop-scope-lockdown): denies any real same-window
         // navigation outside DESKTOP_ALLOWED_ROUTES above. This is separate

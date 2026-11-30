@@ -15,6 +15,8 @@ private let reportReasons: [(value: String, label: String)] = [
 
 struct ReportUserSheet: View {
     let contact: FSContact
+    /// Task 20261128-chat-voice-messages: "Report voice message".
+    var titleOverride: String? = nil
     let onSubmit: (_ reason: String, _ detail: String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var reason: String? = "harassment"
@@ -22,7 +24,7 @@ struct ReportUserSheet: View {
 
     var body: some View {
         FSFormScaffold(
-            title: "Report \(contact.name)",
+            title: titleOverride ?? "Report \(contact.name)",
             dirty: !detail.isEmpty,
             onClose: { dismiss() },
             content: {

@@ -15,7 +15,7 @@ from db import DBManager, _connect
 from backend import content_store
 from backend.errors import SaveFailedError
 from backend.interactions.attachments import KEYED_KINDS, generate_download_url
-from backend.interactions import flags, message_mentions, message_replies
+from backend.interactions import flags, message_mentions, message_replies, voice_messages
 from backend.interactions.chat_config import get_pagination_config
 from backend.interactions.paging import format_timestamp
 from backend.interactions.push import send_push
@@ -58,7 +58,11 @@ _ATTACHMENT_PUSH_LABELS = {
 
 def push_body(text: str, attachment_kind) -> str:
     """Push preview: the text (100 chars max, ellipsis included), else the
-    per-kind attachment label. Shared by the ordinary and the mention push."""
+    per-kind attachment label. Shared by the ordinary and the mention push.
+    A voice message is checked first: its stored text is only the old-client
+    fallback line."""
+    if attachment_kind == voice_messages.KIND:
+        return voice_messages.LABEL
     if text:
         return text if len(text) <= 100 else text[:97] + "…"
     return _ATTACHMENT_PUSH_LABELS.get(attachment_kind, "")
@@ -500,6 +504,22 @@ class ConnectionManager(DBManager):
                 if not attachment_meta.get("url"):
                     logger.warning("Dropping message from %s: gif attachment missing url", from_user_id)
                     return
+            elif attachment_kind == voice_messages.KIND:
+                # Every voice refusal answers an error frame (never a silent
+                # drop). Meta and text are rebuilt here; the key (including a
+                # missing one) is checked by authorize_send below.
+                try:
+                    attachment_meta = voice_messages.prepare_send(from_user_id, payload)
+                except voice_messages.VoiceRejected as e:
+                    logger.info("voice rejected sender=%s cause=%s", from_user_id, e)
+                    sender_ws = self.active_connections.get(from_user_id)
+                    if sender_ws:
+                        await sender_ws.send_json({"type": "error", "reason": "not_allowed",
+                                                   "detail": "Couldn't send your message."})
+                    return
+                text = voice_messages.FALLBACK_TEXT
+                payload["text"] = text
+                payload["attachment_meta"] = attachment_meta
             elif not attachment_key:
                 logger.warning(
                     "Dropping message from %s: %s attachment missing object key",
@@ -521,8 +541,10 @@ class ConnectionManager(DBManager):
         # Verse/note shares: the client's fallback text is discarded and rebuilt
         # server-side, so it is not filtered here; notes' rebuilt text is
         # filtered after resolve_share below (task 20261031-thread-verse-send-fail).
+        # Voice messages have no user-written text (the server's constant line).
+        server_text = attachment_kind in shared_objects.SHARED_KINDS or attachment_kind == voice_messages.KIND
         try:
-            check_clean(text="" if attachment_kind in shared_objects.SHARED_KINDS else text,
+            check_clean(text="" if server_text else text,
                         attachment_filename=attachment_filename)
         except ContentRejected as e:
             sender_ws = self.active_connections.get(from_user_id)

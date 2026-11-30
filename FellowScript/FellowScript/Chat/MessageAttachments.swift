@@ -26,6 +26,8 @@ import Combine
 struct LocalAttachmentPreview {
     var image:    UIImage? = nil
     var videoURL: URL?     = nil
+    /// Task 20261128-chat-voice-messages: the sender's own recording.
+    var voiceURL: URL?     = nil
 }
 
 // ── Staged (picked, not yet sent) attachment ─────────────────────────────────
@@ -50,11 +52,15 @@ final class StagedAttachment: ObservableObject, Identifiable {
     let image:       UIImage?
     let videoURL:    URL?
     let gifResult:   FSGifResult?
+    // Task 20261128-chat-voice-messages (`voice` only).
+    let durationMs:  Int?
+    let audioURL:    URL?
     @Published var uploadState: StagedAttachmentUploadState
 
     init(kind: FSAttachmentKind, contentType: String = "", fileData: Data? = nil,
          fileName: String? = nil, width: Int? = nil, height: Int? = nil,
-         image: UIImage? = nil, videoURL: URL? = nil, gifResult: FSGifResult? = nil) {
+         image: UIImage? = nil, videoURL: URL? = nil, gifResult: FSGifResult? = nil,
+         durationMs: Int? = nil, audioURL: URL? = nil) {
         self.kind = kind
         self.contentType = contentType
         self.fileData = fileData
@@ -64,6 +70,8 @@ final class StagedAttachment: ObservableObject, Identifiable {
         self.image = image
         self.videoURL = videoURL
         self.gifResult = gifResult
+        self.durationMs = durationMs
+        self.audioURL = audioURL
         // A GIF is stage-and-send-immediately (design gate §3) — no bytes of
         // ours to upload, so there's nothing to wait on.
         self.uploadState = (kind == .gif) ? .idle : .uploading
@@ -103,6 +111,8 @@ final class StagedAttachment: ObservableObject, Identifiable {
             if let width  { meta["width"]  = width }
             if let height { meta["height"] = height }
             return meta
+        case .voice:
+            return ["duration_ms": durationMs ?? 0]
         case .sharedVerse, .sharedNote:
             return [:]   // never staged from the composer
         }
@@ -700,6 +710,7 @@ struct StagedAttachmentChipView: View {
         case .gif:   return "GIF"
         case .sharedVerse: return "Verse"
         case .sharedNote:  return "Note"
+        case .voice:  return FSVoice.label
         }
     }
 
@@ -737,6 +748,7 @@ enum AttachmentErrorCopy {
         case .file:  return "Files can be up to 50MB."
         case .gif:   return "That GIF couldn't be sent."
         case .sharedVerse, .sharedNote: return "That couldn't be sent."
+        case .voice: return FSVoice.Copy.errorTooLarge
         }
     }
 }
@@ -852,6 +864,7 @@ struct AttachmentContentView: View {
                 case .gif:   gifContent
                 case .file:  fileContent
                 case .sharedVerse, .sharedNote: SharedObjectContentView(message: message)
+                case .voice: voiceContent
                 }
             } else {
                 EmptyView()
@@ -872,6 +885,12 @@ struct AttachmentContentView: View {
     }
 
     private var remoteURL: URL? { message.attachmentURL.flatMap(URL.init(string:)) }
+
+    private var voiceContent: some View {
+        VoicePlayerView(item: .init(key: message.id, messageId: message.id, remoteURL: remoteURL,
+                                    localURL: localPreview?.voiceURL,
+                                    duration: FSVoice.seconds(fromMs: message.attachmentMeta?.durationMs)))
+    }
     private var senderLabel: String { message.mine ? "You" : (message.sender.isEmpty ? "Them" : message.sender) }
 
     // Shared by gifContent (inline playback) and the lightbox trigger below,

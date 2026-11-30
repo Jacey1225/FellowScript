@@ -1,9 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { PushpinOutlined, PushpinFilled } from '@ant-design/icons';
+import { PushpinOutlined, PushpinFilled, AudioOutlined } from '@ant-design/icons';
 import { Avatar, Spin } from 'antd';
 import ProfileLink from './profile/ProfileLink.jsx';
 import { pinPreview, pinnedByLabel, PIN_LIST_ERROR } from '../lib/pins.js';
+import { VOICE_KIND } from '../lib/voice.js';
 
 // Task 20261012-message-pins. The Pinned list, opened from the pin icon in the
 // chat header. Desktop: popover anchored under the button. <= 640px: bottom
@@ -88,7 +89,10 @@ export function PinnedListBody({ list, viewerId, onJump, onUnpin, onLoadMore, on
                       <span className="pins-row-name">{who}</span>
                       <span className="pins-row-time">{whenLabel(p.message.timestamp)}</span>
                     </span>
-                    <span className="pins-row-preview">{pinPreview(p)}</span>
+                    <span className="pins-row-preview">
+                      {p.message.attachmentKind === VOICE_KIND && <AudioOutlined aria-hidden="true" style={{ marginRight: 4 }} />}
+                      {pinPreview(p)}
+                    </span>
                     <span className="pins-row-by">{pinnedByLabel(p, viewerId)}</span>
                   </span>
                 </button>

@@ -55,6 +55,12 @@
     "summary_model": "meta-llama/llama-3.1-8b-instruct",
     "summary_timeout_seconds": 30
   },
+  "voice_messages": {
+    "min_duration_ms": 1000,
+    "max_duration_ms": 300000,
+    "duration_tolerance_ms": 1000,
+    "playback_url_rate": "120/minute"
+  },
   "session_summary_fanout": {
     "enabled": true,
     "max_recipients_per_session": 10

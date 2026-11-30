@@ -27,7 +27,7 @@ import re
 import uuid
 
 from backend import content_store
-from backend.interactions import flags
+from backend.interactions import flags, voice_messages
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,10 @@ def _canon(value) -> str | None:
 
 def make_snippet(text: str | None, attachment_kind: str | None) -> str:
     """One line, whitespace collapsed, at most ``MAX_SNIPPET_LENGTH`` characters
-    (ellipsis included). A text-less attachment message gets its kind as label."""
+    (ellipsis included). A text-less attachment message gets its kind as label.
+    A voice message always gets its label (its text is an old-client fallback)."""
+    if attachment_kind == voice_messages.KIND:
+        return voice_messages.LABEL
     flat = _WHITESPACE.sub(" ", text or "").strip()
     if not flat:
         return _ATTACHMENT_LABELS.get(attachment_kind or "", "")

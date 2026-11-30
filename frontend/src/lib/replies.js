@@ -2,6 +2,8 @@
 // FSReplyRef / FSMessage reply helpers in Models.swift. Server-supplied text is
 // only ever rendered as plain text by the callers.
 
+import { VOICE_KIND, VOICE_LABEL } from './voice.js';
+
 export const REPLY_UNAVAILABLE_LABEL = 'Original message unavailable';
 export const REPLY_SNIPPET_LIMIT = 200;
 
@@ -17,6 +19,8 @@ export function replyFromWire(src) {
 
 // Short text for the composer bar and optimistic quote: text, else attachment kind.
 export function replyPreviewText(m) {
+  // A voice message's text is only the old-client fallback line: label first.
+  if (m.attachmentKind === VOICE_KIND) return VOICE_LABEL;
   const t = (m.text || '').trim();
   if (t) return t.slice(0, REPLY_SNIPPET_LIMIT);
   switch (m.attachmentKind) {

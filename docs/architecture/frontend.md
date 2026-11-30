@@ -202,3 +202,11 @@ Both clients read `GET /app/capabilities` (session auth, `{v, features, links, t
 
 - **Web:** `lib/capabilities.js` (never throws), `context/CapabilitiesContext.jsx` (provider mounted in `main.jsx`, hook `hooks/useCapabilities.js`), `components/TermsGate.jsx` (the same "Our Terms of Service have been updated" modal `SignIn.jsx` shows, posting `POST /user/{user_id}/accept-terms`, shown when `terms_current` is false). `components/groupInfoSections.js` is a data registry of extra `GroupInfoPanel` sections rendered once between Member limit and Members (reserved orders: publish 10, join_requests 20, threads 30); an empty registry renders nothing.
 - **iOS:** `Services/NetworkService+Capabilities.swift` (throws on any failure or decode error), `AppState.capabilities` (all-off on error; raises the existing `termsReacceptRequired` gate when `terms_current` is false), and `Chat/GroupInfoExtraSections.swift` (same registry for `GroupInfoSheet`, capabilities passed through the `fsCapabilities` environment value).
+
+## Voice messages (task `20261128-chat-voice-messages`)
+
+Record, preview, send and play the `voice` attachment kind in DMs, group chats and group threads. The record control follows flag `voice_messages`; playback, labels and the Report action do not.
+
+- **Web:** `lib/voice.js` (rules, copy, playback-URL and report calls), `hooks/useVoiceRecorder.js`, `lib/voicePlayback.js` (one player at a time), `components/VoicePlayer.jsx` and `VoiceComposer.jsx`. Recording needs `MediaRecorder` support for `audio/mp4;codecs=mp4a.40.2`; browsers without it (Firefox, Linux and ChromeOS Chrome) show the mic disabled with an explanation and can still play.
+- **Desktop:** the shell sets `window.__FELLOWSCRIPT_VOICE__` and ships `Info.plist` and `Entitlements.plist` for the microphone. Builds without the marker hide recording.
+- **iOS:** `Chat/VoiceMessageSupport.swift`, `VoiceRecorderModel.swift`, `VoiceMessagePlayer.swift`, `VoiceMessageViews.swift`, `Services/NetworkService+Voice.swift`. `VoiceAudioCoordinator` is the only voice code that touches `AVAudioSession`; it refuses during calls and never deactivates a session a call or read-aloud has taken.

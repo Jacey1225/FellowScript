@@ -139,7 +139,7 @@ extension FSMessage {
 // ── Long-press action policy ──────────────────────────────────────────────────
 
 enum FSMessageActionKind: String, Equatable {
-    case reply, goToOriginal, pin, unpin, startThread, copy, delete, report, block
+    case reply, goToOriginal, pin, unpin, startThread, copy, delete, report, block, reportMessage
 
     var title: String {
         switch self {
@@ -152,6 +152,7 @@ enum FSMessageActionKind: String, Equatable {
         case .delete:      return "Delete"
         case .report:      return "Report"
         case .block:       return "Block user"
+        case .reportMessage: return "Report"
         }
     }
 
@@ -166,6 +167,7 @@ enum FSMessageActionKind: String, Equatable {
         case .delete:      return "trash"
         case .report:      return "exclamationmark.bubble"
         case .block:       return "hand.raised"
+        case .reportMessage: return "flag"
         }
     }
 
@@ -227,10 +229,15 @@ enum FSMessageActionPolicy {
         } else {
             if canCopy { list.append(.copy) }
             if canThread { list.append(.startThread) }
+            // A voice message is reported as that message (below), not as its sender.
             if ctx.isGroup && ctx.isSettled && ctx.senderUserId != nil {
-                list.append(.report)
+                if message.attachmentKindEnum != .voice { list.append(.report) }
                 list.append(.block)
             }
+        }
+        // Task 20261128-chat-voice-messages: always last, whatever the flags say.
+        if !message.mine && ctx.isSettled && message.attachmentKindEnum == .voice {
+            list.append(.reportMessage)
         }
         return list
     }

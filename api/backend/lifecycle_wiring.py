@@ -52,6 +52,25 @@ def remove_user_from_groups(cur, user_id: str) -> list[str]:
     return []
 
 
+def soft_delete_group_voice_rows(cur, group_id: str) -> list[str]:
+    """group_delete hook: soft-delete the group's main-chat voice messages so
+    the retention sweeper purges them. No keys are queued here."""
+    from backend.interactions import voice_messages
+
+    voice_messages.soft_delete_group_voice(cur, group_id)
+    return []
+
+
+def release_voice_of_deleted_user(cur, user_id: str) -> list[str]:
+    """user_delete hook: the departing user's voice objects (see
+    ``voice_messages.release_deleted_user_voice``)."""
+    from backend.interactions import voice_messages
+
+    return voice_messages.release_deleted_user_voice(cur, user_id)
+
+
 lifecycle.register("group_delete", collect_group_photo_key)
 lifecycle.register("group_delete", collect_announcement_banner_keys)
+lifecycle.register("group_delete", soft_delete_group_voice_rows)
 lifecycle.register("user_delete", remove_user_from_groups)
+lifecycle.register("user_delete", release_voice_of_deleted_user)

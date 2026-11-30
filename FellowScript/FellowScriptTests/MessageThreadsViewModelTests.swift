@@ -381,6 +381,35 @@ final class MessageThreadsViewModelTests: XCTestCase {
         }
     }
 
+    // Task 20261128-chat-voice-messages: a restored voice root shows the voice
+    // label, never the stored line meant for older clients.
+    func test_restoredFrame_voiceRoot_headerShowsVoiceLabel() async throws {
+        try await withServer { server, s, vm, user in
+            ThreadsSeam.threadPages["t1"] = FSMessagePage(messages: [], hasMore: false, cursor: nil)
+            await vm.openThread(FSThreadSummary(id: "t1", rootPreview: FSVoice.label, rootMessageId: "m2"), service: s, contact: self.group, userId: user)
+            try server.sendFrame(["type": "message_deleted", "id": "m2", "group_id": "group-1"])
+            await self.eventually("root deleted") { vm.activeThread?.rootDeleted == true }
+            try server.sendFrame(["type": "message_restored", "id": "m2", "group_id": "group-1", "sender": "me",
+                                  "body": FSVoice.fallbackText, "attachment_kind": "voice",
+                                  "attachment_meta": ["duration_ms": 4000], "created_at": "2026-10-01T10:01:00Z"])
+            await self.eventually("root restored") { vm.activeThread?.rootDeleted == false }
+            XCTAssertEqual(vm.activeThread?.rootPreview, FSVoice.label)
+        }
+    }
+
+    func test_undoDelete_voiceRoot_headerShowsVoiceLabel() async throws {
+        let s = service(); let user = uid("voice-undo")
+        let vm = await loaded(s, user: user)
+        ThreadsSeam.threadPages["t1"] = FSMessagePage(messages: [], hasMore: false, cursor: nil)
+        await vm.openThread(FSThreadSummary(id: "t1", rootPreview: FSVoice.label, rootMessageId: "m2"), service: s, contact: group, userId: user)
+        let voice = FSMessage(id: "m2", text: FSVoice.fallbackText, mine: true, sender: "", timestamp: "2026-10-01T10:01:00Z",
+                              attachmentKind: FSVoice.kind, attachmentMeta: nil)
+        try await vm.undoDelete(voice, service: s, contact: group, userId: user)
+        XCTAssertEqual(vm.activeThread?.rootDeleted, false)
+        XCTAssertEqual(vm.activeThread?.rootPreview, FSVoice.label)
+        vm.disconnect()
+    }
+
     func test_messageDeletedFrame_removesFromMainList_andFromStashWhileThreadOpen() async throws {
         try await withServer { server, s, vm, user in
             try server.sendFrame(["type": "message_deleted", "id": "m1", "group_id": "group-1"])

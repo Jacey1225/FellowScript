@@ -289,6 +289,10 @@ protocol DataServiceProtocol {
 
     // Reports / Blocks (Guideline 1.2)
     func reportUser(reportedUserId: String, reason: String, detail: String) async throws
+    // Task 20261128-chat-voice-messages (defaults in NetworkService+Voice.swift).
+    func fetchVoiceURL(userId: String, messageId: String) async throws -> FSVoiceURLResult
+    func reportMessage(contentType: String, contentId: String, reportedUserId: String,
+                       reason: String, detail: String) async throws
     func blockUser(userId: String, blockedId: String) async throws
     func unblockUser(userId: String, blockedId: String) async throws
     func fetchBlockedUsers(userId: String) async throws -> [FSBlockedUser]

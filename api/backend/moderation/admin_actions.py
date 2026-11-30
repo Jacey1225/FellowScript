@@ -6,6 +6,7 @@ content_report_email points at.
 
 Usage (from api/, with the venv active):
     python -m backend.moderation.admin_actions list
+    python -m backend.moderation.admin_actions playback <report_id>   # voice messages
     python -m backend.moderation.admin_actions resolve <report_id> --remove-content --eject
     python -m backend.moderation.admin_actions resolve <report_id> --dismiss
 """
@@ -34,6 +35,31 @@ def list_open_reports() -> None:
     for _id, reporter_id, reported_user_id, content_type, content_id, reason, created_at in rows:
         print(f"{_id}  [{created_at}]  {content_type} (content_id={content_id})  "
               f"reason={reason}  reporter={reporter_id}  reported_user={reported_user_id}")
+
+
+def playback(report_id: str) -> None:
+    """Print a short-lived playback URL for a reported voice message (also
+    when it is soft-deleted). Printed only, never logged."""
+    from backend.interactions import voice_messages
+
+    db = DBManager()
+    try:
+        db.cur.execute(
+            "SELECT content_type, content_id FROM content_reports WHERE _id = %s", (report_id,)
+        )
+        row = db.cur.fetchone()
+        if not row:
+            print(f"No report found with id {report_id}", file=sys.stderr)
+            sys.exit(1)
+        url = voice_messages.reported_voice_url(db.cur, row[0], row[1])
+    finally:
+        db.close()
+    if not url:
+        print("No playable voice message for this report (not a voice message, already removed, "
+              "or attachment storage is not configured).", file=sys.stderr)
+        sys.exit(1)
+    minutes = voice_messages.MODERATOR_URL_TTL_SECONDS // 60
+    print(f"Playback link (expires in {minutes} minutes):\n{url}")
 
 
 def _remove_content(db: DBManager, content_type: str, content_id: str | None) -> None:
@@ -124,6 +150,9 @@ def main() -> None:
     resolve_parser.add_argument("--eject", action="store_true", help="Suspend the reported user and kill their sessions.")
     resolve_parser.add_argument("--dismiss", action="store_true", help="Mark as dismissed (false positive) instead of acting.")
 
+    playback_parser = sub.add_parser("playback", help="Short-lived link to a reported voice message.")
+    playback_parser.add_argument("report_id")
+
     args = parser.parse_args()
     # Separate process: only db and SessionManager are imported above, so load
     # every registration module (resolvers, removers, lifecycle hooks) here.
@@ -131,6 +160,8 @@ def main() -> None:
     load_all()
     if args.command == "list":
         list_open_reports()
+    elif args.command == "playback":
+        playback(args.report_id)
     elif args.command == "resolve":
         resolve(args.report_id, args.remove_content, args.eject, args.dismiss)
 

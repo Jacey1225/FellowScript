@@ -9,7 +9,8 @@ is ``ON DELETE SET NULL`` and the content is kept (decision D12). Imports of
 circular-import reason as ``listings_wiring``.
 
 Keys are only ever reported or queued when they are provably the author's own
-(``send_guard.validate_attachment_key``) and no other row still uses them, so a
+(``send_guard.validate_attachment_key``; a voice recording of a deleted account
+by its key shape, ``voice_messages.owned_key``) and no other row still uses them, so a
 tampered or shared key can never make the outbox delete someone else's object.
 """
 from __future__ import annotations
@@ -48,7 +49,7 @@ def remove_thread_message(cur, content_id) -> None:
     """Moderation CLI remover: hard-delete the row and queue its attachment key
     to the ``pending_s3_deletes`` outbox (never a per-key ``delete_object``).
     The CLI commits."""
-    from backend.interactions.send_guard import validate_attachment_key
+    from backend.interactions import voice_messages
 
     if not content_id:
         return
@@ -60,7 +61,8 @@ def remove_thread_message(cur, content_id) -> None:
     if not row:
         return
     author, kind, key = row
-    if key and author and validate_attachment_key(author, kind, key) and not _key_used_elsewhere(cur, key, content_id):
+    # A voice row of a deleted account still has its object queued.
+    if key and voice_messages.deletable_key(author, kind, key) and not _key_used_elsewhere(cur, key, content_id):
         enqueue_s3_deletes(cur, [key])
 
 
@@ -68,21 +70,23 @@ def collect_thread_attachment_keys(cur, group_id: str) -> list[str]:
     """``group_delete`` collector (runs before the group row is deleted, while
     its threads still exist): the author-owned keys of the group's thread
     messages that no row OUTSIDE this group still references."""
-    from backend.interactions.send_guard import validate_attachment_key
+    from backend.interactions import voice_messages
 
     cur.execute(
         "SELECT DISTINCT tm.from_user::text, tm.attachment_kind, tm.attachment_key "
         "FROM thread_messages tm JOIN threads t ON t._id = tm.thread_id "
         "WHERE t.group_id = %s AND tm.attachment_key IS NOT NULL "
+        # Voice rows of this group outlive it (soft-deleted, awaiting the
+        # retention sweep), so a key one of them holds is kept for the sweeper.
         "AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.attachment_key = tm.attachment_key "
-        "                AND m.group_id IS DISTINCT FROM t.group_id) "
+        "                AND (m.group_id IS DISTINCT FROM t.group_id OR m.attachment_kind = 'voice')) "
         "AND NOT EXISTS (SELECT 1 FROM thread_messages o JOIN threads ot ON ot._id = o.thread_id "
         "                WHERE o.attachment_key = tm.attachment_key AND ot.group_id <> t.group_id)",
         (group_id,),
     )
     return [
         key for author, kind, key in cur.fetchall()
-        if author and validate_attachment_key(author, kind, key)
+        if voice_messages.deletable_key(author, kind, key)
     ]
 
 

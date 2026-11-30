@@ -1,9 +1,11 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, WebSocket, WebSocketDisconnect, Depends, Query
+from fastapi.responses import JSONResponse
 from backend.interactions.websockets import ConnectionManager
 from backend.interactions.thread_send import send_thread_message
 from backend.interactions.friends import FriendsManager
 from backend.interactions.profile_limits import friend_accept_dependency, friend_request_dependency
-from backend.interactions import flags, friend_request_notifier
+from backend.interactions import flags, friend_request_notifier, voice_messages
+from backend.interactions.voice_messages_config import get_voice_messages_config
 from backend.interactions.chat_config import get_pagination_config
 from backend.interactions.devotion import DevotionManager, is_legacy_dm_session
 from backend.interactions.attachments import generate_upload_policy, AttachmentConfigError
@@ -298,10 +300,13 @@ async def request_upload_url(
 
     Raises:
         HTTPException 400: If ``attachment_kind``/``content_type`` isn't a
-            recognized, allowed combination.
+            recognized, allowed combination, or the kind is ``voice`` while
+            flag ``voice_messages`` is off for the caller.
         HTTPException 503: If attachment uploads aren't configured yet
             (missing S3_BUCKET_NAME/S3_REGION).
     """
+    if info.attachment_kind == voice_messages.KIND and not flags.is_enabled(voice_messages.FLAG, user_id):
+        raise HTTPException(status_code=400, detail="Voice messages are not available.")
     try:
         return generate_upload_policy(user_id, info.attachment_kind, info.content_type)
     except ValueError as e:
@@ -309,6 +314,47 @@ async def request_upload_url(
     except AttachmentConfigError as e:
         logger.error("Attachment upload requested but not configured: %s", e)
         raise HTTPException(status_code=503, detail="Attachment uploads are not available right now.")
+
+
+def _voice_playback_rate() -> str:
+    return get_voice_messages_config().playback_url_rate
+
+
+def _voice_user_key(request: Request) -> str:
+    # Runs after require_match resolved the path user_id against the session.
+    # The URL path holds {message_id}, so a fixed shared scope makes one bucket per user.
+    return f"voice-playback-user:{request.path_params.get('user_id')}"
+
+
+# Plain ``def``: blocking DB work runs in the threadpool.
+@ws_router.get("/voice-url/{user_id}/{message_id}")
+@limiter.shared_limit(_voice_playback_rate, scope="voice_playback_url", key_func=_voice_user_key)
+def voice_playback_url(
+    request: Request,
+    user_id: str,
+    message_id: str,
+    _: str = Depends(require_match("user_id")),
+) -> JSONResponse:
+    """A fresh playback URL for one voice message (main chat or thread), for a
+    client whose earlier ``attachment_url`` expired. Returns ``{"id",
+    "attachment_url", "expires_in"}``; never the stored key. Not gated by the
+    ``voice_messages`` flag (playback of stored messages always works).
+
+    Raises:
+        HTTPException 404: One uniform answer for an unknown, deleted or
+            non-voice message and for a caller who may not read it.
+        HTTPException 503: If attachment storage is unavailable.
+    """
+    db = voice_messages.VoiceMessageManager(user_id)
+    try:
+        result = db.playback_url(message_id)
+    finally:
+        db.close()
+    if result is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "Not found"})
+    if not result["attachment_url"]:
+        raise HTTPException(status_code=503, detail="Attachments are not available right now.")
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 @ws_router.get("/gif-search")

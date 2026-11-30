@@ -3,6 +3,7 @@
 // non-2xx, transport error or undecodable body throws a PinError; the caller
 // rolls back its optimistic change and shows the warm message. No pin cap.
 import { API } from '../config.js';
+import { VOICE_KIND, VOICE_LABEL } from './voice.js';
 
 export const PIN_FEATURE = 'message_pins';
 export const PIN_PAGE_LIMIT = 20;
@@ -65,6 +66,7 @@ const ATTACHMENT_LABEL = { image: 'Photo', video: 'Video', gif: 'GIF', file: 'Fi
 
 // Row preview: the text, else the attachment label, never empty.
 export function pinPreview(pin) {
+  if (pin.message.attachmentKind === VOICE_KIND) return VOICE_LABEL;
   const t = (pin.message.text || '').trim();
   if (t) return t;
   return ATTACHMENT_LABEL[pin.message.attachmentKind] || 'Message';

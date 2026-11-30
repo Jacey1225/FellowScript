@@ -47,7 +47,7 @@ from limits import parse as parse_rate
 
 from backend import content_store
 from backend.errors import SaveFailedError
-from backend.interactions import flags, message_mentions, message_replies, shared_objects
+from backend.interactions import flags, message_mentions, message_replies, shared_objects, voice_messages
 from backend.interactions.thread_message_actions import resolve_thread_reply
 from backend.interactions.thread_shared_objects import resolve_thread_share
 from backend.interactions.attachments import generate_download_url
@@ -187,6 +187,16 @@ async def send_thread_message(manager, payload: dict) -> None:
         await _reply(manager, sender, "not_allowed", "Couldn't send your message.")
         return
 
+    if kind == voice_messages.KIND:
+        # Flag, mentions and duration bounds; meta and text are rebuilt server-side.
+        try:
+            meta = voice_messages.prepare_send(sender, payload)
+        except voice_messages.VoiceRejected as e:
+            _deny(sender, thread_id, f"voice_rejected:{e}")
+            await _reply(manager, sender, "not_allowed", "Couldn't send your message.")
+            return
+        text = voice_messages.FALLBACK_TEXT
+
     if kind in shared_objects.SHARED_KINDS:
         # Verse / note share: payload and fallback text are built here, never copied from the
         # client frame. Every refusal is the uniform not_allowed; infrastructure failure is retriable.
@@ -201,7 +211,7 @@ async def send_thread_message(manager, payload: dict) -> None:
             await _reply(manager, sender, "send_failed", "Couldn't send your message. Please try again.")
             return
     try:
-        check_clean(text="" if kind in shared_objects.SHARED_KINDS else text,
+        check_clean(text="" if kind in shared_objects.SHARED_KINDS or kind == voice_messages.KIND else text,
                     attachment_filename=meta.get("filename") if kind == "file" else None)
     except ContentRejected as e:
         await _reply(manager, sender, "message_rejected", rejection_message(e))

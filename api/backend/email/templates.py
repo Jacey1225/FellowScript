@@ -197,6 +197,17 @@ def content_report_email(
     safe_snippet = html.escape(snippet) if snippet else "(no content — direct user report)"
     safe_detail = html.escape(detail) if detail else "(none provided)"
     subject = f"[Report] {content_type} flagged — action needed within 24h"
+    # A voice message's stored text is the constant fallback line: say how to listen.
+    from backend.interactions import voice_messages
+
+    listen = ""
+    if content_type in ("message", "thread_message") and snippet == voice_messages.FALLBACK_TEXT:
+        listen = f"python -m backend.moderation.admin_actions playback {report_id}"
+    listen_html = (
+        '<p style="font-size:13px;line-height:1.6;color:#6b5d47;">'
+        f"To listen: <code>{html.escape(listen)}</code></p>" if listen else ""
+    )
+    listen_text = f"To listen: {listen}\n" if listen else ""
     body_html = f"""
       <p style="font-size:14px;line-height:1.6;color:#241a0d;">
         <strong>Reporter:</strong> {html.escape(reporter_username)}<br>
@@ -212,6 +223,7 @@ def content_report_email(
                 padding:12px;border-radius:8px;white-space:pre-wrap;">
         {safe_snippet}
       </p>
+      {listen_html}
       <p style="font-size:13px;line-height:1.6;color:#6b5d47;">
         To act: <code>python -m backend.moderation.admin_actions resolve {report_id} --remove-content --eject</code>
       </p>
@@ -224,6 +236,7 @@ def content_report_email(
         f"Reason: {reason}\n"
         f"Reporter's note: {detail or '(none provided)'}\n\n"
         f"Content:\n{snippet or '(no content — direct user report)'}\n\n"
+        f"{listen_text}"
         f"To act: python -m backend.moderation.admin_actions resolve {report_id} --remove-content --eject"
         + _FOOTER_TEXT
     )

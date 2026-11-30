@@ -24,8 +24,24 @@ def _remove_note(cur, content_id) -> None:
 
 
 def _remove_message(cur, content_id) -> None:
-    if content_id:
-        cur.execute("DELETE FROM messages WHERE _id = %s", (content_id,))
+    """Hard-delete the row; a voice message's object is queued to the S3 outbox
+    in the same transaction (the CLI commits)."""
+    if not content_id:
+        return
+    # Function-level: this module stays a leaf for the CLI's registry.
+    from backend.interactions import voice_messages
+    from backend.interactions.lifecycle import enqueue_s3_deletes
+
+    cur.execute(
+        "DELETE FROM messages WHERE _id = %s RETURNING from_user::text, attachment_kind, attachment_key",
+        (content_id,),
+    )
+    row = cur.fetchone()
+    if not row:
+        return
+    author, kind, key = row
+    if kind == voice_messages.KIND and key and voice_messages.owned_key(author, key):
+        enqueue_s3_deletes(cur, voice_messages.unreferenced_keys(cur, [key]))
 
 
 def _remove_devotion_prompt(cur, content_id) -> None:

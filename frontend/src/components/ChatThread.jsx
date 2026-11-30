@@ -4,7 +4,7 @@ import { Button, Avatar, Typography, Input, Popover, Modal, Spin, message as ant
 import {
   SendOutlined, ArrowLeftOutlined, PlusOutlined,
   PictureOutlined, FileOutlined, SmileOutlined, PlayCircleOutlined,
-  DownloadOutlined, CloseCircleFilled, SearchOutlined,
+  DownloadOutlined, CloseCircleFilled, SearchOutlined, FlagOutlined,
   BranchesOutlined, CopyOutlined, DeleteOutlined, ExclamationCircleOutlined,
   RollbackOutlined, ArrowUpOutlined, PushpinOutlined, NotificationOutlined,
 } from '@ant-design/icons';
@@ -37,6 +37,15 @@ import {
   MENTION_FEATURE, MAX_MENTIONS, applyEdit, deleteAcrossMentions, fetchMentionMembers,
   filterMembers, findTrigger, insertMention, prepareSend,
 } from '../lib/mentions.js';
+import VoicePlayer from './VoicePlayer.jsx';
+import { VoiceMicButton, VoiceNotice, VoiceRecorderBar } from './VoiceComposer.jsx';
+import { useVoiceRecorder } from '../hooks/useVoiceRecorder.js';
+import { ReportUserModal } from './ContactsPanel.jsx';
+import {
+  VOICE_COPY, VOICE_FALLBACK_TEXT, VOICE_FEATURE, VOICE_KIND,
+  durationFromMeta, recordingSupport, reportVoiceMessage, voiceAriaLabel,
+} from '../lib/voice.js';
+import { pauseAllPlayback } from '../lib/voicePlayback.js';
 
 const { Text } = Typography;
 
@@ -937,6 +946,61 @@ export default function ChatThread({
     return true;
   })();
 
+  // ── Voice messages (task 20261128-chat-voice-messages) ───────────────────
+  // The flag gates only the record control; playback and Report always work.
+  const voiceSupport = recordingSupport();
+  const voiceOn = features[VOICE_FEATURE] === true && voiceSupport !== 'hidden' && !!user?.user_id
+    && (contact?.type === 'group' || contact?.type === 'friend');
+  const micRef = useRef(null);
+  const voiceByKeyboardRef = useRef(false);
+  const voiceWasActiveRef = useRef(false);
+
+  // Hand a finished upload to the ordinary send path, with the reply in progress.
+  const deliverVoice = (attachment) => {
+    const reply = (repliesOn && replyTarget && replyTarget.id) ? {
+      id: replyTarget.id,
+      text: replyPreviewText(replyTarget),
+      author: replyAuthorName(replyTarget),
+      authorId: replyTarget.mine && user ? user.user_id : null,
+    } : null;
+    const sent = reply
+      ? onSend(VOICE_FALLBACK_TEXT, attachment, reply)
+      : onSend(VOICE_FALLBACK_TEXT, attachment);
+    if (sent !== false) setReplyTarget(null);
+    return sent;
+  };
+  const recorder = useVoiceRecorder({
+    onRequestUploadUrl,
+    onUploadToS3,
+    onDeliver: deliverVoice,
+    onNotSent: () => antMessage.warning({ content: VOICE_COPY.notSent, key: 'fs-voice-not-sent', duration: 4 }),
+    resetKey: `${contact?.id || ''}|${thread?.id || ''}`,
+  });
+  const voiceActive = recorder.phase !== 'idle';
+
+  // After a take ends, focus returns to the input (the mic when it was opened
+  // by keyboard and is still there).
+  useEffect(() => {
+    if (voiceActive) { voiceWasActiveRef.current = true; return; }
+    if (!voiceWasActiveRef.current) return;
+    voiceWasActiveRef.current = false;
+    if (voiceByKeyboardRef.current && micRef.current) micRef.current.focus?.();
+    else messageInputRef.current?.focus?.();
+  }, [voiceActive]);
+
+  // Leaving the conversation stops playback.
+  useEffect(() => () => pauseAllPlayback(), [contact?.id]);
+
+  const startVoice = (event) => {
+    voiceByKeyboardRef.current = event?.detail === 0;
+    setShowAttachMenu(false);
+    setAttachmentError(null);
+    recorder.start();
+  };
+
+  const [voiceReport, setVoiceReport] = useState(null); // { id, senderId, inThread }
+  useEffect(() => { setVoiceReport(null); }, [contact?.id, thread?.id]);
+
   const handleSend = () => {
     if (!canSend) return;
     const prepared = mentionsOn ? prepareSend(text, mentions) : { text: text.trim(), mentions: [] };
@@ -1067,6 +1131,7 @@ export default function ChatThread({
 
   const handleComposerChange = (e) => {
     const next = e.target.value;
+    recorder.clearNotice();
     if (mentionsRef.current.length) setMentions(applyEdit(textRef.current, next, mentionsRef.current));
     setText(next);
     const c = e.target.selectionStart;
@@ -1261,6 +1326,16 @@ export default function ChatThread({
     }
     if (!inThread && isGroup && features.message_delete === true && m.mine && settled && onDeleteMessage) {
       list.push({ key: 'delete', label: 'Delete', icon: <DeleteOutlined />, destructive: true, onSelect: () => handleDelete(m) });
+    }
+    // Report a single voice message: other people's only, whatever the flags say.
+    if (m.attachmentKind === VOICE_KIND && !m.mine && settled) {
+      list.push({
+        key: 'report', label: 'Report', icon: <FlagOutlined />,
+        onSelect: () => setVoiceReport({
+          id: m.id, inThread,
+          senderId: m.senderId || (contact?.type === 'friend' ? contact.toUsers?.[0] : '') || '',
+        }),
+      });
     }
     return list;
   };
@@ -1523,7 +1598,9 @@ export default function ChatThread({
             : m.attachmentKind === 'video' ? `${m.sender || 'You'}: video attachment, tap to play`
             : m.attachmentKind === 'gif'   ? `${m.sender || 'You'}: GIF attachment`
             : m.attachmentKind === 'file'  ? `${m.sender || 'You'}: file attachment, ${m.attachmentMeta?.filename || 'file'}, download`
+            : m.attachmentKind === VOICE_KIND ? voiceAriaLabel(m)
             : sharedAriaLabel(m);
+          const isVoice = m.attachmentKind === VOICE_KIND;
           const isShared = isSharedKind(m.attachmentKind);
           const settled = !!m.id && !m.pending && !m.failed;
           const reactions = (reactionsOn && Array.isArray(m.reactions)) ? m.reactions : [];
@@ -1533,7 +1610,7 @@ export default function ChatThread({
               data-msg-id={m.key ?? undefined}
               data-mid={m.id ?? undefined}
               tabIndex={(repliesOn && m.id) ? -1 : undefined}
-              className={`msg-bubble ${m.mine ? 'sent' : 'received'} ${isMedia ? 'msg-bubble-media' : ''}${isShared ? ' msg-bubble-shared' : ''}${m.failed ? ' msg-bubble-failed' : ''}${jumpId && m.id === jumpId ? ' msg-bubble-jump' : ''}`}
+              className={`msg-bubble ${m.mine ? 'sent' : 'received'} ${isMedia ? 'msg-bubble-media' : ''}${isShared ? ' msg-bubble-shared' : ''}${isVoice ? ' msg-bubble-voice' : ''}${m.failed ? ' msg-bubble-failed' : ''}${jumpId && m.id === jumpId ? ' msg-bubble-jump' : ''}`}
               aria-label={ariaLabel}
               mine={!!m.mine}
               actions={actionsFor(m)}
@@ -1583,8 +1660,16 @@ export default function ChatThread({
                 ? <SharedVerseWidget message={m} onNavigateVerse={onNavigateVerse} />
                 : m.attachmentKind === KIND_NOTE
                   ? <SharedNoteCard message={m} onOpen={setOpenNote} />
-                  : m.attachmentKind ? <AttachmentContent message={m} /> : <MentionText text={m.text} mentions={m.mentions} />}
-              {m.attachmentKind && m.text && !isShared && (
+                  : isVoice ? (
+                    <VoicePlayer
+                      src={m.attachmentUrl}
+                      durationSeconds={durationFromMeta(m.attachmentMeta)}
+                      userId={user?.user_id}
+                      messageId={m.id}
+                    />
+                  )
+                    : m.attachmentKind ? <AttachmentContent message={m} /> : <MentionText text={m.text} mentions={m.mentions} />}
+              {m.attachmentKind && m.text && !isShared && !isVoice && (
                 <div className={isMedia ? 'attachment-caption' : undefined}><MentionText text={m.text} mentions={m.mentions} /></div>
               )}
               {m.failed ? (
@@ -1703,7 +1788,17 @@ export default function ChatThread({
         </div>
       )}
 
-      {/* Input */}
+      <VoiceNotice notice={recorder.notice} onDismiss={recorder.clearNotice} />
+      <div
+        aria-live="polite"
+        data-testid="voice-announcer"
+        style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}
+      >
+        {recorder.announcement}
+      </div>
+
+      {/* Input: a voice take replaces the whole row */}
+      {voiceActive ? <VoiceRecorderBar recorder={recorder} /> : (
       <div className="chat-input-bar" style={{ display: 'flex', gap: '0.4rem', padding: '0.65rem 0.8rem', flexShrink: 0, alignItems: 'flex-end' }}>
         <Popover
           open={showAttachMenu}
@@ -1764,6 +1859,9 @@ export default function ChatThread({
           className="chat-composer-input"
           style={{ flex: 1, borderRadius: 20, fontSize: '0.82rem' }}
         />
+        {voiceOn && !text.trim() && !staged && (
+          <VoiceMicButton ref={micRef} unsupported={voiceSupport === 'unsupported'} onClick={startVoice} />
+        )}
         <Button
           type="primary" shape="circle" icon={<SendOutlined />}
           onClick={handleSend}
@@ -1772,6 +1870,16 @@ export default function ChatThread({
           style={{ flexShrink: 0 }}
         />
       </div>
+      )}
+
+      <ReportUserModal
+        target={voiceReport}
+        title="Report voice message"
+        onSubmit={(messageId, reason, detail) => reportVoiceMessage({
+          messageId, inThread: voiceReport?.inThread, senderId: voiceReport?.senderId, reason, detail,
+        })}
+        onClose={() => setVoiceReport(null)}
+      />
 
       {announcementsOn && showAnnouncementForm && (
         <ChatAnnouncementComposer userId={user.user_id} groupId={contact.id} onClose={() => setShowAnnouncementForm(false)} />

@@ -29,7 +29,7 @@ import psycopg2.errors
 
 from backend import content_store
 from backend.config_loader import load_section
-from backend.interactions import flags, paging
+from backend.interactions import flags, paging, voice_messages
 from backend.interactions import message_mentions as mentions_mod
 from backend.interactions.chat_config import CONFIG_PATH
 from backend.interactions.message_reactions import MessageReactionsManager, _canon
@@ -261,6 +261,8 @@ class MessagePinsManager(MessageReactionsManager):
                 self.conn.rollback()
         for mid, by_id, pinned_at, by_name, author_id, author_name, text, ts, kind, _mentions in page:
             clear = content_store.open_or_none(mid, content_store.F_MESSAGE_TEXT, text, label="pin") or ""
+            if kind == voice_messages.KIND:
+                clear = voice_messages.LABEL
             shown = clear if len(clear) <= PREVIEW_MAX else clear[: PREVIEW_MAX - 1] + "…"
             pin_mentions = mentions_mod.clip_for_preview(
                 mention_names.get(mid, []), shown, ellipsis=len(clear) > PREVIEW_MAX) if mention_names.get(mid) else []

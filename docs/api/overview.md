@@ -229,8 +229,8 @@ A message may carry an attachment instead of (or alongside) `text` — send/rece
 ```json
 {
   "text": "",
-  "attachment_kind": "image | video | file | gif | null",
-  "attachment_key": "server-issued S3 object key (image/video/file only, request-side) | null",
+  "attachment_kind": "image | video | file | voice | gif | null",
+  "attachment_key": "server-issued S3 object key (image/video/file/voice only, request-side) | null",
   "attachment_meta": {"...": "kind-specific -- e.g. gif's provider id/url/width/height, or file's display filename"}
 }
 ```
@@ -239,20 +239,28 @@ On receive (live WebSocket delivery, or DM/group history load), the server never
 
 ```json
 {
-  "attachment_kind": "image | video | file | gif | null",
+  "attachment_kind": "image | video | file | voice | gif | null",
   "attachment_meta": {"...": "..."},
-  "attachment_url": "presigned GET url (image/video/file), or null for gif -- gif's url already lives in attachment_meta"
+  "attachment_url": "presigned GET url (image/video/file/voice), or null for gif -- gif's url already lives in attachment_meta"
 }
 ```
 
-An attachment_kind outside `image`/`video`/`file`/`gif`, or one missing the reference its kind actually needs, is silently dropped server-side (never persisted) rather than saved with a broken reference. An `attachment_key` sent with `gif`, a shared verse/note or no `attachment_kind` is discarded: nothing is stored and `attachment_url` is null.
+An attachment_kind outside `image`/`video`/`file`/`voice`/`gif` and the shared verse/note kinds, or one missing the reference its kind actually needs, is silently dropped server-side (never persisted) rather than saved with a broken reference. An `attachment_key` sent with `gif`, a shared verse/note or no `attachment_kind` is discarded: nothing is stored and `attachment_url` is null.
 
 | Method | Route | Description |
 |---|---|---|
 | POST | `/message/upload-url/{user_id}` | Self-scoped (caller must be `user_id`). Body: `{"attachment_kind", "content_type", "size_bytes"?}`. Returns a presigned S3 POST policy: `{"url", "fields", "object_key", "expires_in"}` — upload the raw file directly to `url` with `fields` (multipart form), then reference `object_key` as `attachment_key` in the message you send. `400` for an unsupported kind/content-type combination; `503` if attachment uploads aren't configured yet. |
 | GET | `/message/gif-search?q=&page_token=` | Authenticated. Proxies a GIF search to the configured provider (GIPHY/Tenor) so the provider API key never reaches the client. A non-empty `q` returns `{"results": [{"id", "url", "preview_url", "width", "height"}]}` (unpaginated), exactly as before. An empty/absent `q` instead requests a page of default/trending browse results (shown in the picker before any query is typed), returning `{"results": [...same shape...], "next_page_token": "opaque string or null", "has_more": bool}` — pass a previous response's `next_page_token` back as `page_token` to fetch the next page; `page_token` is ignored when `q` is non-empty. `next_page_token` normalizes GIPHY's integer offset and Tenor's opaque cursor behind one shape — callers never branch on provider. `502` if the provider call fails, `503` if GIF search isn't configured yet. |
 
-Per-kind upload limits (server-enforced via the presigned POST policy's `content-length-range`, not just advisory): image ≤15MB (`image/jpeg`, `image/png`, `image/webp`, `image/heic`), video ≤250MB (`video/mp4`, `video/quicktime`), file ≤50MB (`application/pdf`, `text/plain`, `.doc`/`.docx`/`.xlsx`). GIFs never upload to our own storage at all — only the provider's id/url is stored.
+Per-kind upload limits (server-enforced via the presigned POST policy's `content-length-range`, not just advisory): image ≤15MB (`image/jpeg`, `image/png`, `image/webp`, `image/heic`), video ≤250MB (`video/mp4`, `video/quicktime`), file ≤50MB (`application/pdf`, `text/plain`, `.doc`/`.docx`/`.xlsx`), voice ≤10MB (`audio/mp4` only; flag `voice_messages`). GIFs never upload to our own storage at all — only the provider's id/url is stored.
+
+### Voice messages (flag `voice_messages`)
+
+`attachment_kind: "voice"` works on the main chat socket and in `thread_message` frames. Upload with `{"attachment_kind":"voice","content_type":"audio/mp4"}` (the key ends `.m4a`). `attachment_meta` is `{"duration_ms": int}`, 1000 to 300000 (up to 1000 ms over is clamped); other keys are dropped. The server replaces `text` with `Voice message (update FellowScript to play it)`; captions and mentions are not allowed, replies are. With the flag off for the sender the upload URL answers `400` and sends are refused; every refused send gets `{"type":"error","reason":"not_allowed"}`. Playback, deletion and reporting are never flag-gated. Push, reply, thread and pin previews read `Voice message`.
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/message/voice-url/{user_id}/{message_id}` | Self-scoped. A fresh playback URL for a voice message in a DM, group or thread: `{"id","attachment_url","expires_in"}`. Same read rules as history; one uniform `404` for unknown, deleted, non-voice or not readable. `503` if storage is unavailable. 120/minute per user |
 
 ---
 

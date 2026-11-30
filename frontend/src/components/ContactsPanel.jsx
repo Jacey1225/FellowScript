@@ -296,7 +296,7 @@ const REPORT_REASONS = [
   { value: 'other', label: 'Other' },
 ];
 
-export function ReportUserModal({ target, onSubmit, onClose }) {
+export function ReportUserModal({ target, onSubmit, onClose, title }) {
   const [reason, setReason] = useState('harassment');
   const [detail, setDetail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -315,7 +315,7 @@ export function ReportUserModal({ target, onSubmit, onClose }) {
     <ConfigProvider theme={formTheme}>
     <Modal
       open={!!target}
-      title={`Report ${target?.name || ''}`}
+      title={title || `Report ${target?.name || ''}`}
       onOk={handleOk}
       onCancel={onClose}
       confirmLoading={submitting}

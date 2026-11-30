@@ -416,6 +416,7 @@ final class AppState: ObservableObject {
         clearPendingInvite()
         clearShareLinks()
         ProfileCache.shared.clear()   // task 20261030-user-profiles: memory-only, never outlives the session
+        VoiceMessagePlayer.shared.reset()   // task 20261128: stops playback, removes cached and recorded audio
         storedUserId    = ""
         storedUsername  = ""
         storedEmail     = ""

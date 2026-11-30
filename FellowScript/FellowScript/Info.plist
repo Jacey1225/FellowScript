@@ -33,7 +33,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>FellowScript uses your camera for video calls during study sessions.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>FellowScript uses your microphone for audio calls during study sessions.</string>
+	<string>FellowScript uses your microphone to record voice messages you choose to send and for audio calls during study sessions.</string>
 	<!--
 	  Task 20260916-call-background-persistence: `audio` added deliberately, not
 	  defaulted to. Without any audio-capable UIBackgroundModes entry, iOS

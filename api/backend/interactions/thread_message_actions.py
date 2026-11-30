@@ -28,7 +28,7 @@ import psycopg2.errors
 
 from backend import content_store
 from backend.interactions import flags, paging
-from backend.interactions import message_replies
+from backend.interactions import message_replies, voice_messages
 from backend.interactions.groups import author_set, live_member_ids
 from backend.interactions.message_reactions import (
     CAP_MESSAGE, CAP_USER, MAX_DISTINCT_PER_MESSAGE, MAX_PER_USER_PER_MESSAGE, _canon, is_allowed_emoji,
@@ -384,6 +384,8 @@ class ThreadMessageActions(DBManager):
         for mid, by_id, pinned_at, by_name, author_id, author_name, text, ts, kind in rows[:limit]:
             clear = content_store.open_or_none(
                 mid, content_store.F_THREAD_MESSAGE_TEXT, text, label="thread_pin") or ""
+            if kind == voice_messages.KIND:
+                clear = voice_messages.LABEL
             shown = clear if len(clear) <= PREVIEW_MAX else clear[: PREVIEW_MAX - 1] + "…"
             pins.append({
                 "message_id": mid,

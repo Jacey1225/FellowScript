@@ -35,10 +35,9 @@ import uuid
 
 from db import DBManager
 from backend import content_store
-from backend.interactions import flags, message_mentions
+from backend.interactions import flags, message_mentions, voice_messages
 from backend.interactions.attachments import KEYED_KINDS, generate_download_url
 from backend.interactions.lifecycle import enqueue_s3_deletes
-from backend.interactions.send_guard import validate_attachment_key
 from backend.interactions.groups import live_member_ids
 from backend.interactions.threads_config import get_message_delete_config
 
@@ -257,6 +256,18 @@ def purge_once(batch_size: int | None = None) -> dict:
     counts = {"found": 0, "purged": 0, "queued": 0, "key_kept": 0, "failed": 0}
     db = DBManager()
     try:
+        # First: recordings of deleted accounts whose report is no longer open
+        # (before the sweep below clears any of those rows).
+        try:
+            orphaned = voice_messages.queue_orphaned_voice(db.cur, batch_size)
+            db.conn.commit()
+            counts["queued"] += orphaned
+            if orphaned:
+                logger.info("VOICE_ORPHAN_PURGE queued=%d", orphaned)
+        except Exception as e:  # noqa: BLE001 - retried next run; the sweep still happens
+            db.conn.rollback()
+            counts["failed"] += 1
+            logger.warning("VOICE_ORPHAN_PURGE failed: %s", type(e).__name__)
         db.cur.execute(_CANDIDATES_SQL, (cfg.evidence_retention_days, batch_size))
         ids = [r[0] for r in db.cur.fetchall()]
         db.conn.rollback()
@@ -270,7 +281,7 @@ def purge_once(batch_size: int | None = None) -> dict:
                     continue
                 author, kind, key = row
                 if key:
-                    if (author and validate_attachment_key(author, kind, key)
+                    if (voice_messages.deletable_key(author, kind, key)
                             and _key_is_unreferenced(db.cur, mid, key)):
                         counts["queued"] += enqueue_s3_deletes(db.cur, [key])
                     else:
