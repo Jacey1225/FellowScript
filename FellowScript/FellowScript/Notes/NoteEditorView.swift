@@ -285,7 +285,7 @@ struct NoteEditorView: View {
                     }
                     .padding(.horizontal, Theme.spacingMD)
                     .padding(.top, Theme.spacingSM + topInsetShortfall)
-                    .padding(.bottom, Theme.spacingSM)
+                    .padding(.bottom, Theme.spacingXS)
 
                     // ── Verse bar (mirrors note-editor-verse-bar) ─────────────
                     if !verseList.isEmpty || !isReadOnly {
@@ -318,7 +318,7 @@ struct NoteEditorView: View {
                                 }
                             }
                             .padding(.horizontal, Theme.spacingMD)
-                            .padding(.vertical, Theme.spacingSM + 2)
+                            .padding(.vertical, 2)
                         }
                     }
 
