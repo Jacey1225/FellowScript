@@ -880,6 +880,11 @@ struct NoteDetailView: View {
         Text(title)
             .font(.inter(compact ? Theme.fontXS : Theme.fontSM, weight: .semibold))
             .foregroundColor(Color(hex: "#24170A"))
+            // Same narrow-toolbar-proposal fix as ghostPill below: without
+            // fixedSize + lineLimit(1) "Edit" wraps to "Ed / it" next to the
+            // icon pills in the trailing ToolbarItemGroup.
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, compact ? 14 : 20)
             .frame(height: compact ? 32 : 36)
             .background(
@@ -895,6 +900,7 @@ struct NoteDetailView: View {
         Text(title)
             .font(.inter(compact ? Theme.fontXS : Theme.fontSM))
             .foregroundColor(labelColor)
+            .lineLimit(1)
             // The leading toolbar slot proposes a very narrow width on iOS
             // 26 (as if sizing for a single icon), which without this wraps
             // "Close" letter-by-letter and truncates it. fixedSize forces
@@ -927,6 +933,9 @@ struct NoteDetailView: View {
             .frame(width: 32, height: 32)
             .background(Capsule().fill(Theme.parchment.opacity(0.04)))
             .overlay(Capsule().stroke(Theme.parchment.opacity(0.14), lineWidth: 1))
+            // 32pt visual, 44pt hit area.
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
             .accessibilityLabel("Send in chat")
     }
 
@@ -961,6 +970,9 @@ struct NoteDetailView: View {
             .frame(width: 32, height: 32)
             .background(Capsule().fill(Theme.parchment.opacity(0.04)))
             .overlay(Capsule().stroke(Theme.parchment.opacity(0.14), lineWidth: 1))
+            // 32pt visual, 44pt hit area.
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
             .accessibilityLabel(isSpeakingNote ? "Stop reading" : "Read note aloud")
     }
 }

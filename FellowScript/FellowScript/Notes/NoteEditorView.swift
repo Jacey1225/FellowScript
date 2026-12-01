@@ -138,6 +138,10 @@ struct NoteEditorView: View {
     // (sometimes ambiguous) size negotiation, gives a size we can trust.
     @State private var measuredScreenSize: CGSize = .zero
 
+    // Extra top padding when the presented editor's reported safe area is
+    // smaller than the status bar / Dynamic Island (see NoteEditorChrome.swift).
+    @State private var topInsetShortfall: CGFloat = 0
+
     @StateObject private var rtc = RichTextEditorController()
 
     @FocusState private var titleFocused: Bool
@@ -280,8 +284,8 @@ struct NoteEditorView: View {
                         }
                     }
                     .padding(.horizontal, Theme.spacingMD)
-                    .padding(.top, Theme.spacingSM)
-                    .padding(.bottom, Theme.spacingXS)
+                    .padding(.top, Theme.spacingSM + topInsetShortfall)
+                    .padding(.bottom, Theme.spacingSM)
 
                     // ── Verse bar (mirrors note-editor-verse-bar) ─────────────
                     if !verseList.isEmpty || !isReadOnly {
@@ -308,12 +312,13 @@ struct NoteEditorView: View {
                                                 RoundedRectangle(cornerRadius: 100)
                                                     .stroke(Theme.gold.opacity(0.35), lineWidth: 1)
                                             )
+                                            .noteEditorTapTarget()
                                     }
                                     .accessibilityLabel("Attach a Bible verse")
                                 }
                             }
                             .padding(.horizontal, Theme.spacingMD)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, Theme.spacingSM + 2)
                         }
                     }
 
@@ -342,6 +347,7 @@ struct NoteEditorView: View {
                                         Image(systemName: "xmark.circle.fill")
                                             .foregroundColor(Theme.parchment.opacity(0.50))
                                             .font(.system(size: 24))
+                                            .noteEditorTapTarget()
                                     }
                                     ForEach(Array(zip(Theme.highlightColors, Theme.highlightHex)), id: \.1) { color, hex in
                                         Button {
@@ -353,6 +359,7 @@ struct NoteEditorView: View {
                                                 .frame(width: 28, height: 28)
                                                 .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1.5))
                                                 .shadow(color: color.opacity(0.45), radius: 4, x: 0, y: 2)
+                                                .noteEditorTapTarget()
                                         }
                                         .transition(.scale.combined(with: .opacity))
                                         .accessibilityLabel("Apply \(hex) color")
@@ -474,6 +481,7 @@ struct NoteEditorView: View {
                         .zIndex(1)
                 }
             }
+            .noteEditorTopInsetShortfall($topInsetShortfall)
     }
 
     // ── Verse picker submenu (task 20260921-verse-picker-submenu-style) ───────
@@ -517,6 +525,7 @@ struct NoteEditorView: View {
                 .frame(width: 36, height: 36)
                 .background(Capsule().fill(Theme.parchment.opacity(0.06)))
                 .overlay(Capsule().stroke(Theme.parchment.opacity(0.12), lineWidth: 1))
+                .noteEditorTapTarget()
         }
         .accessibilityLabel("Cancel and discard changes")
     }
@@ -544,6 +553,7 @@ struct NoteEditorView: View {
             .padding(.vertical, 8)
             .background(Capsule().fill(Theme.parchment.opacity(0.06)))
             .overlay(Capsule().stroke(Theme.parchment.opacity(0.12), lineWidth: 1))
+            .noteEditorTapTarget()
         }
         .accessibilityLabel(isPublic
             ? "Other members of this group can edit this note. Tap to make it owner-only."
@@ -558,6 +568,7 @@ struct NoteEditorView: View {
                 .frame(width: 36, height: 36)
                 .background(Capsule().fill(Theme.parchment.opacity(0.06)))
                 .overlay(Capsule().stroke(Theme.parchment.opacity(0.12), lineWidth: 1))
+                .noteEditorTapTarget()
         }
         .accessibilityLabel("Done")
     }
@@ -817,12 +828,19 @@ struct VerseTag: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(Theme.gold.opacity(0.55))
+                    // 44pt hit area; negative padding keeps the chip's
+                    // visual size. No clipShape on the chip (it would clip
+                    // hit-testing), so the fill is a Capsule background.
+                    .frame(width: 32, height: noteEditorMinTapTarget)
+                    .contentShape(Rectangle())
+                    .padding(.vertical, -((noteEditorMinTapTarget - 16) / 2))
+                    .padding(.trailing, -10)
             }
         }
-        .padding(.horizontal, Theme.spacingMD)
+        .padding(.leading, Theme.spacingMD)
+        .padding(.trailing, Theme.spacingMD)
         .padding(.vertical, 4)
-        .background(Theme.gold.opacity(0.10))
-        .clipShape(Capsule())
+        .background(Capsule().fill(Theme.gold.opacity(0.10)))
         .overlay(
             Capsule().strokeBorder(
                 LinearGradient(
@@ -859,7 +877,7 @@ struct FormatButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: isActive ? .semibold : .medium))
-                .frame(width: 46, height: 42)
+                .frame(width: 46, height: noteEditorMinTapTarget)
                 .foregroundColor(isActive ? Theme.gold : Theme.parchment.opacity(0.82))
                 .background(isActive ? Theme.gold.opacity(0.22) : Theme.gold.opacity(0.10))
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
