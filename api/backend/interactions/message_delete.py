@@ -268,6 +268,25 @@ def purge_once(batch_size: int | None = None) -> dict:
             db.conn.rollback()
             counts["failed"] += 1
             logger.warning("VOICE_ORPHAN_PURGE failed: %s", type(e).__name__)
+        # Snapshot keys (recordings held through a thread or group deletion)
+        # whose report is no longer open.
+        try:
+            released = voice_messages.release_closed_report_keys(db.cur, batch_size)
+            db.conn.commit()
+            counts["queued"] += released
+            if released:
+                logger.info("VOICE_HOLD_RELEASE queued=%d", released)
+        except Exception as e:  # noqa: BLE001 - retried next run
+            db.conn.rollback()
+            counts["failed"] += 1
+            logger.warning("VOICE_HOLD_RELEASE failed: %s", type(e).__name__)
+        # Unsent uploads (disabled unless voice_sweeper.enabled). Its own
+        # connection and S3 listing; a failure never stops the purge.
+        try:
+            voice_messages.sweep_unsent_uploads()
+        except Exception as e:  # noqa: BLE001
+            counts["failed"] += 1
+            logger.warning("VOICE_SWEEP run failed: %s", type(e).__name__)
         db.cur.execute(_CANDIDATES_SQL, (cfg.evidence_retention_days, batch_size))
         ids = [r[0] for r in db.cur.fetchall()]
         db.conn.rollback()

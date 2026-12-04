@@ -224,7 +224,7 @@ Same hash-at-rest pattern as `sessions`: only a sha256 hash of the emailed token
 
 | Table | Key columns |
 |---|---|
-| `content_reports` | `_id`, `reporter_id FK→users`, `reported_user_id FK→users`, `content_type` (`note`/`message`/`devotion_prompt`/`group_title`/`user`), `content_id` (nullable — polymorphic, no single FK target), `content_snippet` (frozen at report time), `reason`, `detail`, `status` (`open`/`actioned`/`dismissed`), `created_at`, `resolved_at` |
+| `content_reports` | `_id`, `reporter_id FK→users`, `reported_user_id FK→users`, `content_type` (`note`/`message`/`devotion_prompt`/`group_title`/`user`), `content_id` (nullable — polymorphic, no single FK target), `content_snippet` (frozen at report time), `reason`, `detail`, `status` (`open`/`actioned`/`dismissed`), `created_at`, `resolved_at`, `evidence_key` (nullable TEXT; S3 key of a voice recording held after its thread row was deleted, cleared by the purge job once the report is not open) |
 | `blocked_users` | `blocker_id FK→users`, `blocked_id FK→users`, `created_at` — composite PK `(blocker_id, blocked_id)` |
 
 `content_snippet` is denormalized deliberately: if the operator doesn't check the report email until hours later and the author has since edited or deleted the content, the report still shows what was actually reported. Blocking a user auto-inserts a `content_reports` row (`content_type='user'`, `reason='blocked'`) so there's one unified queue rather than a separate notification path. See `backend/moderation/` above for the filter, reporting, blocking, and admin-resolution logic; `backend/moderation/admin_actions.py`'s `resolve` command is how reports get actioned within the 24-hour commitment in the Terms of Service.

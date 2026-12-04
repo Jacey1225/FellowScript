@@ -462,7 +462,8 @@ class ThreadsManager(DBManager):
         concurrent send (whose insert takes a key-share lock on that row) waits
         and then fails its foreign key. Author-owned attachment keys that no
         other row references are queued to the S3 outbox in the same
-        transaction; the cascade removes the dependent rows.
+        transaction (a voice recording with an open report is held instead, its key
+        snapshotted on the report); the cascade removes the dependent rows.
         """
         from backend.interactions.lifecycle import enqueue_s3_deletes
 
@@ -495,8 +496,11 @@ class ThreadsManager(DBManager):
                 "               AND o.thread_id <> tm.thread_id)",
                 (tid,),
             )
-            keys = [k for author, kind, k in self.cur.fetchall()
-                    if voice_messages.deletable_key(author, kind, k)]
+            candidates = self.cur.fetchall()
+            # A recording with an open report is kept (key snapshot on the report).
+            held = voice_messages.hold_thread_voice(self.cur, thread_id=tid)
+            keys = [k for author, kind, k in candidates
+                    if voice_messages.deletable_key(author, kind, k) and k not in held]
             self.cur.execute("DELETE FROM threads WHERE _id = %s::uuid", (tid,))
             if keys:
                 enqueue_s3_deletes(self.cur, keys)

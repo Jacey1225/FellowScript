@@ -61,6 +61,12 @@
     "duration_tolerance_ms": 1000,
     "playback_url_rate": "120/minute"
   },
+  "voice_sweeper": {
+    "enabled": false,
+    "min_age_hours": 24,
+    "batch_size": 50,
+    "max_keys_per_run": 1000
+  },
   "session_summary_fanout": {
     "enabled": true,
     "max_recipients_per_session": 10

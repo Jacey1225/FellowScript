@@ -771,12 +771,19 @@ def test_delete_held_thread_after_account_deletion(client):
     check("held: author deleted, keys held", r.status_code == 204
           and not queued(in_thread[1]) and not queued(in_group[1]), r.text)
     r = client.delete(f"/groups/{w.b}/{w.g}/threads/{t2}", headers=B)
-    check("held: thread delete queues the authorless recording",
-          r.status_code == 204 and queued(in_thread[1]), r.text)
+    check("held: thread delete keeps the recording (snapshot on the open report)",
+          r.status_code == 204 and not queued(in_thread[1])
+          and sql("SELECT evidence_key FROM content_reports WHERE content_id=%s", (in_thread[0],))[0][0] == in_thread[1],
+          r.text)
     for u in (w.b, w.c):
         r = client.post(f"/groups/{u}/{w.g}/leave", headers=cookie(u))
         check("held: member leaves", r.status_code == 204, r.text)
-    check("held: group delete queues the authorless recording", queued(in_group[1]))
+    check("held: group delete keeps the recording",
+          not queued(in_group[1])
+          and sql("SELECT evidence_key FROM content_reports WHERE content_id=%s", (in_group[0],))[0][0] == in_group[1])
+    sql("UPDATE content_reports SET status='dismissed' WHERE content_id = ANY(%s::uuid[])", ([in_thread[0], in_group[0]],))
+    md.purge_once(10000)
+    check("held: released after the reports close", queued(in_thread[1]) and queued(in_group[1]))
     sql("DELETE FROM content_reports WHERE content_id = ANY(%s::uuid[])", ([in_thread[0], in_group[0]],))
 
 

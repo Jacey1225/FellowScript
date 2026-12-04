@@ -72,6 +72,8 @@ def collect_thread_attachment_keys(cur, group_id: str) -> list[str]:
     messages that no row OUTSIDE this group still references."""
     from backend.interactions import voice_messages
 
+    # Voice recordings with an open report are held (key snapshot on the report).
+    held = voice_messages.hold_thread_voice(cur, group_id=group_id)
     cur.execute(
         "SELECT DISTINCT tm.from_user::text, tm.attachment_kind, tm.attachment_key "
         "FROM thread_messages tm JOIN threads t ON t._id = tm.thread_id "
@@ -86,7 +88,7 @@ def collect_thread_attachment_keys(cur, group_id: str) -> list[str]:
     )
     return [
         key for author, kind, key in cur.fetchall()
-        if voice_messages.deletable_key(author, kind, key)
+        if voice_messages.deletable_key(author, kind, key) and key not in held
     ]
 
 

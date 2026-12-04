@@ -175,6 +175,9 @@ def run_create_tables(module=db_module, record=False):
 TASK_ADDED_DDL = (
     "ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE",
     "idx_agents_one_default_per_user",
+    # Task 20261204-voice-flag-on: content_reports.evidence_key + its index.
+    "ADD COLUMN IF NOT EXISTS evidence_key TEXT",
+    "idx_content_reports_evidence_key",
 )
 
 

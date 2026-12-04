@@ -26,6 +26,17 @@ and the retention rules. Rules for the stored object:
   (``release_deleted_user_voice``); rows with an open report are hidden and kept
   until the report is closed (``queue_orphaned_voice``, run by the message
   purge job).
+- Thread and group deletion hard-delete thread rows, so a recording with an open
+  report on such a row cannot stay attached to the row. ``hold_thread_voice``
+  snapshots its key on the report (``content_reports.evidence_key``) in the same
+  transaction and the key is not queued. The purge job re-evaluates:
+  ``release_closed_report_keys`` queues a snapshot key once its report is no
+  longer open and nothing else (row or other open report) uses it. There is no
+  report-close hook.
+- A report survives the deletion of its reporter or of the reported account when
+  it protects a recording (``release_deleted_user_voice`` detaches the user).
+- ``sweep_unsent_uploads`` (config ``voice_sweeper``, off by default) queues
+  aged ``.m4a`` objects that no row and no open report uses.
 
 ``send_guard`` and ``message_delete`` import this module, and ``groups`` is
 reached through ``send_guard``, so its imports of those are function-level.
@@ -35,7 +46,11 @@ Logs carry ids and counts only, never keys or URLs.
 from __future__ import annotations
 
 import logging
+import threading
 import uuid
+from datetime import datetime, timedelta, timezone
+
+from botocore.exceptions import BotoCoreError, ClientError
 
 from db import DBManager
 from backend.interactions import flags
@@ -43,7 +58,7 @@ from backend.interactions.attachments import (
     ATTACHMENT_KEY_PREFIX, DOWNLOAD_URL_TTL_SECONDS, generate_download_url,
 )
 from backend.interactions.lifecycle import enqueue_s3_deletes
-from backend.interactions.voice_messages_config import get_voice_messages_config
+from backend.interactions.voice_messages_config import get_voice_messages_config, get_voice_sweeper_config
 
 logger = logging.getLogger(__name__)
 
@@ -271,6 +286,22 @@ def release_deleted_user_voice(cur, user_id: str) -> list[str]:
       the user, which would delete the report and drop the hold).
     """
     keys: list[str] = []
+    # Reports that protect a recording must outlive either party. The reporter
+    # column cascades too: detach it (the report stays, anonymous to the CLI).
+    cur.execute(
+        "UPDATE content_reports SET reported_user_id = NULL "
+        "WHERE reported_user_id = %s::uuid AND evidence_key IS NOT NULL",
+        (user_id,),
+    )
+    cur.execute(
+        "UPDATE content_reports SET reporter_id = NULL "
+        "WHERE reporter_id = %s::uuid AND (evidence_key IS NOT NULL OR status = 'open' AND ("
+        "(content_type = 'message' AND EXISTS (SELECT 1 FROM messages m WHERE m._id = content_id "
+        "AND m.attachment_kind = %s AND m.attachment_key IS NOT NULL)) OR "
+        "(content_type = 'thread_message' AND EXISTS (SELECT 1 FROM thread_messages m WHERE m._id = content_id "
+        "AND m.attachment_kind = %s AND m.attachment_key IS NOT NULL))))",
+        (user_id, KIND, KIND),
+    )
     for table in _TABLES:
         cur.execute(
             f"UPDATE content_reports r SET reported_user_id = NULL FROM {table} m "
@@ -315,6 +346,190 @@ def queue_orphaned_voice(cur, limit: int) -> int:
     return enqueue_s3_deletes(cur, unreferenced_keys(cur, keys))
 
 
+# -- hold against hard deletion (thread, group) -------------------------------
+
+_HOLD_SELECT = (
+    "SELECT r._id::text, m.from_user::text, m.attachment_key FROM thread_messages m "
+    "JOIN threads t ON t._id = m.thread_id "
+    "JOIN content_reports r ON r.content_id = m._id AND r.content_type = 'thread_message' "
+    "AND r.status = 'open' "
+    "WHERE m.attachment_kind = %s AND m.attachment_key IS NOT NULL AND "
+)
+_HOLD_BY = {"thread": "t._id = %s::uuid", "group": "t.group_id = %s::uuid"}
+
+
+def hold_thread_voice(cur, *, thread_id: str | None = None, group_id: str | None = None) -> set[str]:
+    """Before a thread (or every thread of a group) is hard-deleted, in the
+    caller's transaction: for each voice thread message that has an open
+    report, snapshot its key on the report and return those keys. The caller
+    must NOT queue them. Keys that fail the ownership rule are neither held nor
+    returned (they are never queued anyway)."""
+    if (thread_id is None) == (group_id is None):
+        raise ValueError("exactly one of thread_id, group_id")
+    by, value = ("thread", thread_id) if thread_id else ("group", group_id)
+    cur.execute(_HOLD_SELECT + _HOLD_BY[by] + " FOR UPDATE OF r", (KIND, value))
+    held: set[str] = set()
+    for report_id, author, key in cur.fetchall():
+        if not owned_key(author, key):
+            continue
+        cur.execute("UPDATE content_reports SET evidence_key = %s WHERE _id = %s::uuid", (key, report_id))
+        held.add(key)
+    return held
+
+
+def _held_by_open_report(cur, keys: list[str]) -> set[str]:
+    cur.execute(
+        "SELECT evidence_key FROM content_reports WHERE evidence_key = ANY(%s::text[]) AND status = 'open'",
+        (keys,),
+    )
+    return {r[0] for r in cur.fetchall()}
+
+
+def release_closed_report_keys(cur, limit: int) -> int:
+    """The purge job's re-evaluation of held keys: a snapshot key whose report
+    is no longer open is cleared from the report and queued, unless a row or
+    another open report still uses it (then the later release handles it).
+    Returns the number of keys queued; the caller commits."""
+    cur.execute(
+        "WITH done AS (SELECT r._id, r.evidence_key FROM content_reports r "
+        "WHERE r.evidence_key IS NOT NULL AND r.status <> 'open' "
+        "ORDER BY r.created_at LIMIT %s FOR UPDATE OF r SKIP LOCKED) "
+        "UPDATE content_reports u SET evidence_key = NULL FROM done WHERE u._id = done._id "
+        "RETURNING done.evidence_key",
+        (limit,),
+    )
+    keys = [k for (k,) in cur.fetchall() if owned_key(None, k)]
+    if not keys:
+        return 0
+    held = _held_by_open_report(cur, keys)
+    return enqueue_s3_deletes(cur, unreferenced_keys(cur, [k for k in keys if k not in held]))
+
+
+# -- unsent-upload sweeper ----------------------------------------------------
+
+SWEEP_PAGE_SIZE = 500
+_DENIED_CODES = frozenset({"AccessDenied", "403", "Forbidden", "AllAccessDisabled"})
+_sweep_lock = threading.Lock()
+_sweep_continuation: str | None = None
+
+
+def reset_sweeper_for_tests() -> None:
+    global _sweep_continuation
+    with _sweep_lock:
+        _sweep_continuation = None
+
+
+def _list_page(prefix: str, token: str | None, max_keys: int):
+    from backend.interactions import attachments
+
+    attachments.validate_attachment_config()
+    kwargs = {"Bucket": attachments.S3_BUCKET_NAME, "Prefix": prefix, "MaxKeys": max_keys}
+    if token:
+        kwargs["ContinuationToken"] = token
+    response = attachments._client().list_objects_v2(**kwargs)
+    return response.get("Contents", []), response.get("NextContinuationToken")
+
+
+def _sweep_candidates(cur, keys: list[str]) -> list[str]:
+    """Of aged voice-shaped keys: the ones no row and no report snapshot uses."""
+    keys = unreferenced_keys(cur, keys)
+    if not keys:
+        return []
+    cur.execute(
+        "SELECT evidence_key FROM content_reports WHERE evidence_key = ANY(%s::text[])", (keys,)
+    )
+    held = {r[0] for r in cur.fetchall()}
+    return [k for k in keys if k not in held]
+
+
+def sweep_unsent_uploads(list_fn=None, *, now: datetime | None = None) -> dict:
+    """One bounded pass over ``attachments/``: queue (outbox only, never delete)
+    voice-shaped ``.m4a`` objects older than ``min_age_hours`` that no message
+    row, thread row or report snapshot references (an upload that was never sent).
+
+    ``list_fn(prefix, token, max_keys) -> (objects, next_token)`` is injectable;
+    each object is ``{"Key", "LastModified"}``. Returns ``{"examined", "orphans",
+    "enqueued", "list_denied", "failed", "disabled"}``. Does nothing (and never
+    lists) while ``voice_sweeper.enabled`` is false. At most ``batch_size`` keys are
+    queued and ``max_keys_per_run`` examined per run; the continuation token is
+    kept in process so runs walk the whole prefix."""
+    global _sweep_continuation
+    cfg = get_voice_sweeper_config()
+    counts = {"examined": 0, "orphans": 0, "enqueued": 0, "list_denied": 0, "failed": 0, "disabled": 0}
+    if not cfg.enabled:
+        counts["disabled"] = 1
+        return counts
+    if list_fn is None:
+        from backend.interactions import attachments
+
+        if not attachments.S3_BUCKET_NAME:
+            return counts
+        list_fn = _list_page
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(hours=cfg.min_age_hours)
+    with _sweep_lock:
+        token = _sweep_continuation
+    budget = cfg.max_keys_per_run
+    room = cfg.batch_size
+    db = None
+    try:
+        while budget > 0 and room > 0:
+            try:
+                objects, token = list_fn(ATTACHMENT_KEY_PREFIX + "/", token, min(SWEEP_PAGE_SIZE, budget))
+            except ClientError as e:
+                code = str((e.response or {}).get("Error", {}).get("Code", ""))
+                if code in _DENIED_CODES:
+                    counts["list_denied"] += 1
+                    token = None
+                else:
+                    counts["failed"] += 1
+                break
+            except BotoCoreError:
+                counts["failed"] += 1
+                break
+            except Exception as e:  # noqa: BLE001 - AttachmentConfigError and any lister failure
+                counts["failed"] += 1
+                logger.warning("VOICE_SWEEP list failed: %s", type(e).__name__)
+                break
+            budget -= max(len(objects), 1)
+            counts["examined"] += len(objects)
+            old = [
+                o["Key"] for o in objects
+                if isinstance(o.get("Key"), str) and o["Key"].endswith(KEY_SUFFIX)
+                and ".." not in o["Key"] and owned_key(None, o["Key"]) and o["LastModified"] < cutoff
+            ]
+            if old:
+                if db is None:
+                    db = DBManager()
+                try:
+                    orphans = _sweep_candidates(db.cur, old)[:room]
+                    counts["orphans"] += len(orphans)
+                    counts["enqueued"] += enqueue_s3_deletes(db.cur, orphans)
+                    db.conn.commit()
+                    room -= len(orphans)
+                except Exception:  # noqa: BLE001 - one bad page must not stop the job
+                    db.conn.rollback()
+                    counts["failed"] += 1
+            if token is None:
+                break
+    finally:
+        if db is not None:
+            db.close()
+    with _sweep_lock:
+        _sweep_continuation = token
+    if counts["list_denied"]:
+        from backend.interactions import s3_outbox
+
+        s3_outbox._log_denied_once_per_day({ATTACHMENT_KEY_PREFIX})
+    if counts["list_denied"] or counts["failed"]:
+        logger.warning(
+            "VOICE_SWEEP partial: examined=%d orphans=%d enqueued=%d list_denied=%d failed=%d",
+            counts["examined"], counts["orphans"], counts["enqueued"], counts["list_denied"], counts["failed"],
+        )
+    elif counts["enqueued"]:
+        logger.info("VOICE_SWEEP examined=%d enqueued=%d", counts["examined"], counts["enqueued"])
+    return counts
+
+
 # -- moderation ---------------------------------------------------------------
 
 def reported_voice_url(cur, content_type: str, content_id) -> str | None:
@@ -329,6 +544,16 @@ def reported_voice_url(cur, content_type: str, content_id) -> str | None:
         (str(content_id), KIND),
     )
     row = cur.fetchone()
-    if not row or not row[0]:
+    key = row[0] if row else None
+    if not key:
+        # The row may be gone (thread or group deleted): use the snapshot key.
+        cur.execute(
+            "SELECT evidence_key FROM content_reports WHERE content_type = %s AND content_id = %s::uuid "
+            "AND evidence_key IS NOT NULL LIMIT 1",
+            (content_type, str(content_id)),
+        )
+        row = cur.fetchone()
+        key = row[0] if row else None
+    if not key:
         return None
-    return generate_download_url(row[0], expires_in=MODERATOR_URL_TTL_SECONDS)
+    return generate_download_url(key, expires_in=MODERATOR_URL_TTL_SECONDS)
