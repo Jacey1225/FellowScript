@@ -63,7 +63,7 @@ export default function Privacy() {
 
       <main style={S.main}>
         <h1 style={S.pageTitle}>Privacy Policy</h1>
-        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: November 29, 2026</p>
+        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: December 5, 2026</p>
 
         {/* 1 */}
         <div style={S.section}>
@@ -124,13 +124,13 @@ export default function Privacy() {
 
           <p style={{ ...S.p, marginTop: '0.75rem', marginBottom: '0.4rem' }}><strong style={S.strong}>Voice Messages</strong></p>
           <ul style={S.ul}>
-            <li style={S.li}>We ask for microphone access only when you choose to record. Nothing is uploaded while you record or preview; the recording is uploaded only after you tap Send. If you cancel or discard it before tapping Send, it is not sent to us. If you tap Send and the message does not go through, an uploaded copy may remain in our storage even if you then discard it. It is not shown to anyone, and it is not removed automatically, including when you delete your account.</li>
+            <li style={S.li}>We ask for microphone access only when you choose to record. Nothing is uploaded while you record or preview; the recording is uploaded only after you tap Send. If you cancel or discard it before tapping Send, it is not sent to us. If you tap Send and the message does not go through, an uploaded copy may remain in our storage even if you then discard it. It is not shown to anyone. A periodic cleanup removes such unsent copies once they are more than a day old, so one can remain for a short time, including after you delete your account.</li>
             <li style={S.li}>Sent recordings are stored with our cloud provider (Amazon Web Services). They are not transcribed and are not sent to any AI provider.</li>
             <li style={S.li}>A recording in a direct message can be played by you and the person you sent it to. A recording in a group chat or group thread can be played by current members of that group. Access also ends where blocking or account suspension applies. Playback uses temporary links that expire.</li>
             <li style={S.li}>If someone reports a voice message, our moderators can listen to it.</li>
             <li style={S.li}>Where message deletion is available, you can delete your own voice message in a group's main chat. It disappears right away, and the recording is queued for permanent deletion after 30 days. Voice messages in direct messages and threads cannot be deleted one at a time. Thread recordings are removed when the thread or its group is deleted. Main chat recordings of a deleted group are hidden and queued for permanent deletion after 30 days.</li>
-            <li style={S.li}>When you delete your account, your voice recordings are queued for permanent deletion. An empty message entry, without audio, may remain.</li>
-            <li style={S.li}>A recording with an open report is kept until the report is closed, including after the message or your account is deleted. The exception is that deleting a thread, or the group that contains it, removes that thread's recordings.</li>
+            <li style={S.li}>When you delete your account, your voice recordings are queued for permanent deletion, except a recording held because of an open report (see below). An empty message entry, without audio, may remain.</li>
+            <li style={S.li}>A recording with an open report is kept until the report is closed, including after the message, the thread, the group, or your account is deleted, and including when the person who made the report deletes their account. Once the report is closed, the recording is queued for permanent deletion.</li>
           </ul>
 
           <p style={{ ...S.p, marginTop: '0.75rem', marginBottom: '0.4rem' }}><strong style={S.strong}>Usage Information</strong></p>
@@ -234,7 +234,8 @@ export default function Privacy() {
         <div style={S.section}>
           <h2 style={S.h2}>9. Data Retention</h2>
           <p style={S.p}>We retain your account data for as long as your account is active. As a security measure, a copy of your notes, highlights, bookmarks, and basic profile information is mirrored nightly (at 3am in your selected timezone) to a separate backup system, so your data can be restored in the event of accidental loss or data corruption.</p>
-          <p style={S.p}>When you delete your account — either through the app or by submitting a request to us — your personal information, notes, messages, highlights, bookmarks, device tokens, AI conversation history, <strong style={S.strong}>and the corresponding copy in our backup system</strong> are permanently removed from our systems within 30 days.</p>
+          <p style={S.p}>When you delete your account — either through the app or by submitting a request to us — your personal information, notes, messages, highlights, bookmarks, device tokens, AI conversation history, <strong style={S.strong}>and the corresponding copy in our backup system</strong> are permanently removed from our systems within 30 days, with the exceptions described below.</p>
+          <p style={S.p}>Exceptions: if content you posted, including a voice recording, is the subject of an open report, we keep it until the report is closed so we can investigate, even if you delete the content or your account. When the report is closed, the content is queued for permanent deletion. Report details about a held recording are kept without a link to your account. An empty message entry, without audio, may remain after account deletion. Voice recordings uploaded but never sent may remain in storage for a short time (more than a day) until our periodic cleanup removes them. Because sent recordings are queued for deletion after a delay and storage deletion can fail and be retried, a recording may persist beyond that point until the deletion succeeds.</p>
           <p style={S.p}>Aggregated, anonymized usage statistics that cannot identify you may be retained for longer periods to improve the Service.</p>
         </div>
 
