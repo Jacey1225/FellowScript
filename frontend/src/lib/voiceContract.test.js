@@ -9,6 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { describe, test, expect } from 'vitest';
 import * as web from './voice.js';
+import { WAVE_BARS, validWaveform } from './voiceWave.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -58,10 +59,27 @@ describe('voice message wire contract', () => {
       expect(src).toContain('content_id');
     }
     expect(py).toContain('{"duration_ms": min(duration, cfg.max_duration_ms)}');
-    expect(read('frontend/src/hooks/useVoiceRecorder.js')).toContain('meta: { duration_ms: take.durationMs }');
+    // Design F: the recorder adds `waveform` to the meta only when it has peaks, so
+    // a take without them still sends exactly {duration_ms}.
+    const hook = read('frontend/src/hooks/useVoiceRecorder.js');
+    expect(hook).toMatch(/meta: take\.waveform \? \{ duration_ms: take\.durationMs, waveform: take\.waveform \} : \{ duration_ms: take\.durationMs \}/);
+    expect(py).toContain('waveform = _sanitize_waveform(meta.get("waveform"))');
     expect(read('FellowScript/FellowScript/Models/Models.swift')).toContain('case durationMs = "duration_ms"');
     expect(read('FellowScript/FellowScript/Chat/MessageAttachments.swift'))
       .toContain('return ["duration_ms": durationMs ?? 0]');
+  });
+
+  test('the waveform is 48 integers 0..255 on web and server, and a bad one is never accepted by the web validator', () => {
+    expect(WAVE_BARS).toBe(Number(/^WAVEFORM_BARS = (\d+)/m.exec(py)[1]));
+    expect(WAVE_BARS).toBe(48);
+    expect(validWaveform(Array(48).fill(0))).not.toBeNull();
+    expect(validWaveform(Array(48).fill(255))).not.toBeNull();
+    for (const bad of [Array(47).fill(1), Array(49).fill(1), Array(48).fill(256), Array(48).fill(-1),
+      Array(48).fill(1.5), Array(48).fill('1'), Array(48).fill(null), null, undefined, 'x', {}]) {
+      expect(validWaveform(bad)).toBeNull();
+    }
+    // Same bounds the server enforces (ints 0..255, no bool).
+    expect(py).toMatch(/v < 0 or v > 255/);
   });
 
   test('shared user-facing copy is identical on web and iOS', () => {

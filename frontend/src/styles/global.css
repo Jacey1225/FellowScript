@@ -4181,68 +4181,142 @@ button.shared-note-card:focus-visible { outline: 2px solid var(--gold); outline-
   outline-offset: -2px;
 }
 
-/* ── Voice messages (task 20261128-chat-voice-messages) ──
-   Existing tokens only; the chat surface is the same in both themes. */
-.msg-bubble.msg-bubble-voice { flex-shrink: 0; }
-/* Room on the right so .msg-more-btn never covers the player. */
-.msg-bubble-voice .voice-player { margin-right: 24px; }
-.voice-player { width: 230px; max-width: 100%; flex-shrink: 0; font-family: 'Inter', sans-serif; }
-.voice-player-row { display: flex; align-items: flex-start; gap: 0.35rem; }
-.voice-play-btn {
-  width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: none; background: none; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
+/* ── Voice messages (task 20261128-chat-voice-messages; design F 20261204-voice-design-f) ──
+   Existing tokens only; the chat surface is the same in both themes.
+   --voice-gold is the one alias for every voice control's gold: today it is the
+   app token, and swapping to the brand-kit #FFB000 is a one-line change here.
+   Flat fills only: no gradient, shadow, glow or halo on any voice control. */
+.voice-player, .voice-screen { --voice-gold: var(--gold); }
+/* The orb has no bubble, pill, fill or glow; text lines stay above and below. */
+.msg-bubble.msg-bubble-voice, .msg-bubble.msg-bubble-voice.sent, .msg-bubble.msg-bubble-voice.received {
+  flex-shrink: 0; background: none; border: none; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none; padding-left: 0; padding-right: 0;
 }
+/* Room on the right so .msg-more-btn never covers the orb. */
+.msg-bubble-voice .voice-player { margin-right: 24px; }
+.voice-player { flex-shrink: 0; font-family: 'Inter', sans-serif; }
+.voice-orb { width: 76px; max-width: 100%; display: flex; flex-direction: column; align-items: center; }
+.voice-orb-btn {
+  position: relative; width: 76px; height: 76px; flex-shrink: 0; padding: 0; border: none; background: none; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--ink);
+}
+.voice-orb-btn .voice-ring-svg { position: absolute; inset: 0; }
+.voice-orb-btn:focus-visible, .voice-review-play:focus-visible, .voice-review-slider:focus-visible, .voice-icon-btn:focus-visible,
+.voice-screen-close:focus-visible, .voice-stop-btn:focus-visible, .voice-btn-outline:focus-visible, .voice-btn-gold:focus-visible {
+  outline: 2px solid var(--voice-gold); outline-offset: 2px;
+}
+.voice-ring-svg line { fill: none; }
+.voice-bar-unplayed { stroke: rgba(242,242,242,0.40); }
+.voice-bar-played { stroke: var(--voice-gold); }
+.voice-ring-hairline { stroke: rgba(242,242,242,0.12); }
 .voice-play-disc {
-  width: 36px; height: 36px; border-radius: 50%; background: var(--gold); color: var(--ink);
+  position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--voice-gold); color: var(--ink);
   display: inline-flex; align-items: center; justify-content: center; font-size: 0.95rem;
 }
-.voice-play-btn:focus-visible, .voice-icon-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 50%; }
-.voice-player-main { flex: 1; min-width: 72px; display: flex; flex-direction: column; }
-.voice-scrubber {
-  -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; padding: 0;
-  background: transparent; cursor: pointer; touch-action: none;
-}
-.voice-scrubber:disabled { cursor: default; opacity: 0.6; }
-.voice-scrubber::-webkit-slider-runnable-track {
-  height: 4px; border-radius: 2px;
-  background: linear-gradient(to right, var(--gold) var(--voice-progress, 0%), rgba(255,255,255,0.22) var(--voice-progress, 0%));
-}
-.voice-scrubber::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--gold); }
-.voice-scrubber::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.22); }
-.voice-scrubber::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--gold); }
-.voice-scrubber::-moz-range-thumb { width: 12px; height: 12px; border: none; border-radius: 50%; background: var(--gold); }
-.voice-scrubber:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.voice-time { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; font-size: 0.68rem; font-variant-numeric: tabular-nums; color: rgba(242,242,242,0.7); }
-.voice-error { font-size: 12px; line-height: 1.4; color: #ff8a80; }
+.voice-play-disc-lg { width: 72px; height: 72px; font-size: 1.6rem; }
+.voice-orb-time { max-width: 100%; text-align: center; font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums; color: rgba(242,242,242,0.7); }
+.voice-orb-failed { color: #ff8a80; }
+.voice-orb-removed-ring svg { position: absolute; inset: 0; }
+.voice-orb-removed-glyph { position: relative; font-size: 1.1rem; color: rgba(242,242,242,0.5); }
+.voice-orb-unsupported .voice-orb-btn { cursor: default; }
+.voice-error { font-size: 12px; line-height: 1.4; color: #ff8a80; text-align: center; }
 .voice-error:empty { display: none; }
-.voice-player-removed, .voice-player-note { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: rgba(242,242,242,0.6); }
-
-.voice-bar {
-  display: flex; align-items: center; gap: 8px; padding: 0.65rem 0.8rem; min-height: 64px; flex-shrink: 0;
-  animation: msgActionMenuFade 0.18s ease-out;
-}
-.voice-bar-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-.voice-bar .voice-player { width: 100%; }
-.voice-bar-status { font-family: 'Inter', sans-serif; font-size: 12px; line-height: 1.4; color: rgba(242,242,242,0.7); }
+.voice-player-removed, .voice-player-note { display: flex; align-items: center; gap: 0.4rem; font-size: 12px; text-align: center; color: rgba(242,242,242,0.6); }
 .voice-icon-btn {
   width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: none; background: none; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; color: var(--parchment);
 }
-.voice-trash-btn { color: rgba(242,242,242,0.7); font-size: 1rem; }
-.voice-primary-btn { border-radius: 50%; background: var(--gold); color: var(--ink); font-size: 1rem; }
-.voice-send-btn.ant-btn { width: 44px; height: 44px; min-width: 44px; flex-shrink: 0; }
-.voice-stop-square { width: 14px; height: 14px; border-radius: 2px; background: var(--ink); }
-.voice-recording { display: flex; align-items: center; gap: 0.5rem; }
-.voice-rec-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: #E06060; animation: voiceRecPulse 1.6s ease-in-out infinite; }
-@keyframes voiceRecPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-.voice-timer { font-family: 'Inter', sans-serif; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--parchment); }
-.voice-timer-warning { color: var(--gold); }
-.voice-limit-track { height: 2px; border-radius: 1px; background: rgba(255,255,255,0.22); overflow: hidden; }
-.voice-limit-track > div { height: 100%; background: var(--gold); }
+.voice-rec-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: #E06060; animation: voiceRecPulse 1.6s ease-in-out infinite; }
+@keyframes voiceRecPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.voice-stop-square { width: 18px; height: 18px; border-radius: 4px; background: var(--ink); }
 .voice-notice {
   position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.5rem 0 0.9rem;
   flex-shrink: 0; font-family: 'Inter', sans-serif; font-size: 12px; line-height: 1.4; color: rgba(242,242,242,0.7);
 }
+
+/* Full-panel recorder and review. Solid dark backdrop in both themes (the chat
+   surface is theme-invariant); covers the chat panel, not the whole app. */
+.voice-screen {
+  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
+  padding: max(8px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background: var(--bg-page-2, #050505); color: var(--parchment); font-family: 'Inter', sans-serif; min-height: 0;
+  touch-action: pan-x; animation: voiceScreenIn 0.2s ease-out;
+}
+@keyframes voiceScreenIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.voice-screen-close {
+  align-self: flex-start; width: 44px; height: 44px; padding: 0; border: none; background: none; cursor: pointer; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 20px; color: rgba(242,242,242,0.8);
+}
+.voice-screen-close:disabled { opacity: 0.4; cursor: default; }
+.voice-screen-body {
+  flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  overflow: hidden;
+}
+.voice-screen-prompt { font-size: 15px; color: rgba(242,242,242,0.6); text-align: center; margin: 0; }
+.voice-stage { position: relative; width: 172px; height: 172px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.voice-rings { position: absolute; inset: 0; animation: voiceBreathe 3s ease-in-out infinite; }
+.voice-rings[data-idle="false"] { animation: none; }
+@keyframes voiceBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+.voice-ring { position: absolute; left: 50%; top: 50%; border: 1px solid var(--parchment); border-radius: 50%; margin: 0; }
+.voice-ring-1 { width: 108px; height: 108px; margin: -54px 0 0 -54px; }
+.voice-ring-2 { width: 140px; height: 140px; margin: -70px 0 0 -70px; }
+.voice-ring-3 { width: 172px; height: 172px; margin: -86px 0 0 -86px; }
+.voice-stop-btn {
+  position: relative; width: 80px; height: 80px; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+  background: var(--voice-gold); display: inline-flex; align-items: center; justify-content: center; color: var(--ink);
+}
+.voice-stop-btn-wait { cursor: default; }
+.voice-screen-timer-wrap { min-height: 52px; display: flex; flex-direction: column; align-items: center; }
+.voice-screen-timer { display: flex; align-items: center; gap: 10px; font-size: 34px; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--parchment); }
+.voice-screen-timer-warning { color: var(--voice-gold); }
+.voice-screen-left { font-size: 13px; color: var(--voice-gold); font-variant-numeric: tabular-nums; }
+.voice-screen-status { font-size: 15px; color: rgba(242,242,242,0.7); text-align: center; }
+.voice-screen-hint { font-size: 13px; color: rgba(242,242,242,0.55); margin: 12px 0 0; text-align: center; flex-shrink: 0; }
+.voice-review-player { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; }
+.voice-review-ring { position: relative; max-width: 100%; max-height: 220px; flex-shrink: 0; }
+.voice-review-slider { position: absolute; inset: 0; border-radius: 50%; cursor: pointer; touch-action: none; }
+.voice-review-slider .voice-ring-svg { width: 100%; height: 100%; }
+.voice-review-play {
+  position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; padding: 0; border: none; background: none;
+  border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.voice-review-time { font-size: 34px; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--parchment); }
+.voice-review-time-started { font-size: 22px; }
+.voice-screen-notes { min-height: 20px; max-width: 280px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.voice-screen-note { font-size: 13px; line-height: 1.4; color: rgba(242,242,242,0.8); text-align: center; }
+.voice-screen-error { font-size: 13px; line-height: 1.4; color: #ff8a80; text-align: center; }
+.voice-screen-actions { display: flex; gap: 12px; width: 100%; max-width: 420px; flex-shrink: 0; }
+.voice-btn-outline, .voice-btn-gold {
+  height: 48px; min-width: 120px; padding: 0 16px; border-radius: 24px; cursor: pointer; font: inherit; font-size: 15px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.voice-btn-outline { flex: 1; background: transparent; border: 1px solid rgba(242,242,242,0.35); color: var(--parchment); }
+.voice-btn-gold { flex: 1.4; background: var(--voice-gold); border: none; color: var(--ink); font-weight: 600; }
+.voice-btn-outline:disabled, .voice-btn-gold:disabled { opacity: 0.6; cursor: default; }
+@media (max-height: 480px) {
+  .voice-stage { transform: scale(0.7); margin: -26px 0; }
+  .voice-screen-hint { display: none; }
+  /* Review must fit with its notes above the Discard/Send row: smaller ring and
+     time, and if it still cannot fit the body scrolls instead of clipping. */
+  .voice-screen-body { gap: 8px; overflow-y: auto; justify-content: flex-start; }
+  .voice-screen-body > * { margin-top: auto; margin-bottom: auto; flex-shrink: 0; }
+  .voice-review-ring { width: 140px !important; height: 140px !important; }
+  .voice-review-play { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
+  .voice-play-disc-lg { width: 52px; height: 52px; font-size: 1.2rem; }
+  .voice-review-time { font-size: 26px; }
+  .voice-review-time-started { font-size: 18px; }
+  .voice-review-player { gap: 6px; }
+}
+@media (max-height: 340px) {
+  .voice-review-ring { width: 108px !important; height: 108px !important; }
+  .voice-review-play { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  .voice-play-disc-lg { width: 44px; height: 44px; font-size: 1.05rem; }
+  .voice-review-time { font-size: 22px; }
+  .voice-review-time-started { font-size: 16px; }
+}
+@media (max-width: 360px) {
+  .voice-review-ring { width: 200px !important; height: 200px !important; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .voice-bar, .voice-rec-dot { animation: none; }
+  .voice-screen, .voice-rec-dot, .voice-rings { animation: none; }
 }

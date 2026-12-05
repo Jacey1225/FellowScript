@@ -1,8 +1,12 @@
-// VoiceMessageViews.swift -- task 20261128-chat-voice-messages. The player
-// (bubble and preview share it), the recorder bar that replaces the input row,
-// the mic button and the composer notices.
+// VoiceMessageViews.swift -- task 20261128-chat-voice-messages, reworked for
+// design F (task 20261204-voice-design-f). What is left here: the row-action
+// plumbing, the mic button and composer notices, the thread wiring that
+// presents the full-screen recorder, and the "not sent" banner. The orb is in
+// VoiceOrbView.swift, the recorder in VoiceRecorderScreen.swift and the
+// review in VoiceReviewScreen.swift.
 
 import SwiftUI
+import Combine
 import UIKit
 
 // MARK: - Message row actions inside the player
@@ -21,170 +25,13 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// A voice bubble keeps play and the scrubber individually reachable.
+    /// A voice bubble keeps play and the seek element individually reachable.
     @ViewBuilder
     func fsBubbleAccessibility(isVoice: Bool, label: String) -> some View {
         if isVoice {
             accessibilityElement(children: .contain).accessibilityLabel(label)
         } else {
             accessibilityLabel(label)
-        }
-    }
-}
-
-// MARK: - Player
-
-struct VoicePlayerView: View {
-    let item: VoiceMessagePlayer.Item
-    @ObservedObject private var player = VoiceMessagePlayer.shared
-    @EnvironmentObject private var appState: AppState
-    @Environment(\.fsVoiceRowActions) private var rowActions
-
-    private var status: VoiceMessagePlayer.Status { player.status(item.key) }
-    private var total: Double? { item.duration ?? player.measuredDurations[item.key] }
-    private var position: Double { player.positions[item.key] ?? 0 }
-
-    var body: some View {
-        Group {
-            if status == .removed {
-                HStack(spacing: 6) {
-                    Image(systemName: "mic.slash").accessibilityHidden(true)
-                    Text(FSVoice.Copy.removed).italic()
-                }
-                .font(.inter(Theme.fontSM))
-                .foregroundColor(Theme.textSecondary)
-                .accessibilityElement(children: .combine)
-            } else {
-                HStack(alignment: .top, spacing: 6) {
-                    playButton
-                    VStack(alignment: .leading, spacing: 0) {
-                        VoiceScrubber(position: position, total: total) { seconds in
-                            if let total { player.seek(item.key, to: seconds, total: total) }
-                        }
-                        timeLine
-                        if case .failed(let message) = status {
-                            Text(message)
-                                .font(.inter(Theme.fontXS))
-                                .foregroundColor(Theme.error)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-            }
-        }
-        .frame(width: 235, alignment: .leading)
-    }
-
-    private var playButton: some View {
-        Button {
-            player.toggle(item, userId: appState.currentUser?.user_id ?? "", service: appState.service)
-        } label: {
-            ZStack {
-                Circle().fill(Theme.gold).frame(width: 36, height: 36)
-                if status == .loading {
-                    ProgressView().tint(Theme.ink)
-                } else {
-                    Image(systemName: iconName)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(Theme.ink)
-                }
-            }
-            .frame(width: 44, height: 44)
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(playLabel)
-        .accessibilityActions {
-            ForEach(rowActions) { action in
-                Button(action.kind.title, action: action.perform)
-            }
-        }
-    }
-
-    private var iconName: String {
-        switch status {
-        case .playing: return "pause.fill"
-        case .failed:  return "arrow.clockwise"
-        default:       return "play.fill"
-        }
-    }
-
-    private var playLabel: String {
-        switch status {
-        case .loading: return "Loading voice message"
-        case .playing: return "Pause voice message"
-        case .failed:  return "Retry voice message"
-        default:
-            guard let total else { return "Play voice message" }
-            return "Play voice message, \(FSVoice.spokenDuration(total))"
-        }
-    }
-
-    private var timeLine: some View {
-        let started = status != .idle || position > 0
-        let time = started && total != nil
-            ? "\(FSVoice.clock(position)) / \(FSVoice.clock(total))"
-            : FSVoice.clock(total)
-        return HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Image(systemName: "mic.fill").accessibilityHidden(true)
-            Text(time).monospacedDigit().fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.inter(Theme.fontXS))
-        .foregroundColor(Theme.textSecondary)
-    }
-}
-
-/// 4pt track, 12pt thumb, 32pt hit height. Dragging takes priority over
-/// swipe-to-reply; VoiceOver adjusts by 5 seconds.
-private struct VoiceScrubber: View {
-    let position: Double
-    let total: Double?
-    let onSeek: (Double) -> Void
-    @GestureState private var dragging = false
-
-    private var fraction: Double {
-        guard let total, total > 0 else { return 0 }
-        return max(0, min(1, position / total))
-    }
-
-    var body: some View {
-        GeometryReader { geo in
-            let width = max(geo.size.width - 12, 1)
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.22)).frame(height: 4)
-                Capsule().fill(Theme.gold).frame(width: width * fraction + 6, height: 4)
-                Circle().fill(Theme.gold).frame(width: 12, height: 12).offset(x: width * fraction)
-            }
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 8)
-                    .updating($dragging) { _, state, _ in state = true }
-                    .onChanged { value in
-                        guard let total else { return }
-                        VoiceMessagePlayer.shared.isScrubbing = true
-                        onSeek(Double((value.location.x - 6) / width) * total)
-                    }
-            )
-        }
-        .frame(minWidth: 72)
-        .frame(height: 32)
-        .opacity(total == nil ? 0.6 : 1)
-        // Also covers a cancelled gesture, which never reports an end.
-        .onChange(of: dragging) { _, now in
-            if !now { VoiceMessagePlayer.shared.isScrubbing = false }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Seek")
-        .accessibilityValue(total.map { "\(FSVoice.spokenDuration(position)) of \(FSVoice.spokenDuration($0))" }
-                            ?? "Duration unknown")
-        .accessibilityAdjustableAction { direction in
-            guard total != nil else { return }
-            switch direction {
-            case .increment: onSeek(position + 5)
-            case .decrement: onSeek(position - 5)
-            @unknown default: break
-            }
         }
     }
 }
@@ -258,141 +105,6 @@ struct VoiceComposerNotices: View {
     }
 }
 
-/// Replaces the whole input row while a take exists.
-struct VoiceRecorderBar: View {
-    @ObservedObject var recorder: VoiceRecorderModel
-    let onSend: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dimmed = false
-
-    private var capturing: Bool { recorder.phase == .requesting || recorder.phase == .recording }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button { recorder.discard() } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(Theme.parchment.opacity(0.7))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(capturing ? "Cancel recording" : "Discard recording")
-
-            middle.frame(maxWidth: .infinity, alignment: .leading)
-
-            trailing
-        }
-        .frame(minHeight: 44)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Voice message recorder")
-    }
-
-    @ViewBuilder
-    private var middle: some View {
-        switch recorder.phase {
-        case .idle:
-            EmptyView()
-        case .requesting:
-            status("Waiting for microphone access")
-        case .recording:
-            recording
-        case .preview, .sending, .failed:
-            if let take = recorder.take {
-                VStack(alignment: .leading, spacing: 2) {
-                    VoicePlayerView(item: .init(key: take.previewKey, messageId: nil, remoteURL: nil,
-                                                localURL: take.url, duration: Double(take.durationMs) / 1000))
-                    if recorder.phase == .sending { status("Sending") }
-                    if let note = recorder.note { status(note) }
-                    if let error = recorder.errorText {
-                        Text(error)
-                            .font(.inter(Theme.fontXS))
-                            .foregroundColor(Theme.error)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
-    }
-
-    private var recording: some View {
-        let maxSeconds = Double(FSVoice.maxDurationMs) / 1000
-        let remaining = max(0, maxSeconds - recorder.elapsed)
-        let warning = remaining <= Double(FSVoice.warningMs) / 1000
-        let time = warning
-            ? "\(FSVoice.clock(recorder.elapsed)) \u{00B7} \(FSVoice.clock(remaining.rounded(.up))) left"
-            : FSVoice.clock(recorder.elapsed)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(Theme.error)
-                    .frame(width: 10, height: 10)
-                    .opacity(dimmed ? 0.35 : 1)
-                    .onAppear {
-                        guard !reduceMotion else { return }
-                        withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { dimmed = true }
-                    }
-                    .onDisappear { dimmed = false }
-                    .accessibilityHidden(true)
-                Text(time)
-                    .font(.inter(Theme.fontBody))
-                    .monospacedDigit()
-                    .foregroundColor(warning ? Theme.gold : Theme.parchment)
-                    .accessibilityLabel("Recording, \(FSVoice.spokenDuration(recorder.elapsed))")
-            }
-            ProgressView(value: min(recorder.elapsed, maxSeconds), total: maxSeconds)
-                .tint(Theme.gold)
-                .accessibilityHidden(true)
-        }
-    }
-
-    @ViewBuilder
-    private var trailing: some View {
-        switch recorder.phase {
-        case .recording:
-            circleButton("Stop recording", action: { recorder.stop() }) {
-                RoundedRectangle(cornerRadius: 2).fill(Theme.ink).frame(width: 13, height: 13)
-            }
-        case .preview:
-            circleButton("Send voice message", action: onSend) { glyph("arrow.up") }
-        case .sending:
-            ProgressView().tint(Theme.gold).frame(width: 44, height: 44)
-                .accessibilityLabel("Sending voice message")
-        case .failed where recorder.canRetry:
-            circleButton("Retry sending voice message", action: onSend) { glyph("arrow.clockwise") }
-        case .idle, .requesting, .failed:
-            EmptyView()
-        }
-    }
-
-    private func status(_ text: String) -> some View {
-        Text(text)
-            .font(.inter(Theme.fontXS))
-            .foregroundColor(Theme.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func glyph(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 16, weight: .bold))
-            .foregroundColor(Theme.ink)
-    }
-
-    private func circleButton<Content: View>(_ label: String, action: @escaping () -> Void,
-                                             @ViewBuilder content: () -> Content) -> some View {
-        Button(action: action) {
-            ZStack {
-                Circle().fill(Theme.goldGradient).frame(width: 38, height: 38)
-                content()
-            }
-            .frame(width: 44, height: 44)
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-}
-
 // MARK: - Thread wiring
 
 /// One voice message being reported.
@@ -403,21 +115,97 @@ struct VoiceReportTarget: Identifiable {
     let inThread: Bool
 }
 
-/// Conversation-level rules kept out of ChatThreadView's body: leaving discards
-/// the take and stops playback, typing clears a notice, and the report sheet.
+/// A voice message that was still uploading when the chat went away. The chat
+/// view is gone by then, so its own toast would never be seen: this banner
+/// lives at the app root (ContentView).
+@MainActor
+final class VoiceNoticeCenter: ObservableObject {
+    static let shared = VoiceNoticeCenter()
+    @Published private(set) var text: String? = nil
+    private var dismissTask: Task<Void, Never>?
+
+    private init() {}
+
+    func show(_ message: String, seconds: Double = 4) {
+        text = message
+        dismissTask?.cancel()
+        dismissTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.text = nil
+        }
+    }
+
+    func clear() {
+        dismissTask?.cancel()
+        text = nil
+    }
+}
+
+/// Top banner for `VoiceNoticeCenter`, styled like ContentView's other notices.
+struct VoiceNoticeBanner: ViewModifier {
+    @ObservedObject private var center = VoiceNoticeCenter.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if let text = center.text {
+                    HStack(spacing: 10) {
+                        Image(systemName: "mic.slash").accessibilityHidden(true)
+                        Text(text).font(.inter(Theme.fontSM)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundColor(Theme.parchment)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(Theme.bgPage.opacity(0.94))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                        .stroke(Theme.borderGoldDim, lineWidth: 1))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .onTapGesture { center.clear() }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .motionAwareAnimation(.spring(response: 0.30, dampingFraction: 0.85), value: center.text, reduceMotion: reduceMotion)
+    }
+}
+
+extension View {
+    /// The orb has no bubble: a voice row skips the chrome the others share.
+    @ViewBuilder
+    func fsTopEdgeHighlight<S: Shape>(_ shape: S, unless isVoice: Bool) -> some View {
+        if isVoice { self } else { topEdgeHighlight(shape) }
+    }
+}
+
+/// Conversation-level rules kept out of ChatThreadView's body: the full-screen
+/// recorder is presented from here, leaving discards the take and stops
+/// playback, typing clears a notice, and the report sheet.
 struct VoiceThreadSupport: ViewModifier {
     @ObservedObject var recorder: VoiceRecorderModel
     @Binding var report: VoiceReportTarget?
     let text: String
     let conversationKey: String
     let service: DataServiceProtocol
+    let onSend: () -> Void
     let toast: (String) -> Void
 
     func body(content: Content) -> some View {
         content
             .onChange(of: text) { _, _ in recorder.clearNotice() }
             .onChange(of: conversationKey) { _, _ in leave() }
-            .onDisappear { leave() }
+            // Presenting the cover can fire this too, so it only stops playback.
+            // The recorder itself is discarded when the cover goes away (below),
+            // which also covers a chat that is dismissed underneath it.
+            .onDisappear { VoiceMessagePlayer.shared.pause() }
+            .fullScreenCover(isPresented: Binding(get: { recorder.isActive },
+                                                  set: { if !$0 { recorder.discard() } })) {
+                VoiceRecorderScreen(recorder: recorder, onSend: onSend)
+                    .interactiveDismissDisabled(true)
+                    .onDisappear { coverGone() }
+            }
             .sheet(item: $report) { target in
                 ReportUserSheet(contact: FSContact(id: target.senderId, name: target.senderName, type: .friend),
                                 titleOverride: "Report voice message") { reason, detail in
@@ -437,11 +225,26 @@ struct VoiceThreadSupport: ViewModifier {
             }
     }
 
+    /// Switching conversation while the cover is up (a deep link): the chat view
+    /// is still alive, so its own toast works.
     private func leave() {
         VoiceMessagePlayer.shared.pause()
         VoiceMessagePlayer.shared.blockedNotice = nil
         if recorder.leave() {
             toast(FSVoice.Copy.notSent)
+            UIAccessibility.post(notification: .announcement, argument: FSVoice.Copy.notSent)
+        }
+    }
+
+    /// The cover went away. After a Send or a Discard the recorder is idle and
+    /// this does nothing. If it is not, the chat was dismissed underneath the
+    /// cover: discard the take, and say so when an upload was still running.
+    /// The chat's toast is gone with the chat, so this uses the app-level banner.
+    private func coverGone() {
+        guard recorder.isActive else { return }
+        VoiceMessagePlayer.shared.pause()
+        if recorder.leave() {
+            VoiceNoticeCenter.shared.show(FSVoice.Copy.notSent)
             UIAccessibility.post(notification: .announcement, argument: FSVoice.Copy.notSent)
         }
     }

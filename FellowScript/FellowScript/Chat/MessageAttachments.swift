@@ -55,12 +55,14 @@ final class StagedAttachment: ObservableObject, Identifiable {
     // Task 20261128-chat-voice-messages (`voice` only).
     let durationMs:  Int?
     let audioURL:    URL?
+    /// 48 peaks for the radial ring; sent in meta only when valid.
+    let waveform:    [Int]?
     @Published var uploadState: StagedAttachmentUploadState
 
     init(kind: FSAttachmentKind, contentType: String = "", fileData: Data? = nil,
          fileName: String? = nil, width: Int? = nil, height: Int? = nil,
          image: UIImage? = nil, videoURL: URL? = nil, gifResult: FSGifResult? = nil,
-         durationMs: Int? = nil, audioURL: URL? = nil) {
+         durationMs: Int? = nil, audioURL: URL? = nil, waveform: [Int]? = nil) {
         self.kind = kind
         self.contentType = contentType
         self.fileData = fileData
@@ -72,6 +74,7 @@ final class StagedAttachment: ObservableObject, Identifiable {
         self.gifResult = gifResult
         self.durationMs = durationMs
         self.audioURL = audioURL
+        self.waveform = waveform
         // A GIF is stage-and-send-immediately (design gate §3) — no bytes of
         // ours to upload, so there's nothing to wait on.
         self.uploadState = (kind == .gif) ? .idle : .uploading
@@ -112,7 +115,9 @@ final class StagedAttachment: ObservableObject, Identifiable {
             if let height { meta["height"] = height }
             return meta
         case .voice:
-            return ["duration_ms": durationMs ?? 0]
+            var meta: [String: Any] = ["duration_ms": durationMs ?? 0]
+            if let bars = FSVoiceWave.valid(waveform) { meta["waveform"] = bars }
+            return meta
         case .sharedVerse, .sharedNote:
             return [:]   // never staged from the composer
         }
@@ -887,9 +892,10 @@ struct AttachmentContentView: View {
     private var remoteURL: URL? { message.attachmentURL.flatMap(URL.init(string:)) }
 
     private var voiceContent: some View {
-        VoicePlayerView(item: .init(key: message.id, messageId: message.id, remoteURL: remoteURL,
-                                    localURL: localPreview?.voiceURL,
-                                    duration: FSVoice.seconds(fromMs: message.attachmentMeta?.durationMs)))
+        VoiceOrbView(item: .init(key: message.id, messageId: message.id, remoteURL: remoteURL,
+                                 localURL: localPreview?.voiceURL,
+                                 duration: FSVoice.seconds(fromMs: message.attachmentMeta?.durationMs)),
+                     waveform: message.attachmentMeta?.waveform?.valid)
     }
     private var senderLabel: String { message.mine ? "You" : (message.sender.isEmpty ? "Them" : message.sender) }
 

@@ -71,7 +71,7 @@ final class VoiceAudioCoordinator: NSObject {
         do {
             switch use {
             case .record:
-                try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+                try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
             case .play:
                 try session.setCategory(.playback, mode: .spokenAudio)
             }

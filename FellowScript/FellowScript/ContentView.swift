@@ -39,6 +39,8 @@ struct ContentView: View {
     var body: some View {
         // Split in two: one modifier chain this long exceeds the type-checker budget.
         baseBody
+        // Task 20261204-voice-design-f: "Voice message not sent." after the chat went away mid-upload.
+        .modifier(VoiceNoticeBanner())
         // Task 20261105-take-tour-prompt: lowest priority. The push sheet gets
         // first claim (evaluated here too) so the two can never race; this
         // prompt only shows when nothing above it is up or owed.

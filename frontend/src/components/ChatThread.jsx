@@ -38,7 +38,8 @@ import {
   filterMembers, findTrigger, insertMention, prepareSend,
 } from '../lib/mentions.js';
 import VoicePlayer from './VoicePlayer.jsx';
-import { VoiceMicButton, VoiceNotice, VoiceRecorderBar } from './VoiceComposer.jsx';
+import { VoiceMicButton, VoiceNotice } from './VoiceComposer.jsx';
+import VoiceRecorderScreen from './VoiceRecorderScreen.jsx';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder.js';
 import { ReportUserModal } from './ContactsPanel.jsx';
 import {
@@ -1666,6 +1667,9 @@ export default function ChatThread({
                       durationSeconds={durationFromMeta(m.attachmentMeta)}
                       userId={user?.user_id}
                       messageId={m.id}
+                      waveform={m.attachmentMeta?.waveform}
+                      seed={m.id || m.key || m.localId}
+                      sendState={m.failed ? 'failed' : m.pending ? 'sending' : null}
                     />
                   )
                     : m.attachmentKind ? <AttachmentContent message={m} /> : <MentionText text={m.text} mentions={m.mentions} />}
@@ -1797,8 +1801,9 @@ export default function ChatThread({
         {recorder.announcement}
       </div>
 
-      {/* Input: a voice take replaces the whole row */}
-      {voiceActive ? <VoiceRecorderBar recorder={recorder} /> : (
+      {/* Design F: the recorder covers the whole chat panel (composer, chips, list) */}
+      {voiceActive && <VoiceRecorderScreen recorder={recorder} />}
+      {voiceActive ? null : (
       <div className="chat-input-bar" style={{ display: 'flex', gap: '0.4rem', padding: '0.65rem 0.8rem', flexShrink: 0, alignItems: 'flex-end' }}>
         <Popover
           open={showAttachMenu}

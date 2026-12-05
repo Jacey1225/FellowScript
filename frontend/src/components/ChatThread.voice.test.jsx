@@ -115,7 +115,9 @@ function mount(props = {}, features = { voice_messages: true }) {
 const micName = /^Record voice message/;
 const mic = () => screen.queryByRole('button', { name: micName });
 const composer = () => document.querySelector('.chat-composer-input');
-const bar = () => screen.queryByRole('group', { name: 'Voice message recorder' });
+// Design F: the recorder and review are one full-panel modal dialog.
+const bar = () => screen.queryByRole('dialog', { name: 'Voice message recorder' });
+const discardBtn = () => document.querySelector('.voice-screen .voice-btn-outline');
 const click = async (name) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
 const advance = async (ms) => { await act(async () => { clock += ms; vi.advanceTimersByTime(250); }); };
 async function record(ms = 5000) {
@@ -206,7 +208,7 @@ describe('record, preview, send', () => {
     const h = mount();
     await click('Record voice message');
     clock += 4000;
-    await click('Cancel recording');
+    await click('Close recorder');
     expect(tracks[0].stop).toHaveBeenCalled();
     expect(bar()).toBeNull();
     expect(h.onRequestUploadUrl).not.toHaveBeenCalled();
@@ -215,7 +217,7 @@ describe('record, preview, send', () => {
   test('discard from preview revokes the local audio', async () => {
     const h = mount();
     await record();
-    await click('Discard recording');
+    await act(async () => { fireEvent.click(discardBtn()); });
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:take');
     expect(bar()).toBeNull();
     expect(h.onRequestUploadUrl).not.toHaveBeenCalled();
@@ -226,7 +228,7 @@ describe('record, preview, send', () => {
     mount();
     await click('Record voice message');
     expect(bar()).toHaveTextContent('Waiting for microphone access');
-    await click('Cancel recording');
+    await click('Close recorder');
     await act(async () => { grant(makeStream()); });
     expect(tracks[0].stop).toHaveBeenCalled();
     expect(recorders).toHaveLength(0);
@@ -243,7 +245,8 @@ describe('record, preview, send', () => {
     const h = mount();
     await click('Record voice message');
     await advance(271000);
-    expect(bar()).toHaveTextContent('4:31 · 0:29 left');
+    expect(bar()).toHaveTextContent('4:31');
+    expect(bar()).toHaveTextContent('0:29 left');
     await advance(40000);
     expect(bar()).toHaveTextContent(VOICE_COPY.reachedLimit);
     await click('Send voice message');
@@ -272,7 +275,9 @@ describe('record, preview, send', () => {
     await record();
     expect(bar()).toHaveTextContent(VOICE_COPY.errorTooLarge);
     expect(screen.queryByRole('button', { name: /send|retry sending/i })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Discard recording' })).toBeInTheDocument();
+    // X and the Discard button both carry the label; Discard is the only action left.
+    expect(screen.getAllByRole('button', { name: 'Discard recording' })).toHaveLength(2);
+    expect(discardBtn()).toBeInTheDocument();
     expect(h.onRequestUploadUrl).not.toHaveBeenCalled();
   });
   test.each([
@@ -419,14 +424,16 @@ describe('player bubble', () => {
     await click('Play voice message, 42 seconds');
     await act(async () => { fireEvent.playing(audioIn()); });
     expect(screen.getByRole('button', { name: 'Pause voice message' })).toBeInTheDocument();
-    const seek = screen.getByRole('slider', { name: 'Seek' });
-    fireEvent.keyDown(seek, { key: 'ArrowRight' });
-    expect(seek).toHaveAttribute('aria-valuetext', '5 seconds of 42 seconds');
+    // Orb: no slider in the bubble; the orb button seeks with the arrow keys.
+    expect(screen.queryByRole('slider')).toBeNull();
+    const orb = screen.getByRole('button', { name: 'Pause voice message' });
+    fireEvent.keyDown(orb, { key: 'ArrowRight' });
+    expect(orb).toHaveAttribute('aria-description', '5 seconds of 42 seconds');
     expect(bubbleEl().getByText('0:05 / 0:42')).toBeInTheDocument();
     await click('Pause voice message');
     expect(screen.getByRole('button', { name: 'Play voice message, 42 seconds' })).toBeInTheDocument();
     await act(async () => { fireEvent.ended(audioIn()); });
-    expect(seek).toHaveAttribute('aria-valuetext', '0 seconds of 42 seconds');
+    expect(bubbleEl().getByText('0:42')).toBeInTheDocument();
   });
   test('starting one voice message stops the other', async () => {
     mount({ messages: [voice(), voice({ id: 'v2', key: 'v2', attachmentMeta: { duration_ms: 9000 } })] });
@@ -437,10 +444,13 @@ describe('player bubble', () => {
     expect(screen.getAllByRole('button', { name: 'Pause voice message' })).toHaveLength(1);
     expect(bubbleEl('v1').getByRole('button', { name: 'Play voice message, 42 seconds' })).toBeInTheDocument();
   });
-  test('missing duration shows --:-- and disables the scrubber', () => {
+  test('missing duration shows --:-- on the orb, which stays playable and cannot seek', () => {
     mount({ messages: [voice({ attachmentMeta: null })] });
     expect(bubbleEl().getByText('--:--')).toBeInTheDocument();
-    expect(screen.getByRole('slider', { name: 'Seek' })).toBeDisabled();
+    const orb = screen.getByRole('button', { name: 'Play voice message' });
+    expect(orb).not.toBeDisabled();
+    fireEvent.keyDown(orb, { key: 'ArrowRight' });
+    expect(bubbleEl().getByText('--:--')).toBeInTheDocument();
   });
   test('an expired URL is refreshed once and then plays', async () => {
     const fetchMock = urlFetch(async () => ({ ok: true, status: 200, json: async () => ({ attachment_url: 'https://s3/fresh' }) }));
@@ -493,7 +503,8 @@ describe('player bubble', () => {
   test('a failed voice bubble keeps its player and retries the same message', async () => {
     const failed = voice({ id: undefined, key: 'c:1', mine: true, failed: true, attachmentUrl: 'blob:take' });
     const h = mount({ messages: [failed] });
-    expect(screen.getByRole('slider', { name: 'Seek' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play voice message, 42 seconds' })).toBeInTheDocument();
+    expect(screen.getByText(/Not sent/, { selector: '.voice-orb-failed' })).toBeInTheDocument();
     await click('Message not sent. Tap to retry');
     expect(h.onRetryMessage).toHaveBeenCalledWith(failed);
   });
@@ -540,5 +551,240 @@ describe('report action', () => {
       expect(screen.queryByRole('menuitem', { name: /Report/ })).toBeNull();
       fireEvent.keyDown(document, { key: 'Escape' });
     }
+  });
+});
+
+// Task 20261204-voice-design-f: the recorder screen inside ChatThread, the
+// waveform that rides on the send, the read-only level meter's lifecycle, and
+// the orb's waveform / fallback ring in the message list.
+describe('recorder screen in the chat panel', () => {
+  test('opening replaces the composer with a modal dialog; Send returns to the chat', async () => {
+    const h = mount({ messages: [voice()] });
+    await click('Record voice message');
+    expect(bar()).toHaveAttribute('aria-modal', 'true');
+    expect(composer()).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Record voice message/ })).toBeNull();
+    clock += 5000;
+    await click('Stop recording');
+    expect(bar()).toBeInTheDocument();
+    await click('Send voice message');
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+    expect(bar()).toBeNull();
+    expect(composer()).not.toBeNull();
+  });
+  test('X during recording closes with nothing sent, and the composer is back', async () => {
+    const h = mount();
+    await click('Record voice message');
+    await click('Close recorder');
+    expect(bar()).toBeNull();
+    expect(composer()).not.toBeNull();
+    expect(h.onSend).not.toHaveBeenCalled();
+    expect(tracks[0].stop).toHaveBeenCalled();
+  });
+  test('review X discards and revokes the take', async () => {
+    mount();
+    await record();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Discard recording' })[0]);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:take');
+    expect(bar()).toBeNull();
+  });
+  test('Escape in review discards; Escape during recording keeps the take', async () => {
+    mount();
+    await click('Record voice message');
+    clock += 3000;
+    await act(async () => { fireEvent.keyDown(bar(), { key: 'Escape' }); });
+    expect(bar()).toBeInTheDocument();
+    await act(async () => { fireEvent.keyDown(bar(), { key: 'Escape' }); });
+    expect(bar()).toBeNull();
+  });
+  test('Escape does nothing while the send is in flight', async () => {
+    const h = mount();
+    h.onUploadToS3.mockImplementation(() => new Promise(() => {}));
+    await record();
+    await click('Send voice message');
+    await act(async () => { fireEvent.keyDown(bar(), { key: 'Escape' }); });
+    expect(bar()).toBeInTheDocument();
+    expect(bar()).toHaveTextContent('Sending');
+  });
+  test('while sending, Discard and X are disabled but the take still plays', async () => {
+    const h = mount();
+    h.onUploadToS3.mockImplementation(() => new Promise(() => {}));
+    await record();
+    await click('Send voice message');
+    screen.getAllByRole('button', { name: 'Discard recording' }).forEach((b) => expect(b).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Play voice message, 5 seconds' })).not.toBeDisabled();
+  });
+  test('focus returns to the mic button after the screen closes', async () => {
+    mount();
+    await click('Record voice message');
+    await click('Close recorder');
+    expect(mic()).toHaveFocus();
+  });
+  test('the live region announces start, the 30-second warning and the stop', async () => {
+    mount();
+    const region = () => screen.getByTestId('voice-announcer');
+    await click('Record voice message');
+    expect(region()).toHaveTextContent('Recording started');
+    await advance(271000);
+    expect(region()).toHaveTextContent('30 seconds left');
+    await click('Stop recording');
+    expect(region()).toHaveTextContent(/Recording stopped/);
+  });
+  test('a screen-opening failure before recording starts never leaves the dialog open', async () => {
+    getUserMedia = vi.fn(async () => { throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); });
+    mount();
+    await click('Record voice message');
+    expect(bar()).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(VOICE_COPY.deniedWeb);
+  });
+});
+
+describe('waveform on the wire and the level meter', () => {
+  let meters;
+  let amp;
+  let failMeter;
+  class FakeAudioContext {
+    constructor() { this.closed = false; meters.push(this); }
+    createMediaStreamSource() { return { connect: vi.fn(), disconnect: vi.fn() }; }
+    createAnalyser() {
+      if (failMeter) throw new Error('no analyser');
+      return {
+        fftSize: 0,
+        getByteTimeDomainData: (buf) => buf.fill(128 + Math.round(amp * 127)),
+      };
+    }
+    resume() { return Promise.resolve(); }
+    close() { this.closed = true; return Promise.resolve(); }
+  }
+  beforeEach(() => { meters = []; amp = 0; failMeter = false; window.AudioContext = FakeAudioContext; });
+  afterEach(() => { delete window.AudioContext; });
+
+  async function recordWithLevels(levels) {
+    await click('Record voice message');
+    for (const level of levels) { amp = level; await advance(1000); }
+  }
+
+  test('the meter is a separate read-only AudioContext with fftSize 256, closed when the take stops', async () => {
+    mount();
+    await recordWithLevels([0.3]);
+    expect(meters).toHaveLength(1);
+    expect(meters[0].closed).toBe(false);
+    await click('Stop recording');
+    expect(meters[0].closed).toBe(true);
+    expect(recorderOptions).toEqual({ mimeType: VOICE_RECORDER_TYPE, audioBitsPerSecond: 64000 });
+  });
+  test('closing the recorder with X also closes the meter and releases the mic', async () => {
+    mount();
+    await recordWithLevels([0.3]);
+    await click('Close recorder');
+    expect(meters[0].closed).toBe(true);
+    expect(tracks[0].stop).toHaveBeenCalled();
+  });
+  test('leaving the conversation mid-recording closes the meter', async () => {
+    const h = mount();
+    await recordWithLevels([0.3]);
+    await act(async () => { h.update({ contact: GROUP }); });
+    expect(meters[0].closed).toBe(true);
+  });
+  test('Send carries 48 integer peaks, loudest window 255, silence floored at 8, beside duration_ms', async () => {
+    const h = mount();
+    await recordWithLevels([0.2, 1, 0.5, 0.1]);
+    await click('Stop recording');
+    await click('Send voice message');
+    const { meta } = h.onSend.mock.calls[0][1];
+    expect(Object.keys(meta).sort()).toEqual(['duration_ms', 'waveform']);
+    expect(meta.duration_ms).toBe(4000);
+    expect(meta.waveform).toHaveLength(48);
+    expect(meta.waveform.every((v) => Number.isInteger(v) && v >= 8 && v <= 255)).toBe(true);
+    expect(Math.max(...meta.waveform)).toBe(255);
+    expect(meta.waveform[24]).toBe(255);
+    expect(meta.waveform[0]).toBe(8);
+    expect(meta.waveform[12]).toBeGreaterThan(meta.waveform[47]);
+  });
+  test('a retry after a failed upload sends the same waveform', async () => {
+    const h = mount();
+    h.onRequestUploadUrl.mockRejectedValueOnce(Object.assign(new Error('x'), { status: 503 }));
+    await recordWithLevels([0.4, 0.8]);
+    await click('Stop recording');
+    await click('Send voice message');
+    await click('Retry sending voice message');
+    expect(h.onSend.mock.calls[0][1].meta.waveform).toHaveLength(48);
+  });
+  test('no AudioContext (jsdom, old browsers): the send is exactly {duration_ms} with no waveform key', async () => {
+    delete window.AudioContext;
+    const h = mount();
+    await record(7000);
+    await click('Send voice message');
+    expect(h.onSend.mock.calls[0][1].meta).toEqual({ duration_ms: 7000 });
+    expect('waveform' in h.onSend.mock.calls[0][1].meta).toBe(false);
+  });
+  test('a silent take sends no waveform (nothing to draw), never an all-floor ring', async () => {
+    const h = mount();
+    await recordWithLevels([0, 0, 0]);
+    await click('Stop recording');
+    await click('Send voice message');
+    expect(h.onSend.mock.calls[0][1].meta).toEqual({ duration_ms: 3000 });
+  });
+  test('a broken analyser never blocks the recording or the send', async () => {
+    failMeter = true;
+    const h = mount();
+    await recordWithLevels([0.5]);
+    expect(bar()).toBeInTheDocument();
+    await click('Stop recording');
+    await click('Send voice message');
+    expect(h.onSend).toHaveBeenCalledTimes(1);
+    expect(h.onSend.mock.calls[0][1].meta).toEqual({ duration_ms: 1000 });
+  });
+  test('the take review shows 48 bars; with no peaks it shows the seeded fallback ring, not an empty one', async () => {
+    delete window.AudioContext;
+    mount();
+    await record();
+    const svg = document.querySelector('.voice-review-slider svg');
+    expect(svg.querySelectorAll('line')).toHaveLength(48);
+  });
+});
+
+describe('orb in the message list', () => {
+  const orbBars = (id) => [...document.querySelector(`[data-mid="${id}"] .voice-orb-btn svg`).querySelectorAll('line')];
+  const lengths = (ls) => ls.map((l) => Math.round(Math.hypot(l.getAttribute('x2') - l.getAttribute('x1'), l.getAttribute('y2') - l.getAttribute('y1')) * 100));
+  const wave = Array.from({ length: 48 }, (_, i) => (i % 2 ? 255 : 0));
+
+  test('has no bubble background: the orb sits on the plain message row', () => {
+    mount({ messages: [voice()] });
+    expect(document.querySelector('[data-mid="v1"] .voice-orb')).not.toBeNull();
+    expect(document.querySelector('[data-mid="v1"] .voice-pill, [data-mid="v1"] .voice-scrubber')).toBeNull();
+  });
+  test('uses the waveform from attachment_meta when valid', () => {
+    mount({ messages: [voice({ attachmentMeta: { duration_ms: 42000, waveform: wave } })] });
+    const l = lengths(orbBars('v1'));
+    expect(l[0]).toBe(400);
+    expect(l[1]).toBe(1200);
+  });
+  test('an old message with no waveform and one with a malformed waveform draw the same seeded ring', () => {
+    mount({ messages: [
+      voice(),
+      voice({ id: 'v2', key: 'v2', attachmentMeta: { duration_ms: 42000, waveform: [1, 2, 3] } }),
+    ] });
+    expect(lengths(orbBars('v2'))).not.toEqual(lengths(orbBars('v1'))); // seeded by id, so they differ from each other
+    cleanup();
+    mount({ messages: [voice({ id: 'v2', key: 'v2', attachmentMeta: { duration_ms: 42000 } })] });
+    const clean = lengths(orbBars('v2'));
+    cleanup();
+    mount({ messages: [voice({ id: 'v2', key: 'v2', attachmentMeta: { duration_ms: 42000, waveform: [1, 2, 3] } })] });
+    expect(lengths(orbBars('v2'))).toEqual(clean);
+  });
+  test('a pending send reads "Sending" and a failed one "Not sent" beside the duration', () => {
+    mount({ messages: [
+      voice({ id: 'p', key: 'p', mine: true, pending: true, attachmentUrl: 'blob:take' }),
+      voice({ id: 'f', key: 'f', mine: true, failed: true, attachmentUrl: 'blob:take' }),
+    ] });
+    expect(document.querySelector('[data-mid="p"] .voice-orb-time')).toHaveTextContent('0:42 · Sending');
+    expect(document.querySelector('[data-mid="f"] .voice-orb-time')).toHaveTextContent('0:42 · Not sent');
+  });
+  test('the orb is a button, so the bubble does not start a swipe or long-press from it', () => {
+    mount({ messages: [voice()] });
+    const btn = screen.getByRole('button', { name: 'Play voice message, 42 seconds' });
+    expect(btn.tagName).toBe('BUTTON');
+    expect(btn.closest('[data-mid="v1"]')).not.toBeNull();
   });
 });

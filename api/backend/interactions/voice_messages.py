@@ -5,8 +5,10 @@ Wire contract (shared by web and iOS):
 
 - ``attachment_kind`` ``voice``; the object is uploaded through the ordinary
   presigned upload with content type exactly ``audio/mp4`` (key suffix ``.m4a``).
-- ``attachment_meta`` is ``{"duration_ms": int}`` and nothing else. The server
-  rebuilds it (``prepare_send``).
+- ``attachment_meta`` is ``{"duration_ms": int}`` plus an optional
+  ``"waveform"``: exactly ``WAVEFORM_BARS`` integers 0..255. The server rebuilds
+  it (``prepare_send``); a malformed waveform is dropped, never a rejection, and
+  clients fall back to a decorative ring when it is absent.
 - ``text`` is always the constant ``FALLBACK_TEXT``, written by the server, so
   clients that predate the kind show a readable line. New clients never render
   it, but set the same constant on their optimistic bubble.
@@ -87,6 +89,19 @@ class VoiceRejected(Exception):
     logged, never sent to the client."""
 
 
+WAVEFORM_BARS = 48
+
+
+def _sanitize_waveform(value) -> "list[int] | None":
+    """The waveform when it is a list of exactly 48 ints in 0..255, else None."""
+    if not isinstance(value, list) or len(value) != WAVEFORM_BARS:
+        return None
+    for v in value:
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0 or v > 255:
+            return None
+    return list(value)
+
+
 # -- send ---------------------------------------------------------------------
 
 def prepare_send(sender_id: str, payload: dict) -> dict:
@@ -113,7 +128,11 @@ def prepare_send(sender_id: str, payload: dict) -> dict:
     if duration < cfg.min_duration_ms or duration > cfg.max_duration_ms + cfg.duration_tolerance_ms:
         raise VoiceRejected("duration_out_of_range")
     # A recorder that stops a moment late is clamped to the advertised maximum.
-    return {"duration_ms": min(duration, cfg.max_duration_ms)}
+    out = {"duration_ms": min(duration, cfg.max_duration_ms)}
+    waveform = _sanitize_waveform(meta.get("waveform"))
+    if waveform is not None:
+        out["waveform"] = waveform
+    return out
 
 
 # -- playback -----------------------------------------------------------------

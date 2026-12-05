@@ -612,6 +612,8 @@ struct FSAttachmentMeta: Codable, Equatable {
     var ownerId:       String? = nil
     // Task 20261128-chat-voice-messages: `voice` only, rebuilt server-side.
     var durationMs:    Int?    = nil
+    // Task 20261204-voice-design-f: optional 48 peaks for the radial ring.
+    var waveform:      FSWaveform? = nil
 
     enum CodingKeys: String, CodingKey {
         case filename
@@ -628,7 +630,32 @@ struct FSAttachmentMeta: Codable, Equatable {
         case ownerUsername = "owner_username"
         case ownerId = "owner_id"
         case durationMs = "duration_ms"
+        case waveform
     }
+}
+
+/// `attachment_meta.waveform`: 48 ints in 0...255, or nothing. Decoding never
+/// throws, so a malformed value can't fail the message it rides on; `valid`
+/// is nil for anything that isn't exactly right and the ring falls back to a
+/// decorative one.
+struct FSWaveform: Codable, Equatable {
+    let bars: [Int]
+
+    init?(_ values: [Int]?) {
+        guard let values = FSVoiceWave.valid(values) else { return nil }
+        bars = values
+    }
+
+    init(from decoder: Decoder) throws {
+        bars = (try? [Int](from: decoder)) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(bars)
+    }
+
+    var valid: [Int]? { FSVoiceWave.valid(bars) }
 }
 
 /// What a reply quotes. `deleted` = the original is gone or not visible to the

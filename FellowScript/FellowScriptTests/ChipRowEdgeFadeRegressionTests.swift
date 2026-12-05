@@ -57,7 +57,7 @@ final class ChipRowEdgeFadeRegressionTests: XCTestCase {
         let composerStart = try XCTUnwrap(s.range(of: "private var composer: some View {")?.lowerBound)
         let slot = try XCTUnwrap(s.range(of: "ComposerAccessorySlot(")?.lowerBound)
         let row = try XCTUnwrap(s.range(of: "GroupInfoChipRow(")?.lowerBound)
-        let textRow = try XCTUnwrap(s.range(of: "HStack(spacing: 10) {\n                attachButton")?.lowerBound)
+        let textRow = try XCTUnwrap(s.range(of: "HStack(spacing: 10) {\n            attachButton")?.lowerBound)
         XCTAssertTrue(composerStart < slot && slot < row && row < textRow, "slot sits directly above the text row")
         XCTAssertEqual(s.components(separatedBy: "GroupInfoChipRow(").count - 1, 1)
     }

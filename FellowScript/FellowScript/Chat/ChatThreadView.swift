@@ -89,6 +89,8 @@ final class ChatThreadViewModel: ObservableObject {
     // sent; this isn't actively pruned beyond that (in-memory only, reset by
     // the next load()).
     private var pendingSendIds: [String] = []
+    /// Task 20261204-voice-design-f: the same ids as a set, for the orb's "Sending".
+    var pendingMessageIds: Set<String> { Set(pendingSendIds) }
     // Retains the StagedAttachment used for a given optimistic message's
     // send, keyed by FSMessage.id, purely so retryFailedMessage(_:contact:userId:)
     // below can resend with the exact same attachment -- FSMessage alone
@@ -455,7 +457,8 @@ final class ChatThreadViewModel: ObservableObject {
             case .image, .video:
                 attachmentMeta = FSAttachmentMeta(width: attachment.width, height: attachment.height)
             case .voice:
-                attachmentMeta = FSAttachmentMeta(durationMs: attachment.durationMs)
+                attachmentMeta = FSAttachmentMeta(durationMs: attachment.durationMs,
+                                                  waveform: FSWaveform(attachment.waveform))
             case .sharedVerse, .sharedNote:
                 break   // never staged from the composer
             }
@@ -1817,6 +1820,7 @@ struct ChatThreadView: View {
                                         group: group,
                                         localAttachmentPreviews: vm.localAttachmentPreviews,
                                         failedMessageIds: vm.failedMessageIds,
+                                        pendingMessageIds: vm.pendingMessageIds,
                                         onRetry: { messageId in
                                             let uid = appState.currentUser?.user_id ?? ""
                                             vm.retryFailedMessage(messageId, contact: contact, userId: uid)
@@ -2136,10 +2140,11 @@ struct ChatThreadView: View {
                 startThread(from: m)
             }
         }
-        .onDisappear { vm.disconnect() }
+        .onDisappear { if FSVoice.shouldDisconnectOnDisappear(recorderActive: voice.isActive) { vm.disconnect() } }
         .modifier(VoiceThreadSupport(recorder: voice, report: $voiceReport, text: text,
                                      conversationKey: "\(contact.id)|\(vm.activeThread?.id ?? "")",
-                                     service: appState.service, toast: { showToast($0, seconds: 4) }))
+                                     service: appState.service, onSend: sendVoiceMessage,
+                                     toast: { showToast($0, seconds: 4) }))
         // App-lifecycle wiring (task 20260902-chat-push-notification-failure)
         // — complements onDisappear above, which only fires when this view
         // itself leaves the hierarchy, not when the whole app is backgrounded
@@ -3094,7 +3099,6 @@ struct ChatThreadView: View {
                                  compact: !embedded, badges: infoBadges)
             }
             VoiceComposerNotices(recorder: voice)
-            // A voice take replaces the whole input row.
             inputRow
             .padding(.horizontal, Theme.spacingMD)
             .padding(.top, Theme.spacingSM)
@@ -3156,46 +3160,44 @@ struct ChatThreadView: View {
                                              collapse: { setAttachMode(false) }))
     }
 
-    /// The text row, or the voice recorder bar while a take exists.
+    /// The text row. A voice take shows in the full-screen recorder instead.
     @ViewBuilder
     private var inputRow: some View {
-        if voice.isActive {
-            VoiceRecorderBar(recorder: voice, onSend: sendVoiceMessage)
-        } else {
-            HStack(spacing: 10) {
-                attachButton.onboardingAnchor(.composerAttach)
+        // The voice recorder is a full-screen cover (VoiceThreadSupport), so the
+        // composer row itself never changes.
+        HStack(spacing: 10) {
+            attachButton.onboardingAnchor(.composerAttach)
 
-                TextField("", text: $text,
-                          prompt: Text(vm.isThreadOpen ? "Reply in thread…" : "Type a message…").foregroundColor(Theme.textSecondary), axis: .vertical)
-                    .font(.inter(Theme.fontBody))
-                    .foregroundColor(Theme.parchment)
-                    .lineLimit(1...4)
-                    .padding(.horizontal, Theme.spacingMD)
-                    .padding(.vertical, Theme.spacingSM)
-                    .background(Color.white.opacity(0.05))
-                    .overlay(Capsule().stroke(Theme.borderGoldDim, lineWidth: 1))
-                    .clipShape(Capsule())
-                    .focused($composerFocused)
-                    .submitLabel(.send)
-                    .onSubmit(sendMessage)
-                    .accessibilityLabel("Message input field")
+            TextField("", text: $text,
+                      prompt: Text(vm.isThreadOpen ? "Reply in thread…" : "Type a message…").foregroundColor(Theme.textSecondary), axis: .vertical)
+                .font(.inter(Theme.fontBody))
+                .foregroundColor(Theme.parchment)
+                .lineLimit(1...4)
+                .padding(.horizontal, Theme.spacingMD)
+                .padding(.vertical, Theme.spacingSM)
+                .background(Color.white.opacity(0.05))
+                .overlay(Capsule().stroke(Theme.borderGoldDim, lineWidth: 1))
+                .clipShape(Capsule())
+                .focused($composerFocused)
+                .submitLabel(.send)
+                .onSubmit(sendMessage)
+                .accessibilityLabel("Message input field")
 
-                if showsMicButton {
-                    VoiceMicButton(action: startVoiceRecording)
-                }
-
-                Button(action: sendMessage) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(Theme.ink)
-                        .frame(width: 38, height: 38)
-                        .background(canSend ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.gold.opacity(0.35)))
-                        .clipShape(Circle())
-                }
-                .disabled(!canSend)
-                .onboardingAnchor(.composerSend)
-                .accessibilityLabel("Send message")
+            if showsMicButton {
+                VoiceMicButton(action: startVoiceRecording)
             }
+
+            Button(action: sendMessage) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(Theme.ink)
+                    .frame(width: 38, height: 38)
+                    .background(canSend ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.gold.opacity(0.35)))
+                    .clipShape(Circle())
+            }
+            .disabled(!canSend)
+            .onboardingAnchor(.composerSend)
+            .accessibilityLabel("Send message")
         }
     }
 

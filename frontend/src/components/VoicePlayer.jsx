@@ -3,12 +3,19 @@
 // the total always comes from the stored duration (a fragmented MP4 element
 // duration can be Infinity or wrong). A load failure refreshes the signed URL
 // once, then offers a retry.
+//
+// Task 20261204-voice-design-f: two presentations of the same player.
+// variant 'orb' (chat bubble): a 76px orb, radial bars fill gold as it plays.
+// variant 'review' (recorder review screen): bigger ring, tap/drag/keyboard
+// scrub by angle. Playback logic is shared and unchanged.
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  CaretRightFilled, PauseOutlined, RedoOutlined, AudioOutlined, AudioMutedOutlined, LoadingOutlined,
+  CaretRightFilled, PauseOutlined, RedoOutlined, AudioMutedOutlined, LoadingOutlined,
 } from '@ant-design/icons';
 import { VOICE_COPY, fetchVoiceUrl, formatClock, spokenDuration } from '../lib/voice.js';
 import { claimPlayback, releasePlayback } from '../lib/voicePlayback.js';
+import { angleToSeconds, resolveWaveform } from '../lib/voiceWave.js';
+import VoiceRing from './VoiceRing.jsx';
 
 const SEEK_STEP_SECONDS = 5;
 const PROBE_TYPE = 'audio/mp4; codecs="mp4a.40.2"';
@@ -19,7 +26,14 @@ function canPlayVoice() {
   return typeof el.canPlayType !== 'function' || el.canPlayType(PROBE_TYPE) !== '';
 }
 
-export default function VoicePlayer({ src, durationSeconds = null, userId, messageId, playRef }) {
+const REVIEW_SIZE = 220;
+const ORB_SIZE = 76;
+const SCRUB_MIN_R = 44;
+const SCRUB_MAX_R = 110;
+
+export default function VoicePlayer({
+  src, durationSeconds = null, userId, messageId, playRef, variant = 'orb', waveform = null, seed = null, sendState = null,
+}) {
   const [status, setStatus] = useState('idle'); // idle|loading|playing|paused|error|removed
   const [errorCopy, setErrorCopy] = useState('');
   const [position, setPosition] = useState(0);
@@ -34,6 +48,8 @@ export default function VoicePlayer({ src, durationSeconds = null, userId, messa
   const urlRef = useRef(src || null);
   const generationRef = useRef(0);
   const loadRef = useRef(0);
+  const ringRef = useRef(null);
+  const draggingRef = useRef(false);
 
   const total = durationSeconds ?? measured;
   const canRefresh = !!(userId && messageId);
@@ -191,80 +207,163 @@ export default function VoicePlayer({ src, durationSeconds = null, userId, messa
   };
 
   if (!supported) {
-    return <div className="voice-player voice-player-note">{VOICE_COPY.playUnsupported}</div>;
+    return (
+      <div className="voice-player voice-orb voice-orb-unsupported">
+        <div className="voice-orb-btn" aria-hidden="true" style={{ opacity: 0.4 }}>
+          <VoiceRing waveform={resolveWaveform({ waveform }, seed ?? messageId)} size={ORB_SIZE} inner={28} minLen={4} maxLen={12} barWidth={2} hairline={38} />
+        </div>
+        <div className="voice-player-note">{VOICE_COPY.playUnsupported}</div>
+      </div>
+    );
   }
 
   const busy = status === 'loading';
   const playing = status === 'playing';
+  const errored = status === 'error';
   const label = busy ? 'Loading voice message'
     : playing ? 'Pause voice message'
       : `Play voice message${total === null ? '' : `, ${spokenDuration(total)}`}`;
   const started = status !== 'idle' || position > 0;
   const removed = status === 'removed';
+  const bars = resolveWaveform({ waveform }, seed ?? messageId ?? 'local');
+  const barPosition = errored ? 0 : position;
+  const glyph = busy ? <LoadingOutlined />
+    : playing ? <PauseOutlined />
+      : errored ? <RedoOutlined /> : <CaretRightFilled />;
+  const audio = (
+    // eslint-disable-next-line jsx-a11y/media-has-caption
+    <audio
+      ref={audioRef}
+      preload="none"
+      src={src || undefined}
+      onPlaying={() => { refreshedRef.current = false; if (wantPlayRef.current) setStatus('playing'); }}
+      onWaiting={() => { if (wantPlayRef.current) setStatus('loading'); }}
+      onPause={() => {
+        // Paused from outside (media keys, system interruption).
+        const el = audioRef.current;
+        if (status !== 'playing' || !el.paused || el.ended) return;
+        wantPlayRef.current = false;
+        setStatus('paused');
+      }}
+      onLoadedMetadata={onLoadedMetadata}
+      onTimeUpdate={onTimeUpdate}
+      onEnded={onEnded}
+      onError={() => recover()}
+    />
+  );
 
-  return (
-    <div className="voice-player">
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-      <audio
-        ref={audioRef}
-        preload="none"
-        src={src || undefined}
-        onPlaying={() => { refreshedRef.current = false; if (wantPlayRef.current) setStatus('playing'); }}
-        onWaiting={() => { if (wantPlayRef.current) setStatus('loading'); }}
-        onPause={() => {
-          // Paused from outside (media keys, system interruption).
-          const el = audioRef.current;
-          if (status !== 'playing' || !el.paused || el.ended) return;
-          wantPlayRef.current = false;
-          setStatus('paused');
-        }}
-        onLoadedMetadata={onLoadedMetadata}
-        onTimeUpdate={onTimeUpdate}
-        onEnded={onEnded}
-        onError={() => recover()}
-      />
-      {removed ? (
-        <div className="voice-player-removed">
-          <AudioMutedOutlined aria-hidden="true" /> <em>{VOICE_COPY.removed}</em>
+  if (removed) {
+    return (
+      <div className="voice-player voice-orb voice-orb-removed">
+        {audio}
+        <div className="voice-orb-btn voice-orb-removed-ring" aria-hidden="true">
+          <svg width={ORB_SIZE} height={ORB_SIZE} viewBox={`0 0 ${ORB_SIZE} ${ORB_SIZE}`} focusable="false">
+            <circle cx={ORB_SIZE / 2} cy={ORB_SIZE / 2} r="38" fill="none" strokeWidth="1" className="voice-ring-hairline" />
+          </svg>
+          <AudioMutedOutlined className="voice-orb-removed-glyph" />
         </div>
-      ) : (
-        <div className="voice-player-row">
-          <button ref={playRef} type="button" className="voice-play-btn" aria-label={status === 'error' ? 'Retry voice message' : label} onClick={toggle}>
-            <span className="voice-play-disc" aria-hidden="true">
-              {busy ? <LoadingOutlined />
-                : playing ? <PauseOutlined />
-                  : status === 'error' ? <RedoOutlined /> : <CaretRightFilled />}
-            </span>
-          </button>
-          <div className="voice-player-main">
-            <input
-              type="range"
-              className="voice-scrubber"
-              min={0}
-              max={total ?? 1}
-              step="any"
-              value={total === null ? 0 : position}
-              disabled={total === null}
-              aria-label="Seek"
-              aria-valuetext={total === null ? 'Duration unknown' : `${spokenDuration(position)} of ${spokenDuration(total)}`}
-              style={{ '--voice-progress': `${total ? (position / total) * 100 : 0}%` }}
-              onChange={(e) => seek(Number(e.target.value))}
-              onKeyDown={(e) => {
-                const dir = (e.key === 'ArrowRight' || e.key === 'ArrowUp') ? 1
-                  : (e.key === 'ArrowLeft' || e.key === 'ArrowDown') ? -1 : 0;
-                if (!dir) return;
-                e.preventDefault();
-                seek(positionRef.current + dir * SEEK_STEP_SECONDS);
-              }}
-            />
-            <div className="voice-time">
-              <AudioOutlined aria-hidden="true" />
-              <span>{started && total !== null ? `${formatClock(position)} / ${formatClock(total)}` : formatClock(total)}</span>
-            </div>
-            <div className="voice-error" aria-live="polite">{status === 'error' ? errorCopy : ''}</div>
+        <div className="voice-player-removed"><em>{VOICE_COPY.removed}</em></div>
+      </div>
+    );
+  }
+
+  const clockText = started && total !== null ? `${formatClock(position)} / ${formatClock(total)}` : formatClock(total);
+
+  if (variant === 'review') {
+    const seekBy = (delta) => seek(positionRef.current + delta);
+    const onRingKeyDown = (e) => {
+      if (total === null) return;
+      const step = total * 0.1;
+      const map = {
+        ArrowLeft: -SEEK_STEP_SECONDS, ArrowDown: -SEEK_STEP_SECONDS,
+        ArrowRight: SEEK_STEP_SECONDS, ArrowUp: SEEK_STEP_SECONDS,
+        PageDown: -step, PageUp: step,
+      };
+      if (e.key === 'Home') { e.preventDefault(); seek(0); return; }
+      if (e.key === 'End') { e.preventDefault(); seek(total); return; }
+      if (map[e.key] === undefined) return;
+      e.preventDefault();
+      seekBy(map[e.key]);
+    };
+    const scrubFromPointer = (e, start) => {
+      const el = ringRef.current;
+      if (!el || total === null) return;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width) return;
+      const scale = REVIEW_SIZE / rect.width;
+      const dx = (e.clientX - (rect.left + rect.width / 2)) * scale;
+      const dy = (e.clientY - (rect.top + rect.height / 2)) * scale;
+      const r = Math.hypot(dx, dy);
+      if (start && (r < SCRUB_MIN_R || r > SCRUB_MAX_R)) return;
+      if (start) {
+        draggingRef.current = true;
+        try { el.setPointerCapture?.(e.pointerId); } catch (err) { /* synthetic pointer */ }
+      }
+      seek(angleToSeconds(dx, dy, total));
+    };
+    return (
+      <div className="voice-player voice-review-player">
+        {audio}
+        <div className="voice-review-ring" style={{ width: REVIEW_SIZE, height: REVIEW_SIZE }}>
+          {/* The ring is the slider; Play stays a separate button on top of it. */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+          <div
+            ref={ringRef}
+            className="voice-review-slider"
+            role="slider"
+            tabIndex={0}
+            aria-label="Seek"
+            aria-valuemin={0}
+            aria-valuemax={total === null ? 0 : Math.round(total)}
+            aria-valuenow={Math.round(position)}
+            aria-valuetext={total === null ? 'Duration unknown' : `${spokenDuration(position)} of ${spokenDuration(total)}`}
+            onKeyDown={onRingKeyDown}
+            onPointerDown={(e) => scrubFromPointer(e, true)}
+            onPointerMove={(e) => { if (draggingRef.current) scrubFromPointer(e, false); }}
+            onPointerUp={() => { draggingRef.current = false; }}
+            onPointerCancel={() => { draggingRef.current = false; }}
+          >
+            <VoiceRing waveform={bars} position={barPosition} duration={total || 0} size={REVIEW_SIZE} inner={64} minLen={6} maxLen={28} barWidth={3} />
           </div>
+          <button ref={playRef} type="button" className="voice-review-play" aria-label={errored ? 'Retry voice message' : label} onClick={toggle}>
+            <span className="voice-play-disc voice-play-disc-lg" aria-hidden="true">{glyph}</span>
+          </button>
         </div>
-      )}
+        <div className={`voice-review-time${started ? ' voice-review-time-started' : ''}`}>{clockText}</div>
+        <div className="voice-error" aria-live="polite">{errored ? errorCopy : ''}</div>
+      </div>
+    );
+  }
+
+  // Orb (chat bubble). Tap toggles; ArrowLeft/Right seek 5 s while focused.
+  const onOrbKeyDown = (e) => {
+    const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!dir || total === null) return;
+    e.preventDefault();
+    seek(positionRef.current + dir * SEEK_STEP_SECONDS);
+  };
+  const sendNote = sendState === 'sending' ? ' · Sending' : sendState === 'failed' ? ' · Not sent' : '';
+  return (
+    <div className="voice-player voice-orb">
+      {audio}
+      <button
+        ref={playRef}
+        type="button"
+        className="voice-orb-btn"
+        aria-label={errored ? 'Retry voice message' : label}
+        aria-keyshortcuts="ArrowLeft ArrowRight"
+        aria-description={total === null ? undefined : (started ? `${spokenDuration(position)} of ${spokenDuration(total)}` : undefined)}
+        onClick={toggle}
+        onKeyDown={onOrbKeyDown}
+      >
+        <VoiceRing waveform={bars} position={barPosition} duration={total || 0} size={ORB_SIZE} inner={28} minLen={4} maxLen={12} barWidth={2} hairline={38} />
+        <span className="voice-play-disc voice-play-disc-orb" aria-hidden="true">{glyph}</span>
+      </button>
+      <div className="voice-orb-time">
+        {clockText}
+        {sendState === 'failed' ? <span className="voice-orb-failed">{sendNote}</span> : sendNote}
+      </div>
+      <div className="voice-error" aria-live="polite">{errored ? errorCopy : ''}</div>
     </div>
   );
 }

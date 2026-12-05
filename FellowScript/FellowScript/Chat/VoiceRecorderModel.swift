@@ -14,6 +14,18 @@ import AVFoundation
 import Combine
 import UIKit
 
+/// The smoothed input level (0...1) that drives the recorder rings. Kept out of
+/// the recorder model so only the rings redraw about 30 times a second.
+@MainActor
+final class VoiceLevelMeter: ObservableObject {
+    @Published private(set) var level: Double = 0
+    private var smoother = VoiceLevelSmoother()
+
+    func feed(_ target: Double, dt: Double) { level = smoother.next(target, dt: dt) }
+    func reset() { smoother.reset(); level = 0 }
+    nonisolated deinit {}
+}
+
 @MainActor
 final class VoiceRecorderModel: ObservableObject {
     enum Phase: Equatable { case idle, requesting, recording, preview, sending, failed }
@@ -23,6 +35,8 @@ final class VoiceRecorderModel: ObservableObject {
         let durationMs: Int
         let byteCount: Int
         var objectKey: String? = nil
+        /// 48 peaks (0...255) for the radial ring, nil when unavailable.
+        var waveform: [Int]? = nil
         var previewKey: String { "voice-take-\(url.deletingPathExtension().lastPathComponent)" }
     }
 
@@ -38,6 +52,8 @@ final class VoiceRecorderModel: ObservableObject {
     @Published private(set) var errorText: String? = nil
     @Published private(set) var notice: Notice? = nil
 
+    let meter = VoiceLevelMeter()
+
     var isActive: Bool { phase != .idle }
     var canRetry: Bool { errorText != FSVoice.Copy.errorTooLarge }
 
@@ -45,6 +61,8 @@ final class VoiceRecorderModel: ObservableObject {
     private var recordingURL: URL?
     private var session = 0
     private var tickTask: Task<Void, Never>?
+    private var meterTask: Task<Void, Never>?
+    private var peakSamples: [Double] = []
     private var subscriptions: Set<AnyCancellable> = []
 
     private var maxSeconds: Double { Double(FSVoice.maxDurationMs) / 1000 }
@@ -70,6 +88,7 @@ final class VoiceRecorderModel: ObservableObject {
         notice = nil
         VoiceMessagePlayer.shared.blockedNotice = nil
         VoiceMessagePlayer.shared.pause()
+        VoiceFiles.sweepStaleRecordings()
         guard !VoiceAudioCoordinator.shared.isCallActive else {
             show(Notice(text: FSVoice.Copy.inCallRecord))
             return
@@ -109,6 +128,7 @@ final class VoiceRecorderModel: ObservableObject {
                 AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
             ]
             let r = try AVAudioRecorder(url: url, settings: settings)
+            r.isMeteringEnabled = true
             recordingURL = url
             guard r.record(forDuration: maxSeconds) else { throw VoiceAudioCoordinator.Failure.session }
             recorder = r
@@ -128,6 +148,35 @@ final class VoiceRecorderModel: ObservableObject {
         phase = .recording
         UIAccessibility.post(notification: .announcement, argument: "Recording started")
         startTicking()
+        startMetering()
+    }
+
+    /// About 30 Hz level for the rings, and a peak sample about every 100 ms for
+    /// the take's waveform. Metering never gates recording: if it yields
+    /// nothing the rings just stay in their calm resting state.
+    private func startMetering() {
+        meterTask?.cancel()
+        peakSamples = []
+        meter.reset()
+        meterTask = Task { [weak self] in
+            var frame = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 33_000_000)
+                guard !Task.isCancelled, let self, self.phase == .recording, let r = self.recorder else { return }
+                r.updateMeters()
+                self.meter.feed(FSVoiceWave.level(fromPower: r.averagePower(forChannel: 0)), dt: 0.033)
+                frame += 1
+                if frame % 3 == 0, self.peakSamples.count < 3_300 {
+                    self.peakSamples.append(FSVoiceWave.level(fromPower: r.peakPower(forChannel: 0)))
+                }
+            }
+        }
+    }
+
+    private func stopMetering() {
+        meterTask?.cancel()
+        meterTask = nil
+        meter.reset()
     }
 
     private func startTicking() {
@@ -156,6 +205,7 @@ final class VoiceRecorderModel: ObservableObject {
     func stop(note stopNote: String? = nil) {
         guard phase == .recording, let r = recorder, let url = recordingURL else { return }
         tickTask?.cancel()
+        stopMetering()
         // currentTime reads 0 once the recorder has stopped.
         let measured = max(r.currentTime, elapsed)
         r.stop()
@@ -170,7 +220,8 @@ final class VoiceRecorderModel: ObservableObject {
             show(Notice(text: FSVoice.Copy.tooShort))
             return
         }
-        take = Take(url: url, durationMs: ms, byteCount: bytes)
+        take = Take(url: url, durationMs: ms, byteCount: bytes, waveform: FSVoiceWave.bins(from: peakSamples))
+        peakSamples = []
         elapsed = Double(ms) / 1000
         note = stopNote
         if bytes > FSVoice.maxBytes {
@@ -187,6 +238,8 @@ final class VoiceRecorderModel: ObservableObject {
     func discard() {
         session += 1
         tickTask?.cancel()
+        stopMetering()
+        peakSamples = []
         recorder?.stop()
         recorder = nil
         VoiceFiles.remove(recordingURL)
@@ -241,7 +294,8 @@ final class VoiceRecorderModel: ObservableObject {
             guard let self, self.session == sending, let key = objectKey else { return }
             self.take?.objectKey = key
             let attachment = StagedAttachment(kind: .voice, contentType: FSVoice.contentType,
-                                              durationMs: current.durationMs, audioURL: current.url)
+                                              durationMs: current.durationMs, audioURL: current.url,
+                                              waveform: current.waveform)
             attachment.uploadState = .uploaded(objectKey: key)
             VoiceMessagePlayer.shared.forget(current.previewKey)
             guard deliver(attachment) else {

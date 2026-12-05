@@ -198,6 +198,9 @@ struct MessageGroupRow: View {
     // ChatThreadViewModel.failedMessageIds. Defaulted empty/nil so this stays
     // source-compatible with any pre-existing call site.
     var failedMessageIds: Set<String> = []
+    // Task 20261204-voice-design-f: ids still waiting for the server, so the
+    // orb can say "Sending". Defaulted empty.
+    var pendingMessageIds: Set<String> = []
     var onRetry: ((String) -> Void)? = nil
     // Task 20261001-message-threads: long-press menu + VoiceOver custom
     // actions for one message. nil / an empty result adds nothing, so every
@@ -356,6 +359,8 @@ struct MessageGroupRow: View {
     private func bubble(for message: FSMessage) -> some View {
         let isShared = message.attachmentKindEnum?.isShared == true
         let isMedia = isShared || ["image", "video", "gif"].contains(message.attachmentKind ?? "")
+        // Design F: a voice message is an orb with no bubble, fill or edge.
+        let isVoice = message.attachmentKindEnum == .voice
         VStack(alignment: .leading, spacing: 0) {
             if let reply = message.reply { quotedLabel(reply) }
         Group {
@@ -366,8 +371,8 @@ struct MessageGroupRow: View {
                 // inside the same bubble.
                 VStack(alignment: .leading, spacing: 0) {
                     AttachmentContentView(message: message, localPreview: localAttachmentPreviews[message.id])
-                        .padding(isMedia ? 0 : 14)
-                        .padding(.vertical, isMedia ? 0 : 10)
+                        .padding(isMedia || isVoice ? 0 : 14)
+                        .padding(.vertical, isMedia ? 0 : (isVoice ? 2 : 10))
                     // A shared verse/note's `text` is only the old-client
                     // fallback line; the widget/card already shows everything.
                     if !message.text.isEmpty && !isShared && message.attachmentKindEnum != .voice {
@@ -397,16 +402,18 @@ struct MessageGroupRow: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .background(
-            group.isOutgoing
-                ? Theme.gold.opacity(0.18)
-                : Color.white.opacity(0.06)
+            isVoice
+                ? Color.clear
+                : (group.isOutgoing
+                    ? Theme.gold.opacity(0.18)
+                    : Color.white.opacity(0.06))
         )
         .overlay(
             RoundedRectangle(cornerRadius: Theme.radiusLG)
-                .stroke(group.isOutgoing ? Theme.borderGoldDim : Theme.borderGoldFaint, lineWidth: 1)
+                .stroke(isVoice ? Color.clear : (group.isOutgoing ? Theme.borderGoldDim : Theme.borderGoldFaint), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: Theme.radiusLG))
-        .topEdgeHighlight(RoundedRectangle(cornerRadius: Theme.radiusLG))
+        .fsTopEdgeHighlight(RoundedRectangle(cornerRadius: Theme.radiusLG), unless: isVoice)
         .overlay(
             RoundedRectangle(cornerRadius: Theme.radiusLG)
                 .stroke(Theme.gold, lineWidth: 2)
@@ -414,6 +421,8 @@ struct MessageGroupRow: View {
         )
         .fsBubbleAccessibility(isVoice: message.attachmentKindEnum == .voice, label: accessibilityLabel(for: message))
         .environment(\.fsVoiceRowActions, message.attachmentKindEnum == .voice ? (actionsFor?(message) ?? []) : [])
+        .environment(\.fsVoiceSendState, failedMessageIds.contains(message.id) ? .failed
+                     : (pendingMessageIds.contains(message.id) ? .pending : .sent))
         .messageActions(actionsFor?(message) ?? [], reactions: reactionsFor?(message))
         .onboardingFrameAnchor(message.id == tourAnchorMessageId ? .ownMessage : nil)
     }

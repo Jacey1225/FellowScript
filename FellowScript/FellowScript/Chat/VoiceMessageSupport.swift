@@ -59,6 +59,12 @@ nonisolated enum FSVoice {
         return ms >= minDurationMs ? ms : nil
     }
 
+    /// The chat's onDisappear closes the socket. While the recorder cover is up
+    /// the chat is still on screen underneath, and a Send needs the socket, so
+    /// it stays open. A chat that really leaves has no cover (it is dismissed
+    /// with it), so the socket is closed as before.
+    static func shouldDisconnectOnDisappear(recorderActive: Bool) -> Bool { !recorderActive }
+
     /// Total seconds from stored meta, or nil when missing or unusable.
     static func seconds(fromMs ms: Int?) -> Double? {
         guard let ms, ms > 0 else { return nil }
@@ -117,6 +123,26 @@ enum VoiceFiles {
     static func remove(_ url: URL?) {
         guard let url else { return }
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Takes whose app was killed before Send or Discard never reach `remove`.
+    /// Deletes recordings older than `age` seconds (a take being recorded or
+    /// waiting to send is minutes old, never a day). Returns the number removed.
+    @discardableResult
+    static func sweepStaleRecordings(in directory: URL = recordingsDirectory,
+                                     olderThan age: TimeInterval = 24 * 3600,
+                                     now: Date = Date()) -> Int {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(at: directory,
+                                                       includingPropertiesForKeys: [.contentModificationDateKey],
+                                                       options: [.skipsHiddenFiles]) else { return 0 }
+        var removed = 0
+        for file in files where file.pathExtension == "m4a" {
+            let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? now
+            if now.timeIntervalSince(modified) > age, (try? fm.removeItem(at: file)) != nil { removed += 1 }
+        }
+        return removed
     }
 
     static func clearAll() {
