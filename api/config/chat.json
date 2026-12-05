@@ -62,7 +62,7 @@
     "playback_url_rate": "120/minute"
   },
   "voice_sweeper": {
-    "enabled": false,
+    "enabled": true,
     "min_age_hours": 24,
     "batch_size": 50,
     "max_keys_per_run": 1000
