@@ -279,17 +279,18 @@ def test_sweeper(client):
     pages = [[obj(orphans[0]), obj(young, YOUNG), obj(in_msg), obj(in_thread), obj(held_key), obj(image)],
              [obj(odd_shape), obj(traversal), obj(orphans[1]), obj(orphans[2])]]
 
-    # shipped default: disabled, never lists, never touches S3
+    # shipped config: enabled (2026-12-05, after IAM ListBucket was applied and probed), 24 h, small batch.
+    # The disabled behaviour (never lists, never touches S3) is tested below with an explicit disabled config.
     cfg = vmc.get_voice_sweeper_config()
-    check("shipped config: disabled, 24 h, small batch", (cfg.enabled, cfg.min_age_hours, cfg.batch_size, cfg.max_keys_per_run)
-          == (False, 24, 50, 1000), cfg)
+    check("shipped config: enabled, 24 h, small batch", (cfg.enabled, cfg.min_age_hours, cfg.batch_size, cfg.max_keys_per_run)
+          == (True, 24, 50, 1000), cfg)
     lister = Lister(pages)
     original_list = vm._list_page
     vm._list_page = lambda *a_, **k: (_ for _ in ()).throw(AssertionError("S3 listed while disabled"))
     try:
         vm.reset_sweeper_for_tests()
         saved = vmc._sweeper_cached
-        vmc._sweeper_cached = None
+        vmc._sweeper_cached = vmc.VoiceSweeperConfig(False, 24, 50, 1000)
         res = vm.sweep_unsent_uploads()
         check("disabled: does nothing", res["disabled"] == 1 and res["examined"] == 0 and res["enqueued"] == 0, res)
         res = vm.sweep_unsent_uploads(lister)
@@ -439,7 +440,7 @@ def test_sweeper_config():
     finally:
         vmc.CONFIG_PATH = real_path
         vmc.validate_voice_messages_config()
-    check("shipped file valid and sweeper disabled", vmc.get_voice_sweeper_config().enabled is False)
+    check("shipped file valid and sweeper enabled", vmc.get_voice_sweeper_config().enabled is True)
 
 
 def main():
