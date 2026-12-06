@@ -1908,6 +1908,10 @@ struct ChatThreadView: View {
                         // never animate; the pin and the ready handler own the
                         // final position.
                         guard pin.loadFinished else { pinToBottom(proxy); return }
+                        // Task 20261206-chat-scrollback-jumps: a reader who
+                        // scrolled back keeps their place; the jump-to-latest
+                        // button is how they get down. Their own sends follow.
+                        guard pin.shouldFollowNewTail(tailIsMine: vm.messages.last?.mine ?? false) else { return }
                         repinSuppressed = true
                         withMotionAwareAnimation(.default, reduceMotion: reduceMotion) { proxy.scrollTo(lastGroup.id, anchor: .bottom) }
                         Task { @MainActor in
