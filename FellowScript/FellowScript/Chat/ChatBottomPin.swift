@@ -59,6 +59,16 @@ struct ChatBottomPin: Equatable {
 
     var isPinned: Bool { phase == .pinned }
 
+    /// Task 20261206-chat-scrollback-jumps. Whether a newly appended tail
+    /// message should scroll the list to the bottom. The reader's own message
+    /// always follows; anyone else's follows only while the reader is on the
+    /// newest message (pinned). A reader who scrolled back (released) must not
+    /// be pulled away from the history they are reading by an incoming or
+    /// refreshed-in message.
+    func shouldFollowNewTail(tailIsMine: Bool) -> Bool {
+        tailIsMine || phase == .pinned
+    }
+
     mutating func loadDidFinish() {
         loadFinished = true
     }

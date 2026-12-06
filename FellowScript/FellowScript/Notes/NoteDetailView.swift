@@ -880,6 +880,12 @@ struct NoteDetailView: View {
         Text(title)
             .font(.inter(compact ? Theme.fontXS : Theme.fontSM, weight: .semibold))
             .foregroundColor(Color(hex: "#24170A"))
+            // Same narrow-toolbar-slot wrap as ghostPill below (iOS 26 proposes
+            // an icon-sized width, which wrapped "Edit" onto two lines). The
+            // earlier fix (ghostPill only) was applied per pill variant, so
+            // gradientPill kept the bug; keep BOTH variants fixed-size.
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, compact ? 14 : 20)
             .frame(height: compact ? 32 : 36)
             .background(

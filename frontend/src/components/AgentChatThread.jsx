@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Input, Button, Typography, Spin, Divider } from 'antd';
 import {
   SendOutlined, ArrowLeftOutlined, BookOutlined,
@@ -35,7 +35,36 @@ export default function AgentChatThread({ chatUi, agent, messages, user, onBack,
   const endRef        = useRef(null);
   const notePickerRef = useRef(null);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+  const scrollerRef    = useRef(null);
+  const nearBottomRef  = useRef(true);
+  const prevSigRef     = useRef(null);
+  const prevFirstRef   = useRef(null);
+
+  const handleScroll = useCallback((e) => {
+    const sc = e.currentTarget;
+    nearBottomRef.current = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
+  }, []);
+
+  // Task 20261206-chat-scrollback-jumps: this used to scroll to the end on every
+  // `messages` identity change (history refresh, cache restore, any reply),
+  // yanking a reader away from older messages. Now it scrolls only when the
+  // thread opens or switches chat, the user sent the newest message, or the
+  // user is already near the bottom. A refresh with the same content is a no-op.
+  useLayoutEffect(() => {
+    const last = messages[messages.length - 1];
+    const first = messages[0];
+    const sig = last ? `${messages.length}|${last.timestamp ?? ''}|${last.text ?? ''}` : null;
+    const firstSig = first ? `${first.timestamp ?? ''}|${first.text ?? ''}` : null;
+    const prevSig = prevSigRef.current;
+    const opened = prevSig === null || prevFirstRef.current !== firstSig;
+    prevSigRef.current = sig;
+    prevFirstRef.current = firstSig;
+    if (sig === null || sig === prevSig) return;
+    if (opened || nearBottomRef.current || last.mine) {
+      nearBottomRef.current = true;
+      endRef.current?.scrollIntoView?.({ behavior: opened ? 'auto' : 'smooth', block: 'end' });
+    }
+  }, [messages]);
 
   useEffect(() => {
     const hide = e => { if (notePickerRef.current && !notePickerRef.current.contains(e.target)) setNotePickerOpen(false); };
@@ -126,7 +155,7 @@ export default function AgentChatThread({ chatUi, agent, messages, user, onBack,
 
       {!emptyChats && (<>
       {/* Messages */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+      <div data-agent-scroller ref={scrollerRef} onScroll={handleScroll} style={{ flex: 1, overflowY: 'auto', padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
         {chatUi?.historyLoading && messages.length === 0 && (
           <div role="status" aria-label="Loading chat" style={{ textAlign: 'center', padding: '2rem' }}><Spin size="small" /></div>
         )}

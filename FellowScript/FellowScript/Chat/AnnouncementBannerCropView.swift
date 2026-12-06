@@ -65,13 +65,7 @@ struct AnnouncementBannerCropView: View {
     }
 
     /// Real safe-area insets of the key window (0 when unavailable, e.g. previews).
-    static var windowInsets: UIEdgeInsets {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap { $0.windows }
-            .first(where: { $0.isKeyWindow })?
-            .safeAreaInsets ?? .zero
-    }
+    static var windowInsets: UIEdgeInsets { TopSafeAreaClearance.windowInsets }
 
     private var panel: some View {
         VStack(spacing: Theme.spacingSM) {

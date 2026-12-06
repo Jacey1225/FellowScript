@@ -139,4 +139,37 @@ final class ChatBottomPinTests: XCTestCase {
         XCTAssertTrue(s.contains("pin.scrollGeometryChanged("))
         XCTAssertTrue(s.contains("settleBottomPin(proxy: proxy)"))
     }
+
+    // MARK: - Task 20261206-chat-scrollback-jumps
+
+    func test_releasedReader_isNotPulledToBottomByOthersNewMessage() {
+        var pin = ChatBottomPin()
+        pin.loadDidFinish()
+        _ = pin.scrollGeometryChanged(old: m(2000), new: m(2000, 800, 600), userDriven: true)
+        XCTAssertFalse(pin.isPinned)
+        XCTAssertFalse(pin.shouldFollowNewTail(tailIsMine: false),
+                       "an incoming/refreshed-in message must not move a reader who scrolled back")
+    }
+
+    func test_releasedReader_followsOwnSend() {
+        var pin = ChatBottomPin()
+        pin.loadDidFinish()
+        _ = pin.scrollGeometryChanged(old: m(2000), new: m(2000, 800, 600), userDriven: true)
+        XCTAssertTrue(pin.shouldFollowNewTail(tailIsMine: true))
+    }
+
+    func test_pinnedReader_followsNewMessage() {
+        var pin = ChatBottomPin()
+        pin.loadDidFinish()
+        XCTAssertTrue(pin.shouldFollowNewTail(tailIsMine: false))
+    }
+
+    func test_source_tailHandlers_consultFollowDecision() throws {
+        let thread = try sourceOf("FellowScript/Chat/ChatThreadView.swift")
+        XCTAssertTrue(thread.contains("guard pin.shouldFollowNewTail(tailIsMine:"),
+                      "group/DM tail handler must not auto-scroll a released reader")
+        let agent = try sourceOf("FellowScript/Chat/AgentChatView.swift")
+        XCTAssertTrue(agent.contains("guard pin.shouldFollowNewTail(tailIsMine:"),
+                      "agent tail handler must not auto-scroll a released reader")
+    }
 }

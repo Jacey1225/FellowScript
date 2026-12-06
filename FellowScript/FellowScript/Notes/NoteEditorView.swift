@@ -282,6 +282,12 @@ struct NoteEditorView: View {
                     .padding(.horizontal, Theme.spacingMD)
                     .padding(.top, Theme.spacingSM)
                     .padding(.bottom, Theme.spacingXS)
+                    // Shared top clearance (task 20261206-notes-edit-button-editor-top-inset; see TopSafeAreaClearance):
+                    // the sheet-on-sheet presentation does not reliably
+                    // propagate the top safe area, so the header could sit under
+                    // the status bar / Dynamic Island. No-op when already clear
+                    // and on the iPad inline path.
+                    .topSafeAreaClearance(enabled: !isInline)
 
                     // ── Verse bar (mirrors note-editor-verse-bar) ─────────────
                     if !verseList.isEmpty || !isReadOnly {

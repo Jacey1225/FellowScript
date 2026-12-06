@@ -861,6 +861,9 @@ struct AgentChatView: View {
                         if let last = vm.messages.last {
                             // Still loading: snap; the pin owns the final position.
                             guard pin.loadFinished else { pinToBottom(proxy); return }
+                            // Task 20261206-chat-scrollback-jumps: do not pull a
+                            // reader who scrolled back down to the bottom.
+                            guard pin.shouldFollowNewTail(tailIsMine: last.mine) else { return }
                             repinSuppressed = true
                             withMotionAwareAnimation(.default, reduceMotion: reduceMotion) { proxy.scrollTo(last.id, anchor: .bottom) }
                             Task { @MainActor in
