@@ -1081,6 +1081,9 @@ final class MockDataService: DataServiceProtocol {
         return ReactionSummary(emoji: emoji, count: 0, viewerReacted: false)
     }
     func fetchCapabilities() async throws -> FSCapabilities {
+        if Self.isUITestingPaging {
+            return FSCapabilities(features: ["chat_pagination_dm": true], exploreLink: nil, termsCurrent: true)
+        }
         if Self.isUITestingReactions {
             return FSCapabilities(features: ["message_reactions": true], exploreLink: nil, termsCurrent: true,
                                   reactionEmoji: FSReactionEmoji(quick: ["👍", "❤️", "🙏"], more: []))

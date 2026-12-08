@@ -19,6 +19,11 @@ beforeEach(() => {
   reduced = false;
   scrollIntoView = vi.fn();
   Element.prototype.scrollIntoView = scrollIntoView;
+  // jsdom reports 0x0 geometry, which the short-content auto-fill reads as
+  // "too short to scroll". Default every element to scrollable so only the
+  // scroll gesture under test triggers requests (geometry() overrides it).
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(2000);
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500);
   window.matchMedia = vi.fn(() => ({ get matches() { return reduced; }, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
     const id = this.getAttribute && this.getAttribute('data-msg-id');
@@ -215,5 +220,119 @@ describe('indicators, retry and announcements', () => {
     expect(region.textContent).toBe('1 earlier message loaded');
     rerender(element({ messages: [msg('y'), msg('z'), msg('a')], olderPage: { ...PAGED, loadedCount: 30, loadedTick: 2 } }));
     expect(region.textContent).toBe('30 earlier messages loaded');
+  });
+});
+
+// Task 20261207-chat-pagination-cascade: one scroll to the top = one older
+// page; the trigger re-arms only after the reader leaves the top zone, and the
+// message the reader is looking at keeps its place after the merge.
+describe('one request per scroll-to-top', () => {
+  const LOADING = { ...PAGED, loading: true };
+  const landed = (tick, count) => ({ ...PAGED, loadedTick: tick, loadedCount: count });
+
+  test('scroll events still inside the top zone after the merge never fire a second request', () => {
+    const onLoadOlder = vi.fn();
+    tops = { m3: 10, m4: 60 };
+    const { container, rerender } = openLoaded([msg('m3'), msg('m4')], { olderPage: PAGED, onLoadOlder });
+    const sc = scrollerOf(container);
+    const getTop = geometry(sc, { scrollTop: 0 });
+    fireEvent.scroll(sc);
+    fireEvent.scroll(sc); // momentum: more events before the loading render
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    rerender(element({ messages: [msg('m3'), msg('m4')], olderPage: LOADING, onLoadOlder }));
+    fireEvent.scroll(sc);
+    // a short older page lands (50px), so the restored offset is still < 120
+    tops = { m2: 10, m3: 60, m4: 110 };
+    rerender(element({ messages: [msg('m2'), msg('m3'), msg('m4')], olderPage: landed(1, 1), onLoadOlder }));
+    expect(getTop()).toBe(50);
+    fireEvent.scroll(sc);
+    fireEvent.scroll(sc);
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+  });
+
+  test('the trigger re-arms once the reader leaves the top zone and returns', () => {
+    const onLoadOlder = vi.fn();
+    tops = { m3: 10 };
+    const { container, rerender } = openLoaded([msg('m3')], { olderPage: PAGED, onLoadOlder });
+    const sc = scrollerOf(container);
+    const setTop = (v) => { sc.scrollTop = v; fireEvent.scroll(sc); };
+    geometry(sc, { scrollTop: 0 });
+    setTop(40);
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    tops = { m2: 10, m3: 2010 };
+    rerender(element({ messages: [msg('m2'), msg('m3')], olderPage: landed(1, 30), onLoadOlder }));
+    setTop(1500); // reading down the new page: leaves the zone
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    setTop(30);   // back at the top: exactly one more
+    setTop(10);
+    expect(onLoadOlder).toHaveBeenCalledTimes(2);
+  });
+
+  test('an unrelated message update while loading does not consume the anchor', () => {
+    const onLoadOlder = vi.fn();
+    tops = { m3: 10, m4: 60 };
+    const { container, rerender } = openLoaded([msg('m3'), msg('m4')], { olderPage: PAGED, onLoadOlder });
+    const sc = scrollerOf(container);
+    const getTop = geometry(sc, { scrollTop: 50 });
+    fireEvent.scroll(sc);
+    rerender(element({ messages: [msg('m3'), msg('m4')], olderPage: LOADING, onLoadOlder }));
+    // a reaction lands on a loaded message while the page is in flight
+    rerender(element({ messages: [msg('m3'), msg('m4', { reactions: [{ emoji: 'x', count: 1 }] })], olderPage: LOADING, onLoadOlder }));
+    expect(getTop()).toBe(50);
+    tops = { m1: 10, m2: 160, m3: 310, m4: 360 };
+    rerender(element({ messages: [msg('m1'), msg('m2'), msg('m3'), msg('m4', { reactions: [{ emoji: 'x', count: 1 }] })], olderPage: landed(1, 2), onLoadOlder }));
+    expect(getTop()).toBe(50 + 300);
+  });
+
+  test('a reader who keeps scrolling while the page loads keeps their latest position (no snap-back)', () => {
+    const onLoadOlder = vi.fn();
+    tops = { m3: -30, m4: 20 };
+    const { container, rerender } = openLoaded([msg('m3'), msg('m4')], { olderPage: PAGED, onLoadOlder });
+    const sc = scrollerOf(container);
+    const getTop = geometry(sc, { scrollTop: 100 });
+    fireEvent.scroll(sc); // request captured with m3 at -30
+    rerender(element({ messages: [msg('m3'), msg('m4')], olderPage: LOADING, onLoadOlder }));
+    tops = { m3: 40, m4: 90 }; // momentum carries them to the very top
+    sc.scrollTop = 0;
+    fireEvent.scroll(sc);
+    tops = { m1: 40, m2: 190, m3: 340, m4: 390 };
+    rerender(element({ messages: [msg('m1'), msg('m2'), msg('m3'), msg('m4')], olderPage: landed(1, 2), onLoadOlder }));
+    // m3 stays at 40px from the top: scroll moves by exactly the 300px added
+    expect(getTop()).toBe(300);
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+  });
+
+  test('short thread auto-fills, then stops once it can scroll (no cascade from the top)', () => {
+    const onLoadOlder = vi.fn();
+    let short = true;
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => (short ? 300 : 900));
+    tops = { m3: 10 };
+    const { container, rerender } = render(element({ messages: [msg('m3')], olderPage: PAGED, onLoadOlder }));
+    expect(onLoadOlder).toHaveBeenCalledTimes(1); // auto-fill
+    const sc = scrollerOf(container);
+    rerender(element({ messages: [msg('m3')], olderPage: LOADING, onLoadOlder }));
+    short = false;
+    tops = { m2: 10, m3: 70 };
+    rerender(element({ messages: [msg('m2'), msg('m3')], olderPage: landed(1, 1), onLoadOlder }));
+    Object.defineProperty(sc, 'scrollTop', { configurable: true, get: () => 60, set: () => {} });
+    fireEvent.scroll(sc);
+    fireEvent.scroll(sc);
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+  });
+
+  test('Retry after a failed page always sends one request, keeping the loaded messages', () => {
+    const onLoadOlder = vi.fn();
+    tops = { m3: 10 };
+    const { container, rerender } = openLoaded([msg('m3')], { olderPage: PAGED, onLoadOlder });
+    const sc = scrollerOf(container);
+    geometry(sc, { scrollTop: 0 });
+    fireEvent.scroll(sc);
+    rerender(element({ messages: [msg('m3')], olderPage: LOADING, onLoadOlder }));
+    rerender(element({ messages: [msg('m3')], olderPage: { ...PAGED, error: true }, onLoadOlder }));
+    expect(container.querySelector('[data-msg-id="m3"]')).toBeTruthy();
+    fireEvent.scroll(sc); // still disarmed: scroll alone does not retry in a loop
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText(/Couldn't load earlier messages/));
+    expect(onLoadOlder).toHaveBeenCalledTimes(2);
   });
 });

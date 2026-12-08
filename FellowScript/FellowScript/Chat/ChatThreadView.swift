@@ -1577,7 +1577,23 @@ struct ChatThreadView: View {
     // Whether the "load earlier" header is inside the viewport (real viewport
     // visibility, not LazyVStack realization, so a thread that has not been
     // scrolled to the bottom yet never triggers a load).
-    @State private var olderHeaderVisible = false
+    // Task 20261207-chat-pagination-cascade: the visibility lives in a one-shot
+    // trigger (ChatBottomPin.swift, OlderPageTrigger) so one arrival at the top
+    // loads exactly one page; it re-arms only once the header has left the
+    // viewport.
+    @State private var olderTrigger = OlderPageTrigger()
+    private var olderHeaderVisible: Bool { olderTrigger.headerVisible }
+    // Group rows currently on screen (first-message ids). A reference box, so
+    // scrolling never re-renders the view; read once when an older page merges
+    // to re-anchor on what the reader is looking at NOW, not on the message
+    // that was first when the request went out (no snap-back).
+    @State private var visibleRows = VisibleRowTracker()
+    // Message to re-anchor on once the merged older rows are laid out. A
+    // scrollTo issued in the merge's own onChange runs before the new rows
+    // exist in the list and is silently ignored (measured: the reader landed
+    // on the top of the new page), so it waits for the first content-height
+    // change after the merge.
+    @State private var pendingOlderAnchor: String? = nil
     // Id of the last message the scroll position was last pinned to; the
     // bottom scroll only runs when the tail actually changed (append), never
     // for a prepend of older rows.
@@ -1665,17 +1681,53 @@ struct ChatThreadView: View {
         .transition(.opacity)
     }
 
-    private func requestOlderPage() {
+    private func requestOlderPage(retry: Bool = false) {
         guard pin.allowsOlderPageLoad, olderHeaderVisible,
               vm.pagingEnabled, vm.hasMoreOlder, !vm.isLoadingOlder, !vm.olderLoadFailed,
               let uid = appState.currentUser?.user_id else { return }
+        if retry {
+            olderTrigger.retryTapped()
+        } else {
+            // One request per arrival at the top: geometry changes from the
+            // merge itself (header still on screen) can never chain requests.
+            let fits = lastMetrics.contentHeight <= lastMetrics.containerHeight
+            guard olderTrigger.shouldRequest(canLoad: true, contentFits: fits) else { return }
+        }
         olderAnchorMessageId = vm.messages.first?.id
         Task { await vm.loadOlder(service: appState.service, contact: contact, userId: uid) }
     }
 
     private func retryOlderPage() {
         vm.olderLoadFailed = false
-        requestOlderPage()
+        requestOlderPage(retry: true)
+    }
+
+    /// Task 20261207-chat-pagination-cascade: the prepend leaves the offset at
+    /// the top, so the anchor's row is ~a page below the viewport and not
+    /// realized; a scrollTo on the per-message marker alone misses there.
+    /// Scroll to its group row (a ForEach id, resolvable unrealized) first, then
+    /// refine onto the message once that row is laid out.
+    private func reanchorAfterOlderMerge(_ anchor: String, proxy: ScrollViewProxy) {
+        if let row = messageGroups.first(where: { g in g.messages.contains { $0.id == anchor } }) {
+            proxy.scrollTo(row.id, anchor: .top)
+        }
+        DispatchQueue.main.async {
+            proxy.scrollTo(MessageGroupRow.anchorId(for: anchor), anchor: .top)
+        }
+    }
+
+    /// The message to keep in place after an older page merges: the first
+    /// message of the topmost group row still on screen, else the message that
+    /// was first when the request went out.
+    private func olderMergeAnchor(fallback: String?) -> String? {
+        // Still at the top: the message that was first at request time is the
+        // one under the header now (exact, no lazy-visibility bookkeeping).
+        if OlderPageTrigger.atTop(lastMetrics) { return fallback }
+        let onScreen = visibleRows.ids
+        if !onScreen.isEmpty, let top = vm.messages.first(where: { onScreen.contains($0.id) }) {
+            return top.id
+        }
+        return fallback
     }
 
     /// Top-of-thread row: spinner while an older page loads, a retry button
@@ -1716,10 +1768,6 @@ struct ChatThreadView: View {
                 }
             }
             .padding(.vertical, Theme.spacingSM)
-            .onScrollVisibilityChange(threshold: 0.01) { visible in
-                olderHeaderVisible = visible
-                if visible { requestOlderPage() }
-            }
         }
     }
 
@@ -1834,6 +1882,9 @@ struct ChatThreadView: View {
                                         profileLookup: ChatProfileLookup(dmPeerId: contact.type == .group ? nil : contact.id, idByUsername: vm.userIdByUsername)
                                     )
                                         .id(row.id)
+                                        .onScrollVisibilityChange(threshold: 0.01) { [visibleRows] visible in
+                                            visibleRows.set(group.id, visible: visible)
+                                        }
                                 case .dayDivider(_, let label):
                                     DayDividerRow(label: label)
                                         .id(row.id)
@@ -1871,9 +1922,18 @@ struct ChatThreadView: View {
                             contentHeight: geo.contentSize.height + geo.contentInsets.bottom,
                             containerHeight: geo.containerSize.height,
                             distanceFromBottom: geo.contentSize.height + geo.contentInsets.bottom
-                                - geo.contentOffset.y - geo.containerSize.height)
+                                - geo.contentOffset.y - geo.containerSize.height,
+                            distanceFromTop: geo.contentOffset.y + geo.contentInsets.top)
                     } action: { old, new in
                         lastMetrics = new
+                        // Task 20261207-chat-pagination-cascade: header "visibility"
+                        // from geometry (a lazily evicted header never reports hidden).
+                        if let anchor = pendingOlderAnchor, new.contentHeight != old.contentHeight {
+                            pendingOlderAnchor = nil
+                            reanchorAfterOlderMerge(anchor, proxy: proxy)
+                        }
+                        let atTop = OlderPageTrigger.atTop(new)
+                        if atTop != olderTrigger.headerVisible { olderTrigger.headerVisibilityChanged(atTop) }
                         let away = new.distanceFromBottom > jumpToLatestThreshold
                         if away != isAwayFromBottom {
                             withMotionAwareAnimation(.easeOut(duration: 0.2), reduceMotion: reduceMotion) {
@@ -1882,7 +1942,9 @@ struct ChatThreadView: View {
                         }
                         let action = pin.scrollGeometryChanged(old: old, new: new, userDriven: userScrolling)
                         if action == .repin, !repinSuppressed { pinToBottom(proxy) }
-                        // Reader took over (or came back): older-page gate may have opened.
+                        // Reader took over (or came back): older-page gate may have
+                        // opened. Goes through the one-shot trigger, so the merge's
+                        // own geometry changes never re-request.
                         if pin.allowsOlderPageLoad, olderHeaderVisible { requestOlderPage() }
                     }
                     // 20261024-chat-chips-bottom: the bottom edge fade wraps the scroll view only
@@ -1927,15 +1989,20 @@ struct ChatThreadView: View {
                     // Reduce Motion needs no special case).
                     .onChange(of: vm.olderMergeToken) { _ in
                         recomputeMessageGroups()
-                        let anchor = olderAnchorMessageId
+                        let anchor = olderMergeAnchor(fallback: olderAnchorMessageId)
                         olderAnchorMessageId = nil
+                        // Rows whose group id changed in the merge never report
+                        // hidden; drop ids that are no longer rows.
+                        visibleRows.retain(Set(messageGroups.map(\.id)))
                         if pin.isPinned {
                             // Reader is on the newest message (short thread whose
                             // header was on screen): the prepend must not disturb
                             // the bottom pin.
                             pinToBottom(proxy)
                         } else if let anchor {
-                            proxy.scrollTo(MessageGroupRow.anchorId(for: anchor), anchor: .top)
+                            // Applied by the geometry action once the merged rows
+                            // are laid out (see pendingOlderAnchor).
+                            pendingOlderAnchor = anchor
                         }
                     }
                     // A tapped quote: scroll to the original when it is loaded.
@@ -1980,6 +2047,8 @@ struct ChatThreadView: View {
                     .onChange(of: vm.activeThread?.id) { newId in
                         recomputeMessageGroups()
                         lastTailId = vm.messages.last?.id
+                        olderTrigger.rearm()
+                        pendingOlderAnchor = nil
                         pin.beginReposition()
                         pinToBottom(proxy)
                         settleBottomPin(proxy: proxy)

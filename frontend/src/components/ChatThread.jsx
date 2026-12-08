@@ -637,6 +637,9 @@ function UndoToast({ toast, onUndo, onExpire }) {
 
 // ── Chat thread (iMessage style) ──────────────────────────────────────────────
 
+// Distance from the top of the scroller (px) that triggers an older page.
+const OLDER_TRIGGER_PX = 120;
+
 export default function ChatThread({
   contact, messages, groupMembers, user, onBack, onSend, onViewProfile,
   onRequestUploadUrl, onUploadToS3, onSearchGifs, onBrowseGifs,
@@ -749,6 +752,12 @@ export default function ChatThread({
   // Scroll anchor captured when an older page is requested: the first visible
   // message (by id) and its offset from the scroller's top.
   const anchorRef = useRef(null);
+  // Task 20261207-chat-pagination-cascade: one-shot older-page trigger. A
+  // request disarms it; it re-arms only once the reader has scrolled out of
+  // the top zone, so scroll events that keep arriving at the top (momentum,
+  // a restore that lands near the top, a short page) can never chain requests.
+  const olderArmedRef = useRef(true);
+  const prevFirstKeyRef = useRef(null);
   const prevLastKeyRef = useRef(null);
   const nearBottomRef = useRef(true);
   const [newBelow, setNewBelow] = useState(false);
@@ -779,6 +788,7 @@ export default function ChatThread({
 
   const requestOlder = useCallback(() => {
     if (!onLoadOlder || !hasMore || loadingOlder) return;
+    olderArmedRef.current = false;
     captureAnchor();
     onLoadOlder();
   }, [onLoadOlder, hasMore, loadingOlder, captureAnchor]);
@@ -790,7 +800,13 @@ export default function ChatThread({
   useLayoutEffect(() => {
     const sc = scrollerRef.current;
     const anchor = anchorRef.current;
-    if (anchor && sc) {
+    const firstKey = messages.length ? (messages[0].key ?? null) : null;
+    const prepended = firstKey !== prevFirstKeyRef.current;
+    prevFirstKeyRef.current = firstKey;
+    // Only a prepend consumes the anchor: a reaction, ack or live message that
+    // re-renders the list while the page is in flight must leave it for the
+    // merge (task 20261207-chat-pagination-cascade).
+    if (anchor && sc && prepended) {
       anchorRef.current = null;
       const el = Array.from(sc.querySelectorAll('[data-msg-id]')).find(e => e.getAttribute('data-msg-id') === anchor.id);
       if (el) {
@@ -841,12 +857,18 @@ export default function ChatThread({
   // A new thread starts clean.
   useEffect(() => {
     prevLastKeyRef.current = null;
+    prevFirstKeyRef.current = null;
     nearBottomRef.current = true;
     anchorRef.current = null;
     setNewBelow(false);
   }, [contact?.id]);
 
+  // A new conversation or thread starts with the older-page trigger armed.
+  useEffect(() => { olderArmedRef.current = true; }, [contact?.id, thread?.id]);
+
   // Content too short to scroll still needs to be able to reach older pages.
+  // Each auto-fill request disarms the scroll trigger too, so once the content
+  // becomes scrollable no request fires until the reader leaves the top zone.
   useEffect(() => {
     const sc = scrollerRef.current;
     if (!sc || !paged || !hasMore || loadingOlder || olderError) return;
@@ -858,8 +880,12 @@ export default function ChatThread({
     const nearBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
     nearBottomRef.current = nearBottom;
     if (nearBottom) setNewBelow(false);
-    if (paged && sc.scrollTop < 120) requestOlder();
-  }, [paged, requestOlder]);
+    // While a page is in flight, follow the reader: the merge restores the
+    // message they are looking at now, not where they were when it started.
+    if (anchorRef.current && loadingOlder) captureAnchor();
+    if (sc.scrollTop >= OLDER_TRIGGER_PX) olderArmedRef.current = true;
+    else if (paged && olderArmedRef.current) requestOlder();
+  }, [paged, requestOlder, loadingOlder, captureAnchor]);
 
   const jumpToNewest = useCallback(() => {
     endRef.current?.scrollIntoView?.({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
