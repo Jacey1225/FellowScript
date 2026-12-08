@@ -6,8 +6,8 @@
 //     slot) but its sibling gradientPill (Edit) did not, so Edit wrapped.
 //   * The Dynamic Island fix (cba7514f) lived inside AnnouncementBannerCropView
 //     only; NoteEditorView still relied on safe-area propagation in sheets.
-// These tests pin the shared fixes in source. iOS build/run: UNVERIFIED on the
-// Linux authoring host; run serially on a Mac.
+// These tests pin the shared fixes in source. The editor top-inset part was
+// reworked by task 20261207-note-editor-header-overlap (see the test below).
 
 import XCTest
 @testable import FellowScript
@@ -38,24 +38,20 @@ final class NotesEditPillAndTopInsetRegressionTests: XCTestCase {
         XCTAssertTrue(try functionBody("gradientPill", in: src).contains(".lineLimit(1)"))
     }
 
-    func testEditorHeaderUsesSharedTopClearance() throws {
+    /// Task 20261207-note-editor-header-overlap: the real top-inset cause was the
+    /// editor's unused NavigationStack (it zeroed the top safe area in the nested
+    /// full-screen-cover edit). The self-measuring header padding that papered
+    /// over it raced and stacked the header under the toolbar, so it is gone.
+    /// Source pins only; the real-layout guard is
+    /// FellowScriptUITests/NoteEditorHeaderLayoutUITests.
+    func testEditorHasNoNavigationStackOrSelfMeasuredHeaderPadding() throws {
         let src = try source("Notes/NoteEditorView.swift")
-        XCTAssertTrue(src.contains(".topSafeAreaClearance(enabled: !isInline)"))
+        XCTAssertFalse(src.contains("NavigationStack {"), "NoteEditorView must not wrap itself in a NavigationStack")
+        XCTAssertFalse(src.contains(".topSafeAreaClearance("), "header must not be padded from a measured preference")
     }
 
     func testCropViewSharesWindowInsetsHelper() throws {
         let src = try source("Chat/AnnouncementBannerCropView.swift")
         XCTAssertTrue(src.contains("TopSafeAreaClearance.windowInsets"))
-    }
-
-    func testDeficitMath() {
-        // Full-screen presentation under a 59pt Dynamic Island, nothing reported.
-        XCTAssertEqual(TopSafeAreaClearance.deficit(windowTop: 59, minY: 0, reported: 0), 59)
-        // Safe area propagated correctly: no extra padding.
-        XCTAssertEqual(TopSafeAreaClearance.deficit(windowTop: 59, minY: 0, reported: 59), 0)
-        // Page-sheet card already below the status bar.
-        XCTAssertEqual(TopSafeAreaClearance.deficit(windowTop: 59, minY: 70, reported: 0), 0)
-        // Never negative, ignores negative reported insets.
-        XCTAssertEqual(TopSafeAreaClearance.deficit(windowTop: 0, minY: 0, reported: -5), 0)
     }
 }

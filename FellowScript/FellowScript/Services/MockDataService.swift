@@ -1129,8 +1129,20 @@ final class MockDataService: DataServiceProtocol {
             "agent_events": FSUsageResource(unlimited: true, used: 0, limit: 0,  remaining: nil),
         ]
     )
+    // UI-TESTING-NOTE-CHARS (test-only, task 20261207-note-editor-header-overlap):
+    // a free-plan usage carrying the per-note `note_chars` limit, so the note
+    // editor renders its character counter row exactly as production does.
+    // Opt-in only; every other test keeps the pre-existing nil.
+    private static var isUITestingNoteChars: Bool {
+        ProcessInfo.processInfo.arguments.contains("UI-TESTING-NOTE-CHARS")
+    }
+    static let mockFreeUsageWithNoteChars = FSUsage(
+        subscribed: false, plan_type: "free", window_days: 7,
+        resources: [:], note_chars: FSNoteChars(unlimited: false, limit: 30_000)
+    )
     func fetchUsage(userId: String) async throws -> FSUsage? {
-        Self.isUITestingSubscribed ? Self.mockActiveUsage : nil
+        if Self.isUITestingSubscribed { return Self.mockActiveUsage }
+        return Self.isUITestingNoteChars ? Self.mockFreeUsageWithNoteChars : nil
     }
     func fetchUserSubscription(userId: String) async throws -> FSSubscription? {
         Self.isUITestingSubscribed ? Self.mockActiveSubscription : nil
