@@ -152,7 +152,13 @@ struct NoteEditorView: View {
                 // the dock glass show through.
                 editorStack.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                NavigationStack { editorStack }
+                // No NavigationStack here either (task 20261207-note-editor-header-overlap).
+                // The editor uses no navigation features, and the stack zeroed the top
+                // safe area in NoteDetailView's nested full-screen-cover edit: the
+                // chrome was laid out at y=0 under the Dynamic Island (measured on an
+                // iPhone 17 Pro simulator; without the stack SwiftUI reports the real
+                // 62pt inset and lays the screen out in one pass).
+                editorStack
             }
         }
         .preferredColorScheme(.dark)
@@ -282,12 +288,11 @@ struct NoteEditorView: View {
                     .padding(.horizontal, Theme.spacingMD)
                     .padding(.top, Theme.spacingSM)
                     .padding(.bottom, Theme.spacingXS)
-                    // Shared top clearance (task 20261206-notes-edit-button-editor-top-inset; see TopSafeAreaClearance):
-                    // the sheet-on-sheet presentation does not reliably
-                    // propagate the top safe area, so the header could sit under
-                    // the status bar / Dynamic Island. No-op when already clear
-                    // and on the iPad inline path.
-                    .topSafeAreaClearance(enabled: !isInline)
+                    // Top clearance comes from the real safe area (see body: no
+                    // NavigationStack). Do not pad this row from a measured
+                    // preference: the 20261206 self-measuring padding relaid only
+                    // this row on a second pass, and the rows below kept their old
+                    // frames, so the cancel chip ended up under the format toolbar.
 
                     // ── Verse bar (mirrors note-editor-verse-bar) ─────────────
                     if !verseList.isEmpty || !isReadOnly {
