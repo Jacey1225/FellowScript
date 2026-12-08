@@ -158,6 +158,37 @@ def unread_counts(cur, user_id: str, thread_ids: list[str], authors: list[str]) 
     return {r[0]: int(r[1]) for r in cur.fetchall()}
 
 
+def group_unread_thread_count(cur, user_id: str, group_id: str) -> int:
+    """Number of threads in ``group_id`` with at least one unread message for
+    ``user_id`` (the group-level badge signal on ``GET /groups/{u}/{g}``).
+
+    Same rules as ``unread_counts()`` and the threads list: a message counts
+    only when it is live, authored by someone else who is in ``author_set``
+    (current members minus both-direction blocks) and above the caller's
+    ``thread_reads`` marker; threads created by someone in a block relationship
+    with the caller are excluded, as ``list_threads`` excludes them. One
+    aggregate query, read-only. The caller must already have checked
+    membership and the ``threads`` flag."""
+    me, gid = canon(user_id), canon(group_id)
+    if not (me and gid):
+        return 0
+    authors = author_set(cur, gid, me)
+    blocked = _blocked_ids(cur, me)
+    cur.execute(
+        "SELECT COUNT(*) FROM threads t "
+        "WHERE t.group_id = %s::uuid "
+        "AND (t.created_by IS NULL OR t.created_by <> ALL(%s::uuid[])) "
+        "AND EXISTS (SELECT 1 FROM thread_messages tm "
+        " LEFT JOIN thread_reads tr ON tr.thread_id = tm.thread_id AND tr.user_id = %s::uuid "
+        " WHERE tm.thread_id = t._id AND tm.deleted_at IS NULL "
+        " AND tm.from_user IS NOT NULL AND tm.from_user <> %s::uuid "
+        " AND tm.from_user = ANY(%s::uuid[]) "
+        " AND tm.seq > COALESCE(tr.last_read_seq, 0))",
+        (gid, blocked, me, me, authors),
+    )
+    return int(cur.fetchone()[0])
+
+
 class ThreadsManager(DBManager):
     """Per-request manager; every public method returns ``None`` for a denial."""
 

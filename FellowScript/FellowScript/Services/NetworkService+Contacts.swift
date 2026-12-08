@@ -107,6 +107,9 @@ extension NetworkService {
             let preview  = FSVoice.contactPreview(text: lastMsg?.text, attachmentKind: lastMsg?.attachment_kind)
             // Backend `members` is the list of member usernames (excluding self).
             let memberNames = resp.members ?? []
+            // Task 20261208-chat-thread-badge-spacing: present only while the
+            // threads flag is on; missing, malformed or negative stays nil.
+            let threadUnread = (decode(RawGroupThreadUnread.self, from: gd)?.thread_unread_count).flatMap { $0 >= 0 ? $0 : nil }
             groupContacts.append(FSContact(id: gid, name: title, type: .group,
                                            preview: preview, toUsers: users,
                                            memberNames: memberNames,
@@ -117,7 +120,8 @@ extension NetworkService {
                                            // see FSContact.lastMessageSenderId's doc
                                            // comment -- nil when there's no last
                                            // message at all, never guessed.
-                                           lastMessageSenderId: lastFromId))
+                                           lastMessageSenderId: lastFromId,
+                                           threadUnreadCount: threadUnread))
         }
 
         return (friends + groupContacts, groupMap)

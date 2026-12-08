@@ -119,6 +119,13 @@ struct RawGroupResponse: Decodable {
     let members:    [String]?
 }
 
+/// Task 20261208-chat-thread-badge-spacing: decoded on its own (not as a
+/// RawGroupResponse field) so a malformed value only yields nil (unknown) and
+/// never fails the whole group row.
+struct RawGroupThreadUnread: Decodable {
+    let thread_unread_count: Int?
+}
+
 struct RawMsgBody: Decodable {
     let host_msgs:  [RawMsg]?
     let other_msgs: [RawMsg]?

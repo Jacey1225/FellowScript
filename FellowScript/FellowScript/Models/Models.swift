@@ -431,6 +431,12 @@ struct FSContact: Identifiable, Codable, Equatable {
     // never as "confidently mine" or "confidently not mine" (Q27: propagate
     // missing data, don't fabricate a guess).
     var lastMessageSenderId: String? = nil
+    // Task 20261208-chat-thread-badge-spacing: `.group` only. The server's
+    // `thread_unread_count` from GET /groups/{u}/{g} (threads in the group with
+    // unread messages from others). nil = unknown: field missing (older server,
+    // threads flag off, aggregate failed), undecodable, or a friend contact.
+    // Never guessed; FSGroupThreadBadge keeps the last known value on nil.
+    var threadUnreadCount: Int? = nil
 }
 
 // ── Friend activity feed (Dashboard's Friend Activity hero card) ───────────────

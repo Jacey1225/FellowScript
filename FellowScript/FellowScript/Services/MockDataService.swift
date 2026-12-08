@@ -948,6 +948,8 @@ final class MockDataService: DataServiceProtocol {
         // UI-TESTING-NO-FRIENDS (additive, task 20261106-chat-tour): the chat
         // tour's zero-friend path. Without the argument behaviour is unchanged.
         if ProcessInfo.processInfo.arguments.contains("UI-TESTING-NO-FRIENDS") { return ([], [:]) }
+        // UI-TESTING-THREAD-BADGE (test-only, task 20261208-chat-thread-badge-spacing).
+        if Self.isUITestingThreadBadge { return Self.threadBadgeContacts(userId: userId) }
         let group = FSGroup(id: "group-abc", title: "Wednesday Night Study",
                            users: [userId, "friend-001", "friend-002"],
                            creatorId: userId)
@@ -959,7 +961,8 @@ final class MockDataService: DataServiceProtocol {
     }
 
     func fetchGroupMessages(userId: String, groupId: String) async throws -> [FSMessage] {
-        Self.mockMessages
+        // UI-TESTING-LONG-GROUP (test-only, task 20261208-chat-thread-badge-spacing).
+        Self.isUITestingLongGroup ? Self.longGroupMessages : Self.mockMessages
     }
 
     func requestAttachmentUploadURL(userId: String, attachmentKind: String, contentType: String, sizeBytes: Int?) async throws -> FSUploadURLInfo {
@@ -1094,7 +1097,9 @@ final class MockDataService: DataServiceProtocol {
     func fetchThreads(userId: String, groupId: String, limit: Int, cursorTimestamp: String?, cursorId: String?) async throws -> FSThreadsPage {
         guard Self.isUITestingThreads else { throw FSThreadsError.failed("Couldn't load threads.") }
         let titles = ["Romans 8 discussion", "Prayer requests for this week", "Questions about tomorrow's session"]
-        let rows = titles.enumerated().map { FSThreadSummary(id: "thread-stub-\($0.offset)", title: $0.element, createdBy: Self.mockUser.username) }
+        var rows = titles.enumerated().map { FSThreadSummary(id: "thread-stub-\($0.offset)", title: $0.element, createdBy: Self.mockUser.username) }
+        // UI-TESTING-THREAD-BADGE (test-only, task 20261208-chat-thread-badge-spacing).
+        if Self.isUITestingThreadBadge { rows = Self.threadBadgeRows(groupId: groupId, rows: rows) }
         return FSThreadsPage(threads: rows, hasMore: false, cursorTimestamp: nil, cursorId: nil)
     }
 

@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 
@@ -13,11 +14,14 @@ from backend.interactions.push import send_push
 from backend.interactions.push_preferences import async_is_push_enabled
 from backend.interactions import flags, friend_request_notifier, member_joined_notifier, paging
 from backend.interactions.chat_config import get_pagination_config
+from backend.interactions.threads import group_unread_thread_count
 from backend.auth.dependencies import require_match
 from backend.moderation.content_filter import check_clean, ContentRejected, rejection_message
 from backend.rate_limiting import limiter
 from schemas.message import Group
 from routes.notes import NOTES_PAGE_SIZE
+
+logger = logging.getLogger(__name__)
 
 group_router = APIRouter(prefix="/groups")
 friend_router = APIRouter(prefix="/friends")
@@ -94,7 +98,10 @@ async def fetch_group(
 
     Returns:
         dict: Contains ``group``, ``members`` and either ``host_msgs`` +
-            ``other_msgs`` (legacy) or ``messages`` + ``page``.
+            ``other_msgs`` (legacy) or ``messages`` + ``page``. While the
+            ``threads`` flag is on for the caller, both shapes also carry
+            ``thread_unread_count``: the number of the group's threads with
+            at least one unread message from someone else.
 
     Raises:
         HTTPException 404: If the group does not exist.
@@ -118,9 +125,26 @@ async def fetch_group(
             result.update(paging.envelope(
                 "messages", page["messages"], page_limit, page["has_more"], page["next_cursor"],
             ))
+        _attach_thread_unread_count(manager, user_id, group_id, result)
         return result
     finally:
         manager.close()
+
+
+def _attach_thread_unread_count(manager: GroupsManager, user_id: str, group_id: str, result: dict) -> None:
+    """Add ``thread_unread_count`` (threads in the group with unread > 0 for
+    the caller) to a ``fetch_group`` response, in both the paged and legacy
+    shapes. Only while the ``threads`` flag is on for the caller; the field is
+    omitted otherwise. A failed aggregate query also omits the field (a client
+    reads a missing field as "unknown", never as zero) rather than failing the
+    whole group fetch."""
+    if not flags.is_enabled("threads", user_id):
+        return
+    try:
+        result["thread_unread_count"] = group_unread_thread_count(manager.cur, user_id, group_id)
+    except Exception:
+        manager.conn.rollback()
+        logger.exception("thread_unread_count aggregate failed")
 
 
 @group_router.get("/{user_id}/{group_id}/messages")

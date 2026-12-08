@@ -36,7 +36,10 @@ final class GroupRowThreadDropdownRegressionTests: XCTestCase {
         XCTAssertTrue(s.contains("group-row-threads-toggle"))
         XCTAssertFalse(s.contains("group-row-threads-chevron"), "old card chevron identifier must be gone")
         XCTAssertTrue(s.contains("\"Hide threads\" : \"Show threads\""))
-        XCTAssertTrue(s.contains(".accessibilityValue(expanded ? \"Expanded\" : \"Collapsed\")"))
+        // State change (task 20261208-chat-thread-badge-spacing): the value now
+        // also carries ", unread threads"; FSGroupThreadBadge.accessibilityValue
+        // keeps "Expanded"/"Collapsed" (unit-tested in GroupThreadBadgeTests).
+        XCTAssertTrue(s.contains(".accessibilityValue(FSGroupThreadBadge.accessibilityValue(expanded: expanded, hasUnread: hasUnreadThreads))"))
         XCTAssertTrue(s.contains(".accessibilityAddTraits(.isButton)"))
         XCTAssertTrue(s.contains("withAnimation(reduceMotion ? nil : .easeInOut"))
         XCTAssertTrue(s.contains("@Environment(\\.accessibilityReduceMotion)"))

@@ -875,10 +875,15 @@ final class ChatThreadViewModel: ObservableObject {
     /// badge is left as it was (no fabricated zero) and the next open retries.
     private func markOpenThreadRead() {
         guard let thread = activeThread, let ctx = threadReadContext else { return }
+        // Task 20261208-chat-thread-badge-spacing: only the first mark after an
+        // open reports what the opener knew; later marks (live messages while
+        // open) report "not known".
+        let wasUnread = openedThreadKnownUnread
+        openedThreadKnownUnread = false
         Task {
             do {
                 try await ctx.service.markThreadRead(userId: ctx.userId, groupId: ctx.groupId, threadId: thread.id)
-                FSThreadChange(groupId: ctx.groupId, threadId: thread.id, kind: .read).post()
+                FSThreadChange(groupId: ctx.groupId, threadId: thread.id, kind: .read, wasUnread: wasUnread).post()
             } catch {
                 print("[ChatThreadViewModel] mark thread read failed: \(error)")
             }
@@ -1027,6 +1032,9 @@ final class ChatThreadViewModel: ObservableObject {
     private var mainStash: MainChatStash? = nil
     /// Service/user/group of the open thread, kept for mark-read calls.
     private var threadReadContext: (service: DataServiceProtocol, userId: String, groupId: String)? = nil
+    /// True when the thread just opened came from a list row reporting unread
+    /// (`unreadCount > 0`; 0 can mean "not reported", so it is not "read").
+    private var openedThreadKnownUnread = false
     /// Whether main-chat sends carry a client_ref (see load()).
     private var ackEnabled = false
 
@@ -1052,6 +1060,7 @@ final class ChatThreadViewModel: ObservableObject {
         }
         loadGeneration += 1
         activeThread = summary
+        openedThreadKnownUnread = summary.unreadCount > 0
         messages = []
         pagingEnabled = true
         hasMoreOlder = false
@@ -1119,6 +1128,7 @@ final class ChatThreadViewModel: ObservableObject {
         loadGeneration += 1
         activeThread = nil
         threadReadContext = nil
+        openedThreadKnownUnread = false
         mainStash = nil
         messages = st.messages
         pagingEnabled = st.pagingEnabled
@@ -1909,7 +1919,11 @@ struct ChatThreadView: View {
                             }
                             // Bottom pin target. Carries the list's bottom
                             // padding so scrolling to it reaches the true end.
-                            Color.clear.frame(height: Theme.spacingSM)
+                            // With the group chip row it also clears the
+                            // bottom fade ramp (see BottomEdgeAlphaMask).
+                            Color.clear
+                                .frame(height: BottomEdgeAlphaMask.listBottomInset(
+                                    chipRowShows: GroupInfoCategory.rowShows(isGroup: contact.type == .group, isThreadOpen: vm.isThreadOpen)))
                                 .id(Self.bottomSentinelId)
                         }
                         .padding(.top, 4)

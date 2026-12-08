@@ -45,6 +45,9 @@ final class GroupThreadsViewModel: ObservableObject {
     @Published private(set) var loadFailed = false
     @Published private(set) var moreFailed = false
     @Published private(set) var hasMore = false
+    /// When page 1 last came from a successful fetch (nil while only the disk
+    /// cache has been shown). Lets FSGroupThreadBadge trust fresh rows.
+    @Published private(set) var fetchedAt: Date?
     private var cursorTimestamp: String?
     private var cursorId: String?
 
@@ -132,6 +135,7 @@ final class GroupThreadsViewModel: ObservableObject {
             cursorId = page.cursorId
             loaded = true
             moreFailed = false
+            fetchedAt = Date()
             await DiskCache.shared.save(page.threads, forKey: cacheKey)
         } catch {
             // Keep whatever is already shown; only flag the failure.

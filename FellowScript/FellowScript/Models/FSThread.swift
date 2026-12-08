@@ -290,6 +290,12 @@ struct FSThreadChange: Equatable {
     let groupId: String
     let threadId: String
     let kind: Kind
+    /// Task 20261208-chat-thread-badge-spacing: on `.read`, true only when the
+    /// opener knew the thread had unread messages (its list row reported
+    /// `unread_count > 0`). false means "not known", never "known read".
+    /// Lets the Groups-list folder badge retire one server-counted unread
+    /// thread without guessing (see FSGroupThreadBadge).
+    var wasUnread: Bool = false
 
     static let notification = Notification.Name("FSThreadChange")
 
@@ -349,5 +355,118 @@ enum FSThreadUnread {
 
     static func accessibilitySuffix(_ thread: FSThreadSummary) -> String {
         thread.unreadCount > 0 ? ", unread" : ""
+    }
+}
+
+
+// ── Groups-list "Threads" folder badge (task 20261208-chat-thread-badge-spacing) ──
+
+/// Per-group "has unread threads" state behind the red dot on the collapsed
+/// Threads folder row in the Chat tab's Groups list. Pure value type so the
+/// rules are unit-testable; ChatViewModel owns one per group (so it survives
+/// row recycling and is live before the dropdown is ever expanded).
+///
+/// Inputs:
+/// - the server aggregate `thread_unread_count` from GET /groups/{u}/{g}
+///   (number of threads with unread > 0; nil = unknown / flag off / failed),
+/// - live `FSThreadChange` `.unreadIncrement` / `.read` / `.deleted`,
+/// - once the dropdown has loaded, GroupThreadsViewModel's rows.
+///
+/// Rules (throw-not-fabricate, never clear falsely):
+/// - A nil aggregate keeps the last known state (preserve cache).
+/// - `.unreadIncrement` marks that thread unread, so the dot shows.
+/// - `.read` clears a thread known unread by a live increment. With only the
+///   server aggregate, it retires one counted thread only when the opener knew
+///   the thread was unread (`wasUnread`); otherwise the dot stays until rows or
+///   the next refresh say otherwise. Reading the same thread twice is a no-op.
+/// - Complete rows (no further page) fetched no earlier than the aggregate are
+///   authoritative for the threads they list.
+struct FSGroupThreadBadge: Equatable {
+    /// Server-counted unread threads whose ids are not known, minus those since
+    /// retired by a known-unread `.read`. nil = no aggregate seen yet.
+    private(set) var pending: Int?
+    /// Threads (lowercased ids) known unread from live increments since the seed.
+    private(set) var unreadIds: Set<String> = []
+    /// Threads (lowercased ids) read since the seed, so a repeat `.read` does
+    /// not retire a second server-counted thread.
+    private(set) var readIds: Set<String> = []
+    /// When the aggregate was applied (nil before the first one).
+    private(set) var seededAt: Date?
+
+    init() {}
+
+    /// Applies a fresh server aggregate. nil (field missing, undecodable,
+    /// omitted because the flag is off or the server query failed) keeps the
+    /// current state instead of clearing or inventing one.
+    func seeded(serverCount: Int?, at date: Date) -> FSGroupThreadBadge {
+        guard let n = serverCount else { return self }
+        var next = FSGroupThreadBadge()
+        next.pending = max(0, n)
+        next.seededAt = date
+        return next
+    }
+
+    /// Folds one thread change. Changes for other groups are the caller's to filter.
+    func applying(_ change: FSThreadChange) -> FSGroupThreadBadge {
+        let tid = change.threadId.lowercased()
+        var next = self
+        switch change.kind {
+        case .unreadIncrement:
+            next.unreadIds.insert(tid)
+            next.readIds.remove(tid)
+        case .read:
+            if next.unreadIds.remove(tid) != nil {
+                next.readIds.insert(tid)
+            } else if next.readIds.contains(tid) {
+                return self
+            } else if change.wasUnread, let p = next.pending, p > 0 {
+                next.pending = p - 1
+                next.readIds.insert(tid)
+            } else {
+                // Unknown whether this thread was one of the counted ones: keep.
+                return self
+            }
+        case .deleted:
+            next.unreadIds.remove(tid)
+        case .renamed:
+            return self
+        }
+        return next
+    }
+
+    /// Whether the folder row shows the dot.
+    /// - Parameters:
+    ///   - rows: the dropdown's thread rows once it has loaded, else nil.
+    ///   - rowsComplete: true when no further page of threads exists.
+    ///   - rowsFetchedAt: when the rows last came from a successful fetch (nil
+    ///     for rows that only came from the disk cache).
+    func hasUnread(rows: [FSThreadSummary]? = nil, rowsComplete: Bool = false, rowsFetchedAt: Date? = nil) -> Bool {
+        if let rows, rows.contains(where: { $0.unreadCount > 0 }) { return true }
+        if let rows, rowsComplete, let fetched = rowsFetchedAt, seededAt.map({ fetched >= $0 }) ?? true {
+            // The rows already carry live increments/reads for listed threads;
+            // only a live increment on a thread not listed (new since) adds.
+            let listed = Set(rows.map { $0.id.lowercased() })
+            return !unreadIds.subtracting(listed).isEmpty
+        }
+        return !unreadIds.isEmpty || (pending ?? 0) > 0
+    }
+
+    /// Seeds per-group badges (keyed by lowercased group id) from a contacts
+    /// list. `onlyMissing` is for the disk-cache render: it fills groups with
+    /// no state yet and never overwrites live state with an older cached value.
+    static func seeding(_ badges: [String: FSGroupThreadBadge], from contacts: [FSContact],
+                        at date: Date, onlyMissing: Bool = false) -> [String: FSGroupThreadBadge] {
+        var next = badges
+        for c in contacts where c.type == .group {
+            let key = c.id.lowercased()
+            if onlyMissing, next[key] != nil { continue }
+            next[key] = (next[key] ?? FSGroupThreadBadge()).seeded(serverCount: c.threadUnreadCount, at: date)
+        }
+        return next
+    }
+
+    /// Accessibility value for the folder row; the dot itself stays hidden.
+    static func accessibilityValue(expanded: Bool, hasUnread: Bool) -> String {
+        (expanded ? "Expanded" : "Collapsed") + (hasUnread ? ", unread threads" : "")
     }
 }

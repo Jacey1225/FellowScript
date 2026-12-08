@@ -73,6 +73,19 @@ struct ComposerAccessorySlot<Chips: View>: View {
 struct BottomEdgeAlphaMask: View {
     static let rampHeight: CGFloat = 36
 
+    /// Group chat with the chip row: the list's bottom inset (carried by the bottom sentinel)
+    /// clears the whole fade ramp plus a visible opaque gap, so the newest bubble and its
+    /// reactions sit fully opaque above the chips instead of fading into them. Fixed, not
+    /// Dynamic Type scaled: it exists to clear the fixed-height mask.
+    static let groupChipRowBottomInset: CGFloat = rampHeight + Theme.spacingSM
+
+    /// Height of the message list's bottom sentinel. Only the group chip row (the same
+    /// condition that enables `bottomEdgeFade`) gets the taller inset; DMs and the open
+    /// thread view keep `Theme.spacingSM`.
+    static func listBottomInset(chipRowShows: Bool) -> CGFloat {
+        chipRowShows ? groupChipRowBottomInset : Theme.spacingSM
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Rectangle().fill(Color.black).ignoresSafeArea(edges: .top)

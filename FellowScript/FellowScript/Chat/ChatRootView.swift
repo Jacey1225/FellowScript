@@ -755,6 +755,7 @@ struct ChatRootView: View {
                         service: appState.service,
                         userId: appState.currentUser?.user_id ?? "",
                         accessibilityText: appState.rowAccessibilityLabel("Open group: \(contact.name)", contact: contact),
+                        threadBadge: vm.threadBadge(forGroup: contact.id),
                         onOpenChat: { activeContact = contact },
                         onOpenThread: { thread in
                             // ChatThreadView consumes pendingThreadOpen once
@@ -1064,6 +1065,36 @@ final class ChatViewModel: ObservableObject {
     /// Bumped only when a contacts fetch succeeds (never for the cache-first
     /// render or a failed fetch). BadgeCountsStore seeds the unread baseline on it.
     @Published private(set) var contactsSyncVersion = 0
+    /// Task 20261208-chat-thread-badge-spacing: per-group state behind the red
+    /// dot on each Groups-list "Threads" folder row, keyed by lowercased group
+    /// id. Seeded from each group's `threadUnreadCount` and kept live by
+    /// FSThreadChange (.read / .unreadIncrement / .deleted) so it works before
+    /// a dropdown is ever expanded. Rules live in FSGroupThreadBadge.
+    @Published private(set) var threadBadges: [String: FSGroupThreadBadge] = [:]
+    private var threadChangeObserver: NSObjectProtocol?
+
+    init() {
+        threadChangeObserver = NotificationCenter.default.addObserver(
+            forName: FSThreadChange.notification, object: nil, queue: .main) { [weak self] note in
+            guard let change = FSThreadChange.from(note) else { return }
+            Task { @MainActor in self?.applyThreadChange(change) }
+        }
+    }
+
+    deinit {
+        if let threadChangeObserver { NotificationCenter.default.removeObserver(threadChangeObserver) }
+    }
+
+    func threadBadge(forGroup id: String) -> FSGroupThreadBadge {
+        threadBadges[id.lowercased()] ?? FSGroupThreadBadge()
+    }
+
+    func applyThreadChange(_ change: FSThreadChange) {
+        let key = change.groupId.lowercased()
+        let current = threadBadges[key] ?? FSGroupThreadBadge()
+        let next = current.applying(change)
+        if next != current { threadBadges[key] = next }
+    }
     // Surfaces createGroup rejections (see ChatRootView's showAddGroup sheet)
     // instead of the previous silent `try?` no-op — backend step 8 finding #1.
     @Published var groupError: String? = nil
@@ -1187,6 +1218,9 @@ final class ChatViewModel: ObservableObject {
         }
         if let cached: [FSContact] = await DiskCache.shared.load([FSContact].self, forKey: "groupContacts:\(userId)") {
             groups = cached
+            // Last known badge for groups with no state yet; never overwrites
+            // live state with the older cached aggregate.
+            threadBadges = FSGroupThreadBadge.seeding(threadBadges, from: cached, at: .distantPast, onlyMissing: true)
         }
         if let cached: [FSAgent] = await DiskCache.shared.load([FSAgent].self, forKey: "agents:\(userId)") {
             agents = cached
@@ -1219,6 +1253,9 @@ final class ChatViewModel: ObservableObject {
             // Sort each list so the conversation with the most recent message is first.
             friends = contacts.filter { $0.type == .friend }.sorted { $0.lastMessageAt > $1.lastMessageAt }
             groups  = contacts.filter { $0.type == .group  }.sorted { $0.lastMessageAt > $1.lastMessageAt }
+            // A nil aggregate (missing field, failed group fetch) keeps the
+            // last known badge for that group (preserve-cache).
+            threadBadges = FSGroupThreadBadge.seeding(threadBadges, from: groups, at: Date())
             contactsSyncVersion += 1
         }
         if let fetchedAgents = await agentsTask {

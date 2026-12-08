@@ -13,12 +13,20 @@
 // Data: reuses GroupThreadsViewModel (lazy: nothing is fetched until the first
 // expand; later expands reuse the in-memory result; DiskCache behaviour and
 // preserve-cache-on-failed-refresh are inherited).
+//
+// Unread dot (task 20261208-chat-thread-badge-spacing): the folder row shows
+// ThreadUnreadDot before the chevron, collapsed or expanded, whenever
+// FSGroupThreadBadge says the group has unread threads. The badge state is
+// owned by ChatViewModel (seeded from fetch_group's thread_unread_count, kept
+// live by FSThreadChange) and passed in, so it is right before the first
+// expand; once the dropdown has loaded, its rows refine it.
 
 import SwiftUI
 
 struct GroupRowWithThreads: View {
     let contact: FSContact
     let accessibilityText: String
+    let threadBadge: FSGroupThreadBadge
     let onOpenChat: () -> Void
     let onOpenThread: (FSThreadSummary) -> Void
 
@@ -29,16 +37,25 @@ struct GroupRowWithThreads: View {
 
     init(contact: FSContact, service: DataServiceProtocol, userId: String,
          accessibilityText: String,
+         threadBadge: FSGroupThreadBadge = FSGroupThreadBadge(),
          onOpenChat: @escaping () -> Void,
          onOpenThread: @escaping (FSThreadSummary) -> Void) {
         self.contact = contact
         self.accessibilityText = accessibilityText
+        self.threadBadge = threadBadge
         self.onOpenChat = onOpenChat
         self.onOpenThread = onOpenThread
         _vm = StateObject(wrappedValue: GroupThreadsViewModel(service: service, groupId: contact.id, userId: userId))
     }
 
     private var threadsEnabled: Bool { appState.capabilities.isEnabled("threads") }
+
+    /// Folder-row dot: the badge state, refined by the dropdown's rows once loaded.
+    private var hasUnreadThreads: Bool {
+        threadBadge.hasUnread(rows: vm.loaded ? vm.threads : nil,
+                              rowsComplete: !vm.hasMore,
+                              rowsFetchedAt: vm.fetchedAt)
+    }
 
     /// How far the group card overlaps the top of the Threads tray. The tray
     /// adds the same amount of top padding inside itself so its label and
@@ -117,6 +134,8 @@ struct GroupRowWithThreads: View {
                     .foregroundColor(Theme.parchment.opacity(0.75))
                     .lineLimit(1)
                 Spacer(minLength: 8)
+                ThreadUnreadDot(count: hasUnreadThreads ? 1 : 0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: hasUnreadThreads)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(Theme.gold.opacity(0.8))
@@ -129,7 +148,7 @@ struct GroupRowWithThreads: View {
         .buttonStyle(.plain)
         .accessibilityLabel(expanded ? "Hide threads" : "Show threads")
         .accessibilityHint("For \(contact.name)")
-        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+        .accessibilityValue(FSGroupThreadBadge.accessibilityValue(expanded: expanded, hasUnread: hasUnreadThreads))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("group-row-threads-toggle")
     }
