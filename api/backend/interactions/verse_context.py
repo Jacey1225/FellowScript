@@ -75,3 +75,10 @@ def parse_verse_context(raw: object, question: str) -> tuple[VerseContext, str]:
 def build_verse_message(ctx: VerseContext, question: str) -> str:
     label = (f"{ctx.reference} ({ctx.translation})" if ctx.translation else ctx.reference).replace('"', "")
     return f"{VERSE_ASK_INSTRUCTIONS}\n\n<verse reference=\"{label}\">\n{ctx.text}\n</verse>\n\nQuestion: {question}"
+
+
+def build_verse_block(ctx: VerseContext) -> str:
+    """The quoted verse alone (no instructions), for the grounded pipeline, which
+    brings its own rules. Same delimiter and sanitising as ``build_verse_message``."""
+    label = (f"{ctx.reference} ({ctx.translation})" if ctx.translation else ctx.reference).replace('"', "")
+    return f"<verse reference=\"{label}\">\n{ctx.text}\n</verse>"

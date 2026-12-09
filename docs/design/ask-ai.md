@@ -62,13 +62,30 @@ Enforcement is behind the flag `ask_ai_free_usage_limit` (ships off). With it on
 
 What clients do (web and iOS): the three gate codes are never shown as a chat bubble. The message wasn't saved, so the chat removes its bubble and puts the text back in the composer. On `ask_ai_limit` the chat and the verse ask both open the existing upgrade prompt ("Free Ask AI allowance used") with the reset time in the device's local time. The verse ask keeps the typed question and hides Try again. The other two codes show their server text ("Message Not Sent" on iOS, the chat notice on web). The Account plan usage shows "X% of today's Ask AI used, resets at <time>" (or "this month's ... resets on <date>" when the monthly ceiling is the binding window). Raw tokens and request counts are never shown, and the row is hidden for subscribers and while enforcement is off for the user. Web: `frontend/src/lib/askAiLimit.js`. iOS: `Services/AskAiAllowance.swift`.
 
-### Trusted sources: foundation (in progress, flag off)
+### Trusted sources (flag off, code complete, not rolled out)
 
 The flag `ask_ai_trusted_sources` (ships off, server-side only) will make every Ask AI answer on both entry points come only from trusted Christian sources, with citations and a verify gate. This section covers the groundwork that is in place; the answer pipeline is wired in later steps and nothing user-visible changes while the flag is off.
 
 - **Tunables** are in `api/config/ask_ai_grounding.json` (loaded by `ask_ai_grounding_config.py`, validated at boot). The only new environment variable is `TAVILY_API_KEY`, and it is optional: without it the pipeline uses the public-domain library only and the boot logs one warning. Set it in the local `.env`, the server `~/fellowscript/.env`, and the `build-push.yml` test `env:` block (a dummy value there). There is no per-user cap of its own; the free allowance and the usage meter above apply.
 - **Trust data** is `api/config/ask_ai_trusted_sources.json` (loaded by `ask_ai_trust_data.py`): an ecumenical author allowlist (Early Church, Catholic, Orthodox, Protestant, plus Scripture), an allowlist of domains, a denylist that always wins, and a small topic-synonym map. Runtime never admits a source that is not listed. The list is proposed and awaits Jacey's review.
 - **Library** tables (`ask_ai_library_sources`, `ask_ai_library_chunks` with Postgres full-text search, `ask_ai_search_budget` for the Tavily monthly credits) are created additively at boot and stay empty until the library is loaded. The manifest is `api/config/ask_ai_library_manifest.json`, the licence record is `docs/legal/ask-ai-library-sources.md`, and the operator tool is `api/scripts/build_ask_ai_library.py` (`validate`, `fetch`, `load`). Loading production needs Jacey's explicit yes.
+
+#### The pipeline and the wire format
+
+`api/backend/interactions/ask_ai_grounding.py`, `ground_and_answer()`. With the flag on, the chats-page turn (`connect_agent` and `chat()`) and the Bible per-verse ask both use it instead of `_call_api` (which stays for flag-off and for exempt callers: summaries, heartbeats, templates). Stages: keyword query (AND, then OR with topic synonyms) over the library, then a separate Tavily step only when the library returns fewer than `min_library_hits`, then one trust filter for both, then a cited answer, then a verify gate (citation checks plus an LLM judge, fail-closed), then at most `max_attempts` tries before the fallback.
+
+- **Trust filter.** Library chunks need an allowlisted author, web results an allowlisted registrable domain (exact or true subdomain, so `ligonier.org.evil.com` and `evil.com/ligonier.org` fail). The denylist wins. Only the filter can build a `KeptSource`, and the prompt builders accept nothing else. Verse numbers like `[3]` in excerpts are rewritten to `(3)` so they cannot collide with citation markers.
+- **Fallback.** No kept source, a model decline, or a verify failure after the last attempt returns "I couldn't find this addressed by the trusted Christian sources I rely on, so I won't guess." plus up to `scripture_fallback_max_passages` verbatim Scripture passages labelled "Scripture only, not interpretation" (deterministic search, no model call, only strong matches). The library or the answer model being unreachable sends the existing `role: "error"` frame; there is never an ungrounded answer.
+- **Frames.** Answer frames keep `content` (answer text plus a plain `Sources:` list, which is also what is saved for chat turns) and gain two optional fields: `citations: [{n, author, work, locator, url, domain, kind}]` (`kind` is `library`, `scripture` or `web`) and `fallback: bool`. Flag-off frames are unchanged. No "thinking" frame is sent: the web client shows every frame as a message bubble, so a status frame would break current clients.
+- **Cost.** A library answer is one answer call and one verify call (both through `openrouter_client.chat_completion`, purposes `ask_ai_answer` and `ask_ai_verify`), plus one regenerate and verify pair at worst. A web search is charged with `charge_fixed` (`ask_ai_usage.SEARCH_WEIGHTED_TOKENS`, unchanged) before the request is sent, and a failed charge sends nothing. Tavily is capped by `tavily_monthly_credit_ceiling` (900 of the 1,000 free credits); past the ceiling, with no key, on a 401/429/432/433 or a timeout, answers continue library-only and the log says why. Overall deadline 25 s.
+
+#### Rollout checklist (all need Jacey's yes)
+
+1. Review `api/config/ask_ai_trusted_sources.json` and `docs/legal/ask-ai-library-sources.md`.
+2. Library load into production Postgres: check free disk first (about 70 MB, plus headroom for `VACUUM FULL`), run `api/scripts/build_ask_ai_library.py load` from a checkout with the raw files, then `VACUUM`.
+3. `TAVILY_API_KEY` in `~/fellowscript/.env` (Jacey creates the Tavily account). Without it the feature runs library-only.
+4. Flip `ask_ai_trusted_sources` (canary first). `free_limits.json` is not changed by this feature; the search-cost choice for the daily allowance is still open.
+5. Known gaps in the library: no Eastern Orthodox writer, no Wesley, no Aquinas. Those questions get the honest reply, or web results when a key is set.
 
 ## Data model and migration
 

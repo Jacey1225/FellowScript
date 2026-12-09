@@ -21,9 +21,12 @@ from backend.interactions.groups import GroupsManager
 from backend.interactions import flags
 from backend.interactions.agent_chats import AgentChatStore, ChatLimitError, ask_ai_enabled, multi_chat_enabled
 from backend.interactions import agent_memory
-from backend.interactions.verse_context import VerseContextError, build_verse_message, parse_verse_context
+from backend.interactions.verse_context import (
+    VerseContextError, build_verse_block, build_verse_message, parse_verse_context,
+)
 from backend.interactions.agent_memory_config import get_agent_memory_config
 from backend.interactions import ask_ai_usage
+from backend.interactions import ask_ai_grounding
 from backend.interactions import openrouter_client as orc
 from backend.interactions.openrouter_client import BASEURL, HEADERS  # noqa: F401  (re-exported for existing imports)
 from fastapi import WebSocket
@@ -1453,6 +1456,26 @@ class AgentManager(DBManager):
             user_id=self.user_id, purpose=orc.current_purpose(),
         ).content
 
+    # ── Trusted-sources grounding (flag ask_ai_trusted_sources) ───────────────
+
+    def _grounded_enabled(self) -> bool:
+        return flags.is_enabled("ask_ai_trusted_sources", self.user_id)
+
+    def _grounded_answer(self, agent_role: str, question: str, *,
+                         summary: Optional[str] = None, history: Optional[list] = None,
+                         verse_ctx=None) -> "ask_ai_grounding.GroundedAnswer":
+        """The user-facing answer path with the flag on: retrieve, trust-filter,
+        cited answer, verify, honest fallback. Never calls ``_call_api``."""
+        persona = PROMPT
+        if agent_role:
+            persona += f"\n\nADDITIONAL AGENT INSTRUCTIONS:\n{agent_role}"
+        return ask_ai_grounding.ground_and_answer(
+            user_id=self.user_id, question=question, persona=persona,
+            summary=summary, history=history,
+            verse_block=build_verse_block(verse_ctx) if verse_ctx is not None else "",
+            extra_query_text=verse_ctx.text if verse_ctx is not None else "",
+        )
+
     # ── Per-chat memory (flag agent_chat_memory) ──────────────────────────────
 
     def _memory_enabled(self) -> bool:
@@ -1535,13 +1558,17 @@ class AgentManager(DBManager):
             chat_id=mem_chat, agent_id=agent_id, user_id=self.user_id,
             content=user_content, title="user", timestamp=now
         ))
-        if memory:
-            response_text = self._send_with_memory(agent_role, user_content, summary, history)
+        if self._grounded_enabled():
+            response_text = self._grounded_answer(
+                agent_role, user_content, summary=summary, history=history).content
         else:
-            response_text = self._call_api(agent_role, [{"role": "user", "content": user_content}])
-        if "{" in response_text:
-            end = response_text.find("{")
-            response_text = response_text[:end]
+            if memory:
+                response_text = self._send_with_memory(agent_role, user_content, summary, history)
+            else:
+                response_text = self._call_api(agent_role, [{"role": "user", "content": user_content}])
+            if "{" in response_text:
+                end = response_text.find("{")
+                response_text = response_text[:end]
         self.save_agent_message(AgentMessages(
             chat_id=mem_chat, agent_id=agent_id, user_id=self.user_id,
             content=response_text, title="assistant",
@@ -1679,13 +1706,22 @@ class AgentManager(DBManager):
                             verse_msg = build_verse_message(v_ctx, v_question)
                         except VerseContextError as v_err:
                             verse_err = str(v_err)
+                    verse_grounded = None
                     if verse_err is None:
                         try:
-                            verse_reply = await loop.run_in_executor(
-                                None,
-                                functools.partial(self._call_api, agent_role,
-                                                  [{"role": "user", "content": verse_msg}]),
-                            )
+                            if self._grounded_enabled():
+                                verse_grounded = await loop.run_in_executor(
+                                    None,
+                                    functools.partial(self._grounded_answer, agent_role, v_question,
+                                                      verse_ctx=v_ctx),
+                                )
+                                verse_reply = verse_grounded.content
+                            else:
+                                verse_reply = await loop.run_in_executor(
+                                    None,
+                                    functools.partial(self._call_api, agent_role,
+                                                      [{"role": "user", "content": verse_msg}]),
+                                )
                         except Exception as api_err:
                             logger.error("OpenRouter API error for verse ask, agent %s: %s", agent_id, api_err)
                             verse_err = "I'm having trouble connecting right now. Please try again in a moment."
@@ -1699,14 +1735,18 @@ class AgentManager(DBManager):
                             "timestamp": str(datetime.now()),
                         })
                         continue
-                    await ws.send_json({
+                    verse_frame = {
                         "role":      "assistant",
                         "content":   verse_reply,
                         "agent_id":  agent_id,
                         "chat_id":   "",
                         "ephemeral": True,
                         "timestamp": str(datetime.now()),
-                    })
+                    }
+                    if verse_grounded is not None:
+                        verse_frame["citations"] = verse_grounded.citations
+                        verse_frame["fallback"] = verse_grounded.fallback
+                    await ws.send_json(verse_frame)
                     continue
 
                 if multi and not msg_chat:
@@ -1744,18 +1784,29 @@ class AgentManager(DBManager):
                 if msg_chat:
                     store.touch(agent_id, msg_chat, user_content)
 
+                grounded = None
                 try:
-                    response_text = await loop.run_in_executor(
-                        None,
-                        functools.partial(
-                            self._send_with_memory,
-                            agent_role, user_content, summary, history
-                        ) if memory_on else functools.partial(
-                            self._call_api,
-                            agent_role,
-                            [{"role": "user", "content": user_content}]
+                    if self._grounded_enabled():
+                        # Trusted-sources pipeline (flag ask_ai_trusted_sources): no
+                        # ungrounded model call, on any path, for a user-facing answer.
+                        grounded = await loop.run_in_executor(
+                            None,
+                            functools.partial(self._grounded_answer, agent_role, user_content,
+                                              summary=summary, history=history),
                         )
-                    )
+                        response_text = grounded.content
+                    else:
+                        response_text = await loop.run_in_executor(
+                            None,
+                            functools.partial(
+                                self._send_with_memory,
+                                agent_role, user_content, summary, history
+                            ) if memory_on else functools.partial(
+                                self._call_api,
+                                agent_role,
+                                [{"role": "user", "content": user_content}]
+                            )
+                        )
                 except Exception as api_err:
                     logger.error("OpenRouter API error for agent %s: %s", agent_id, api_err)
                     await ws.send_json({
@@ -1780,13 +1831,17 @@ class AgentManager(DBManager):
                 if memory_on:
                     self._schedule_summary_refresh(loop, agent_id, msg_chat)
 
-                await ws.send_json({
+                frame = {
                     "role":      "assistant",
                     "content":   response_text,
                     "agent_id":  agent_id,
                     "chat_id":   frame_chat,
                     "timestamp": str(assistant_ts),
-                })
+                }
+                if grounded is not None:
+                    frame["citations"] = grounded.citations
+                    frame["fallback"] = grounded.fallback
+                await ws.send_json(frame)
 
         except WebSocketDisconnect:
             logger.info("Agent WS disconnected: agent=%s user=%s", agent_id, self.user_id)
