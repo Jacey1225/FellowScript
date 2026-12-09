@@ -81,7 +81,24 @@ okay
 
 # Words in nearly every chunk of a Christian library: they add noise, not signal.
 # Used only when they are all the question has.
-_GENERIC = frozenset("god lord jesus christ bible christian christians scripture church".split())
+_GENERIC = frozenset("god lord jesus christ bible christian christians scripture church believer believers".split())
+
+# Question-frame vocabulary: how a modern speaker words a question, not what it is
+# about ("role", "impact", "respond", "cope"). A 19th-century library rarely or
+# never uses these words, so as keywords they only make a good match impossible.
+# Dropped from the keyword query like _GENERIC (kept only if they are all the
+# question has). Deliberately excludes words that are doctrine in their own right
+# (nature, purpose of the law, relationship, reason, grace, grow, overcome).
+_FRAME = frozenset("""
+role roles impact impacts effect effects importance significance aspect aspects concept idea ideas issue issues
+situation situations benefit benefits example examples approach approaches way ways thing things
+respond responds responding response react reacts reacting cope copes coping handle handles handling
+deal deals dealing manage manages managing develop develops developing improve improves
+improving achieve achieving affect affects affected influence influences help helps
+helping use uses using apply applies applying practical practice daily everyday modern today nowadays
+routine resilience mindset leverage navigate navigating tackle process processing boundaries healthy
+look looks involve involves involved attitude strategy strategies tips steps
+""".split())
 
 
 class GroundingUnavailable(RuntimeError):
@@ -141,7 +158,7 @@ def extract_keywords(text: str, limit: int) -> list[str]:
     words = [w for w in _WORD_RE.findall((text or "").lower()) if w not in _STOPWORDS]
     seen: list[str] = []
     for w in words:
-        if w not in seen and w not in _GENERIC:
+        if w not in seen and w not in _GENERIC and w not in _FRAME:
             seen.append(w)
     if not seen:  # "Who is Jesus?" has nothing but generic words
         for w in words:

@@ -132,6 +132,26 @@ def test_threshold():
           all(" " not in t for _k, ts in g._keyword_groups(["purpose"]) for t in ts))
 
 
+def test_frame_words():
+    print("== question-frame words do not sink an on-topic question")
+    ek = lambda q: g.extract_keywords(q, 12)
+    check("frame words dropped from the keyword query",
+          ek("What is the role of gorblewax in the impact of snarfdoodle?") == ["gorblewax", "snarfdoodle"],
+          str(ek("What is the role of gorblewax in the impact of snarfdoodle?")))
+    check("respond/cope/handle/deal dropped",
+          ek("How should I respond, cope, handle and deal with gorblewax?") == ["gorblewax"])
+    check("a question made only of frame words keeps them (never an empty query)",
+          ek("What is the role?") == ["role"], str(ek("What is the role?")))
+    check("doctrinal words are not frame words",
+          not {"nature", "purpose", "relationship", "reason", "grace", "grow", "overcome", "works", "faith"} & g._FRAME)
+    # DB: the frame word is in no chunk, yet the question matches the AND chunk.
+    q = "What is the role of gorblewax and the impact of snarfdoodle?"
+    check("on-topic question with absent frame words still finds its chunk",
+          "Ch 1|Rel Work A" in locs(search(q, BASE)), locs(search(q, BASE)))
+    check("an absent NON-frame word still sinks the question (off-topic stays off)",
+          search("What is the role of gorblewax and lasagnoodle?", BASE) == [])
+
+
 def test_off_topic_fallback(uid):
     print("== off-topic question: honest fallback, no model call")
     reset()
@@ -217,6 +237,7 @@ def main():
         build()
         g.get_ask_ai_grounding_config = lambda: BASE
         test_threshold()
+        test_frame_words()
         test_off_topic_fallback(uid)
         test_judge_criterion(uid)
         test_config()
