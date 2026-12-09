@@ -36,11 +36,21 @@ class Fake(LimitsManager):
         return 3 if resource == "agent_events" else 0  # existing grandfathered rows
 
     class cur:  # usage_summary plan_type lookup for subscribed users
-        @staticmethod
-        def execute(*a, **k): pass
+        # usage_summary also reads the Ask AI allowance on this cursor (task
+        # 20261209-ask-ai-free-usage-limit): the user's timezone and the ledger sums.
+        _last = ""
 
-        @staticmethod
-        def fetchone(): return ("monthly",)
+        @classmethod
+        def execute(cls, query, *a, **k):
+            cls._last = query
+
+        @classmethod
+        def fetchone(cls):
+            if "FROM ask_ai_usage" in cls._last:
+                return (0, 0)
+            if "timezone FROM users" in cls._last:
+                return ("UTC",)
+            return ("monthly",)
 
 
 check("config: free agent_events limit is 0", FREE_LIMITS["agent_events"] == 0)

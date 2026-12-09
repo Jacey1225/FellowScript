@@ -38,6 +38,9 @@ import uuid
 from datetime import datetime, timezone
 
 import backend.monitoring.debug_agent as debug_agent_module
+# The OpenRouter credential lives in the shared metered client since task
+# 20261209-ask-ai-free-usage-limit; debug_agent sends through it.
+from backend.interactions import openrouter_client as orc_module
 from backend.monitoring.debug_agent import (
     DebugAgentAuthError,
     DebugAgentManager,
@@ -159,8 +162,8 @@ def test_call_debug_api_raises_auth_error_on_401_and_403():
 def test_auth_key_value_never_leaks_into_exception_message():
     print("\n── The API key value never appears in the raised exception's message ──")
     fake_key = "sk-or-v1-THIS_MUST_NEVER_APPEAR_IN_LOGS_abcdef123456"
-    original_key = debug_agent_module.HEADERS.get("Authorization")
-    debug_agent_module.HEADERS["Authorization"] = f"Bearer {fake_key}"
+    original_key = orc_module.HEADERS.get("Authorization")
+    orc_module.HEADERS["Authorization"] = f"Bearer {fake_key}"
     original_post = debug_agent_module.requests.post
     debug_agent_module.requests.post = lambda *a, **k: _FakeResponse(403)
     try:
@@ -175,7 +178,7 @@ def test_auth_key_value_never_leaks_into_exception_message():
                   str(raised), "OPENROUTER_API_KEY")
     finally:
         debug_agent_module.requests.post = original_post
-        debug_agent_module.HEADERS["Authorization"] = original_key
+        orc_module.HEADERS["Authorization"] = original_key
 
 
 def test_generate_report_logs_auth_failure_at_warning_not_error():
