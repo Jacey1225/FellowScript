@@ -62,6 +62,14 @@ Enforcement is behind the flag `ask_ai_free_usage_limit` (ships off). With it on
 
 What clients do (web and iOS): the three gate codes are never shown as a chat bubble. The message wasn't saved, so the chat removes its bubble and puts the text back in the composer. On `ask_ai_limit` the chat and the verse ask both open the existing upgrade prompt ("Free Ask AI allowance used") with the reset time in the device's local time. The verse ask keeps the typed question and hides Try again. The other two codes show their server text ("Message Not Sent" on iOS, the chat notice on web). The Account plan usage shows "X% of today's Ask AI used, resets at <time>" (or "this month's ... resets on <date>" when the monthly ceiling is the binding window). Raw tokens and request counts are never shown, and the row is hidden for subscribers and while enforcement is off for the user. Web: `frontend/src/lib/askAiLimit.js`. iOS: `Services/AskAiAllowance.swift`.
 
+### Trusted sources: foundation (in progress, flag off)
+
+The flag `ask_ai_trusted_sources` (ships off, server-side only) will make every Ask AI answer on both entry points come only from trusted Christian sources, with citations and a verify gate. This section covers the groundwork that is in place; the answer pipeline is wired in later steps and nothing user-visible changes while the flag is off.
+
+- **Tunables** are in `api/config/ask_ai_grounding.json` (loaded by `ask_ai_grounding_config.py`, validated at boot). The only new environment variable is `TAVILY_API_KEY`, and it is optional: without it the pipeline uses the public-domain library only and the boot logs one warning. Set it in the local `.env`, the server `~/fellowscript/.env`, and the `build-push.yml` test `env:` block (a dummy value there). There is no per-user cap of its own; the free allowance and the usage meter above apply.
+- **Trust data** is `api/config/ask_ai_trusted_sources.json` (loaded by `ask_ai_trust_data.py`): an ecumenical author allowlist (Early Church, Catholic, Orthodox, Protestant, plus Scripture), an allowlist of domains, a denylist that always wins, and a small topic-synonym map. Runtime never admits a source that is not listed. The list is proposed and awaits Jacey's review.
+- **Library** tables (`ask_ai_library_sources`, `ask_ai_library_chunks` with Postgres full-text search, `ask_ai_search_budget` for the Tavily monthly credits) are created additively at boot and stay empty until the library is loaded. The manifest is `api/config/ask_ai_library_manifest.json`, the licence record is `docs/legal/ask-ai-library-sources.md`, and the operator tool is `api/scripts/build_ask_ai_library.py` (`validate`, `fetch`, `load`). Loading production needs Jacey's explicit yes.
+
 ## Data model and migration
 
 - `agents.is_default BOOLEAN` marks each user's one canonical agent; a partial unique index (`idx_agents_one_default_per_user`) allows at most one per user. Added additively at boot.

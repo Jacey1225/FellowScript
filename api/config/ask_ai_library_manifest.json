@@ -1,0 +1,1089 @@
+{
+  "version": 1,
+  "rules": "Only clearly public-domain copies. Allowed acquisition hosts: gutenberg.org, archive.org, wikisource.org, and the vendored WEB in this repo. CCEL, New Advent and Bible Gateway style sites are never scraped. status 'candidate' entries are not loaded: step 3 downloads each file, reads its header, fills in edition and translator facts, and flips the entry to 'confirmed' (with verified_by and verified_at) or removes it. Jacey reviews this file before any production load.",
+  "sources": [
+    {
+      "source_id": "augustine-confessions-pusey",
+      "author": "Augustine of Hippo",
+      "author_died": 430,
+      "work": "Confessions",
+      "translator": "E. B. Pusey",
+      "edition_year": 1838,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 3296,
+        "url": "https://www.gutenberg.org/cache/epub/3296/pg3296.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/3296"
+      },
+      "licence_basis": "Project Gutenberg ebook #3296 (public domain in the US). The text is the 1838 edition of a work whose author died in 430 in the 1838 translation by E. B. Pusey. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "early-church"
+    },
+    {
+      "source_id": "augustine-city-of-god-1",
+      "author": "Augustine of Hippo",
+      "author_died": 430,
+      "work": "The City of God, Volume I",
+      "translator": "Marcus Dods",
+      "edition_year": 1871,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 45304,
+        "url": "https://www.gutenberg.org/cache/epub/45304/pg45304.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/45304"
+      },
+      "licence_basis": "Project Gutenberg ebook #45304 (public domain in the US). The text is the 1871 edition of a work whose author died in 430 in the 1871 translation by Marcus Dods. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "early-church"
+    },
+    {
+      "source_id": "augustine-city-of-god-2",
+      "author": "Augustine of Hippo",
+      "author_died": 430,
+      "work": "The City of God, Volume II",
+      "translator": "Marcus Dods",
+      "edition_year": 1871,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 45305,
+        "url": "https://www.gutenberg.org/cache/epub/45305/pg45305.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/45305"
+      },
+      "licence_basis": "Project Gutenberg ebook #45305 (public domain in the US). The text is the 1871 edition of a work whose author died in 430 in the 1871 translation by Marcus Dods. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "early-church"
+    },
+    {
+      "source_id": "origen-writings-1",
+      "author": "Origen",
+      "author_died": 254,
+      "work": "The Writings of Origen, Volume 1",
+      "translator": "Frederick Crombie",
+      "edition_year": 1869,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 70561,
+        "url": "https://www.gutenberg.org/cache/epub/70561/pg70561.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/70561"
+      },
+      "licence_basis": "Project Gutenberg ebook #70561 (public domain in the US). The text is the 1869 edition of a work whose author died in 254 in the 1869 translation by Frederick Crombie. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Ante-Nicene Christian Library, T. & T. Clark, 1869.",
+      "tradition": "early-church"
+    },
+    {
+      "source_id": "origen-writings-2",
+      "author": "Origen",
+      "author_died": 254,
+      "work": "The Writings of Origen, Volume 2 (Contra Celsum)",
+      "translator": "Frederick Crombie and W. H. Cairns",
+      "edition_year": 1872,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 70693,
+        "url": "https://www.gutenberg.org/cache/epub/70693/pg70693.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/70693"
+      },
+      "licence_basis": "Project Gutenberg ebook #70693 (public domain in the US). The text is the 1872 edition of a work whose author died in 254 in the 1872 translation by Frederick Crombie and W. H. Cairns. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Ante-Nicene Christian Library, T. & T. Clark, 1872. Books VII-VIII of Contra Celsum translated by Cairns.",
+      "tradition": "early-church"
+    },
+    {
+      "source_id": "chrysostom-leaves",
+      "author": "John Chrysostom",
+      "author_died": 407,
+      "work": "Leaves from St. John Chrysostom",
+      "translator": "Mary H. Allies",
+      "edition_year": 1889,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 62447,
+        "url": "https://www.gutenberg.org/cache/epub/62447/pg62447.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/62447"
+      },
+      "licence_basis": "Project Gutenberg ebook #62447 (public domain in the US). The text is the 1889 edition of a work whose author died in 407 in the 1889 translation by Mary H. Allies. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Selections edited by T. W. Allies. Edition year is an estimate to be confirmed from the file header.",
+      "tradition": "early-church"
+    },
+    {
+      "source_id": "chrysostom-matthew",
+      "author": "John Chrysostom",
+      "author_died": 407,
+      "work": "Homilies on the Gospel of St. Matthew",
+      "translator": "Sir George Prevost, revised by M. B. Riddle",
+      "edition_year": 1888,
+      "acquisition": {
+        "kind": "internet_archive",
+        "identifier": "saintchrysostomh0000john",
+        "url": "https://archive.org/download/saintchrysostomh0000john/saintchrysostomh0000john_djvu.txt",
+        "page_url": "https://archive.org/details/saintchrysostomh0000john"
+      },
+      "licence_basis": "Internet Archive scan saintchrysostomh0000john of the 1888 edition (pre-1929 US publication, public domain). Translation by Sir George Prevost, revised by M. B. Riddle. OCR text only. Nicene and Post-Nicene Fathers, First Series, Christian Literature Co., 1888 (Schaff, ed.).",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "homily",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "The scan carries 1888 editorial notes and indexes (also public domain). Step 3 trims front and back matter.",
+      "tradition": "early-church"
+    },
+    {
+      "source_id": "irenaeus-against-heresies",
+      "author": "Irenaeus of Lyons",
+      "author_died": 202,
+      "work": "Against Heresies (Five Books)",
+      "translator": "John Keble (ed.), Oxford: J. Parker",
+      "edition_year": 1872,
+      "acquisition": {
+        "kind": "internet_archive",
+        "identifier": "fivebooksofsiren42iren",
+        "url": "https://archive.org/download/fivebooksofsiren42iren/fivebooksofsiren42iren_djvu.txt",
+        "page_url": "https://archive.org/details/fivebooksofsiren42iren"
+      },
+      "licence_basis": "Internet Archive scan fivebooksofsiren42iren of the 1872 edition (pre-1929 US publication, public domain). Translation by John Keble (ed.), Oxford: J. Parker. OCR text only. Library of the Fathers, Oxford, 1872.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Step 3 trims front and back matter.",
+      "tradition": "early-church"
+    },
+    {
+      "source_id": "tertullian-apology",
+      "author": "Tertullian",
+      "author_died": 230,
+      "work": "The Apology",
+      "translator": "William Reeve and Jeremy Collier (revised)",
+      "edition_year": 1889,
+      "acquisition": {
+        "kind": "internet_archive",
+        "identifier": "theapologyoftert00tertuoft",
+        "url": "https://archive.org/download/theapologyoftert00tertuoft/theapologyoftert00tertuoft_djvu.txt",
+        "page_url": "https://archive.org/details/theapologyoftert00tertuoft"
+      },
+      "licence_basis": "Internet Archive scan theapologyoftert00tertuoft of the 1889 edition (pre-1929 US publication, public domain). Translation by William Reeve and Jeremy Collier (revised). OCR text only. London: Griffith Farran Okeden and Welsh, 1889.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": {
+        "start": "(?i)^\\s*THE\\s+APOLOGY",
+        "end": null
+      },
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "The scan also bundles a Marcus Aurelius text. Step 3 must restrict the extract to Tertullian's Apology or drop the entry.",
+      "tradition": "early-church"
+    },
+    {
+      "source_id": "aquinas-summa-1",
+      "author": "Thomas Aquinas",
+      "author_died": 1274,
+      "work": "Summa Theologica, Part I (Prima Pars)",
+      "translator": "Fathers of the English Dominican Province",
+      "edition_year": 1920,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 17611,
+        "url": "https://www.gutenberg.org/cache/epub/17611/pg17611.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/17611"
+      },
+      "licence_basis": "Project Gutenberg ebook #17611 (public domain in the US). The text is the 1920 edition of a work whose author died in 1274 in the 1920 translation by Fathers of the English Dominican Province. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "summa",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "RISK: Gutenberg subtitle says 'From the Complete American Edition' (Benziger, 1947). Step 3 must confirm from the file header that the text is the 1920 second and revised edition (pre-1929) and has no 1947 editorial matter, otherwise drop this entry.",
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "aquinas-summa-1-2",
+      "author": "Thomas Aquinas",
+      "author_died": 1274,
+      "work": "Summa Theologica, Part I-II (Prima Secundae)",
+      "translator": "Fathers of the English Dominican Province",
+      "edition_year": 1920,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 17897,
+        "url": "https://www.gutenberg.org/cache/epub/17897/pg17897.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/17897"
+      },
+      "licence_basis": "Project Gutenberg ebook #17897 (public domain in the US). The text is the 1920 edition of a work whose author died in 1274 in the 1920 translation by Fathers of the English Dominican Province. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "summa",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "RISK: same as Part I. Confirm the 1920 edition text or drop.",
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "aquinas-summa-2-2",
+      "author": "Thomas Aquinas",
+      "author_died": 1274,
+      "work": "Summa Theologica, Part II-II (Secunda Secundae)",
+      "translator": "Fathers of the English Dominican Province",
+      "edition_year": 1920,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 18755,
+        "url": "https://www.gutenberg.org/cache/epub/18755/pg18755.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/18755"
+      },
+      "licence_basis": "Project Gutenberg ebook #18755 (public domain in the US). The text is the 1920 edition of a work whose author died in 1274 in the 1920 translation by Fathers of the English Dominican Province. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "summa",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "RISK: same as Part I. Confirm the 1920 edition text or drop.",
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "aquinas-summa-3",
+      "author": "Thomas Aquinas",
+      "author_died": 1274,
+      "work": "Summa Theologica, Part III (Tertia Pars)",
+      "translator": "Fathers of the English Dominican Province",
+      "edition_year": 1920,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 19950,
+        "url": "https://www.gutenberg.org/cache/epub/19950/pg19950.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/19950"
+      },
+      "licence_basis": "Project Gutenberg ebook #19950 (public domain in the US). The text is the 1920 edition of a work whose author died in 1274 in the 1920 translation by Fathers of the English Dominican Province. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "summa",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "RISK: same as Part I. Confirm the 1920 edition text or drop.",
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "kempis-imitation-benham",
+      "author": "Thomas a Kempis",
+      "author_died": 1471,
+      "work": "The Imitation of Christ",
+      "translator": "William Benham",
+      "edition_year": 1874,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 1653,
+        "url": "https://www.gutenberg.org/cache/epub/1653/pg1653.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/1653"
+      },
+      "licence_basis": "Project Gutenberg ebook #1653 (public domain in the US). The text is the 1874 edition of a work whose author died in 1471 in the 1874 translation by William Benham. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "julian-revelations",
+      "author": "Julian of Norwich",
+      "author_died": 1416,
+      "work": "Revelations of Divine Love",
+      "translator": "Grace Warrack (editor, modernised text)",
+      "edition_year": 1901,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 52958,
+        "url": "https://www.gutenberg.org/cache/epub/52958/pg52958.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/52958"
+      },
+      "licence_basis": "Project Gutenberg ebook #52958 (public domain in the US). The text is the 1901 edition of a work whose author died in 1416 in the 1901 translation by Grace Warrack (editor, modernised text). No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Warrack's 1901 modernisation (Methuen). Confirm edition year and that no later introduction is present.",
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "teresa-life",
+      "author": "Teresa of Avila",
+      "author_died": 1582,
+      "work": "The Life of St. Teresa of Jesus",
+      "translator": "David Lewis",
+      "edition_year": 1870,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 8120,
+        "url": "https://www.gutenberg.org/cache/epub/8120/pg8120.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/8120"
+      },
+      "licence_basis": "Project Gutenberg ebook #8120 (public domain in the US). The text is the 1870 edition of a work whose author died in 1582 in the 1870 translation by David Lewis. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edition year is an estimate (Lewis translation 1870, later editions to 1904). Confirm from the file header.",
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "brother-lawrence-practice",
+      "author": "Brother Lawrence",
+      "author_died": 1691,
+      "work": "The Practice of the Presence of God",
+      "translator": null,
+      "edition_year": 1895,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 5657,
+        "url": "https://www.gutenberg.org/cache/epub/5657/pg5657.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/5657"
+      },
+      "licence_basis": "Project Gutenberg ebook #5657 (public domain in the US). The text is the 1895 edition of a work whose author died in 1691. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "English translation year is unconfirmed. Step 3 must read it from the file header and drop the entry if it is later than 1928.",
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "pascal-pensees",
+      "author": "Blaise Pascal",
+      "author_died": 1662,
+      "work": "Pensees",
+      "translator": "W. F. Trotter",
+      "edition_year": 1908,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 18269,
+        "url": "https://www.gutenberg.org/cache/epub/18269/pg18269.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/18269"
+      },
+      "licence_basis": "Project Gutenberg ebook #18269 (public domain in the US). The text is the 1908 edition of a work whose author died in 1662 in the 1908 translation by W. F. Trotter. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "section",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Believed to be Trotter's 1904 translation as reprinted in the Everyman edition (1908). Confirm from the file header.",
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "newman-apologia",
+      "author": "John Henry Newman",
+      "author_died": 1890,
+      "work": "Apologia Pro Vita Sua",
+      "translator": null,
+      "edition_year": 1865,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 22088,
+        "url": "https://www.gutenberg.org/cache/epub/22088/pg22088.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/22088"
+      },
+      "licence_basis": "Project Gutenberg ebook #22088 (public domain in the US). The text is the 1865 edition of a work whose author died in 1890. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edition year is an estimate (1864 first edition, 1865 revised). Confirm. Any later editorial notes must not be ingested.",
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "chesterton-orthodoxy",
+      "author": "G. K. Chesterton",
+      "author_died": 1936,
+      "work": "Orthodoxy",
+      "translator": null,
+      "edition_year": 1908,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 16769,
+        "url": "https://www.gutenberg.org/cache/epub/16769/pg16769.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/16769"
+      },
+      "licence_basis": "Project Gutenberg ebook #16769 (public domain in the US). The text is the 1908 edition of a work whose author died in 1936. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "catholic"
+    },
+    {
+      "source_id": "luther-large-catechism",
+      "author": "Martin Luther",
+      "author_died": 1546,
+      "work": "The Large Catechism",
+      "translator": "F. Bente and W. H. T. Dau",
+      "edition_year": 1921,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 1722,
+        "url": "https://www.gutenberg.org/cache/epub/1722/pg1722.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/1722"
+      },
+      "licence_basis": "Project Gutenberg ebook #1722 (public domain in the US). The text is the 1921 edition of a work whose author died in 1546 in the 1921 translation by F. Bente and W. H. T. Dau. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped. From Concordia Triglotta (1921).",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "catechism",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "luther-smalcald-articles",
+      "author": "Martin Luther",
+      "author_died": 1546,
+      "work": "The Smalcald Articles",
+      "translator": "F. Bente and W. H. T. Dau",
+      "edition_year": 1921,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 273,
+        "url": "https://www.gutenberg.org/cache/epub/273/pg273.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/273"
+      },
+      "licence_basis": "Project Gutenberg ebook #273 (public domain in the US). The text is the 1921 edition of a work whose author died in 1546 in the 1921 translation by F. Bente and W. H. T. Dau. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped. From Concordia Triglotta (1921).",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "section",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "luther-christian-liberty",
+      "author": "Martin Luther",
+      "author_died": 1546,
+      "work": "Concerning Christian Liberty",
+      "translator": "R. S. Grignon (Harvard Classics)",
+      "edition_year": 1910,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 1911,
+        "url": "https://www.gutenberg.org/cache/epub/1911/pg1911.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/1911"
+      },
+      "licence_basis": "Project Gutenberg ebook #1911 (public domain in the US). The text is the 1910 edition of a work whose author died in 1546 in the 1910 translation by R. S. Grignon (Harvard Classics). No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "section",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Believed to be the Harvard Classics text (1910). Confirm from the file header, otherwise drop.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "luther-table-talk",
+      "author": "Martin Luther",
+      "author_died": 1546,
+      "work": "Selections from the Table Talk",
+      "translator": "Captain Henry Bell",
+      "edition_year": 1652,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 9841,
+        "url": "https://www.gutenberg.org/cache/epub/9841/pg9841.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/9841"
+      },
+      "licence_basis": "Project Gutenberg ebook #9841 (public domain in the US). The text is the 1652 edition of a work whose author died in 1546 in the 1652 translation by Captain Henry Bell. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "section",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Translation by Captain Henry Bell, 1652. Edition year is the translation year. Confirm the edition has no later editorial matter.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "calvin-institutes-1",
+      "author": "John Calvin",
+      "author_died": 1564,
+      "work": "Institutes of the Christian Religion, Volume 1",
+      "translator": "John Allen",
+      "edition_year": 1841,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 45001,
+        "url": "https://www.gutenberg.org/cache/epub/45001/pg45001.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/45001"
+      },
+      "licence_basis": "Project Gutenberg ebook #45001 (public domain in the US). The text is the 1841 edition of a work whose author died in 1564 in the 1841 translation by John Allen. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Allen translation (1813), American edition reprint. Confirm edition year from the file header.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "calvin-institutes-2",
+      "author": "John Calvin",
+      "author_died": 1564,
+      "work": "Institutes of the Christian Religion, Volume 2",
+      "translator": "John Allen",
+      "edition_year": 1841,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 64392,
+        "url": "https://www.gutenberg.org/cache/epub/64392/pg64392.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/64392"
+      },
+      "licence_basis": "Project Gutenberg ebook #64392 (public domain in the US). The text is the 1841 edition of a work whose author died in 1564 in the 1841 translation by John Allen. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Allen translation (1813), American edition reprint. Confirm edition year from the file header.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "bunyan-pilgrims-progress",
+      "author": "John Bunyan",
+      "author_died": 1688,
+      "work": "The Pilgrim's Progress",
+      "translator": null,
+      "edition_year": 1678,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 131,
+        "url": "https://www.gutenberg.org/cache/epub/131/pg131.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/131"
+      },
+      "licence_basis": "Project Gutenberg ebook #131 (public domain in the US). The text is the 1678 edition of a work whose author died in 1688. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "blocks",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "bunyan-grace-abounding",
+      "author": "John Bunyan",
+      "author_died": 1688,
+      "work": "Grace Abounding to the Chief of Sinners",
+      "translator": null,
+      "edition_year": 1905,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 654,
+        "url": "https://www.gutenberg.org/cache/epub/654/pg654.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/654"
+      },
+      "licence_basis": "Project Gutenberg ebook #654 (public domain in the US). The text is the 1905 edition of a work whose author died in 1688. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "blocks",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Transcribed from the 1905 Religious Tract Society edition. Confirm no 1905 editorial introduction is ingested.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "butler-analogy",
+      "author": "Joseph Butler",
+      "author_died": 1752,
+      "work": "The Analogy of Religion",
+      "translator": null,
+      "edition_year": 1860,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 53346,
+        "url": "https://www.gutenberg.org/cache/epub/53346/pg53346.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/53346"
+      },
+      "licence_basis": "Project Gutenberg ebook #53346 (public domain in the US). The text is the 1860 edition of a work whose author died in 1752. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edited by Howard Malcolm (d. 1879). Edition year is an estimate. Confirm.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "edwards-selected-sermons",
+      "author": "Jonathan Edwards",
+      "author_died": 1758,
+      "work": "Selected Sermons",
+      "translator": null,
+      "edition_year": 1904,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 34632,
+        "url": "https://www.gutenberg.org/cache/epub/34632/pg34632.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/34632"
+      },
+      "licence_basis": "Project Gutenberg ebook #34632 (public domain in the US). The text is the 1904 edition of a work whose author died in 1758. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "blocks",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edited by H. Norman Gardiner (d. 1927), 1904. Confirm that his editorial introduction is not ingested.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "spurgeon-wicket-gate",
+      "author": "Charles Haddon Spurgeon",
+      "author_died": 1892,
+      "work": "Around the Wicket Gate",
+      "translator": null,
+      "edition_year": 1884,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 60669,
+        "url": "https://www.gutenberg.org/cache/epub/60669/pg60669.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/60669"
+      },
+      "licence_basis": "Project Gutenberg ebook #60669 (public domain in the US). The text is the 1884 edition of a work whose author died in 1892. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "spurgeon-gleanings",
+      "author": "Charles Haddon Spurgeon",
+      "author_died": 1892,
+      "work": "Gleanings Among the Sheaves",
+      "translator": null,
+      "edition_year": 1869,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 42657,
+        "url": "https://www.gutenberg.org/cache/epub/42657/pg42657.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/42657"
+      },
+      "licence_basis": "Project Gutenberg ebook #42657 (public domain in the US). The text is the 1869 edition of a work whose author died in 1892. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edition year is an estimate. Confirm.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "spurgeon-treasury-1",
+      "author": "Charles Haddon Spurgeon",
+      "author_died": 1892,
+      "work": "The Treasury of David, Volume 1 (Psalms 1-26)",
+      "translator": null,
+      "edition_year": 1869,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 79723,
+        "url": "https://www.gutenberg.org/cache/epub/79723/pg79723.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/79723"
+      },
+      "licence_basis": "Project Gutenberg ebook #79723 (public domain in the US). The text is the 1869 edition of a work whose author died in 1892. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "psalm",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edition year is an estimate (first volume 1869). Confirm.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "spurgeon-treasury-2",
+      "author": "Charles Haddon Spurgeon",
+      "author_died": 1892,
+      "work": "The Treasury of David, Volume 2 (Psalms 27-57)",
+      "translator": null,
+      "edition_year": 1870,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 79727,
+        "url": "https://www.gutenberg.org/cache/epub/79727/pg79727.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/79727"
+      },
+      "licence_basis": "Project Gutenberg ebook #79727 (public domain in the US). The text is the 1870 edition of a work whose author died in 1892. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "psalm",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edition year is an estimate. Confirm.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "ryle-practical-religion",
+      "author": "J. C. Ryle",
+      "author_died": 1900,
+      "work": "Practical Religion",
+      "translator": null,
+      "edition_year": 1878,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 38162,
+        "url": "https://www.gutenberg.org/cache/epub/38162/pg38162.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/38162"
+      },
+      "licence_basis": "Project Gutenberg ebook #38162 (public domain in the US). The text is the 1878 edition of a work whose author died in 1900. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "murray-teach-us-to-pray",
+      "author": "Andrew Murray",
+      "author_died": 1917,
+      "work": "Lord, Teach Us to Pray",
+      "translator": null,
+      "edition_year": 1896,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 26709,
+        "url": "https://www.gutenberg.org/cache/epub/26709/pg26709.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/26709"
+      },
+      "licence_basis": "Project Gutenberg ebook #26709 (public domain in the US). The text is the 1896 edition of a work whose author died in 1917. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edition year is an estimate. Confirm.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "murray-humility",
+      "author": "Andrew Murray",
+      "author_died": 1917,
+      "work": "Humility: The Beauty of Holiness",
+      "translator": null,
+      "edition_year": 1895,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 57121,
+        "url": "https://www.gutenberg.org/cache/epub/57121/pg57121.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/57121"
+      },
+      "licence_basis": "Project Gutenberg ebook #57121 (public domain in the US). The text is the 1895 edition of a work whose author died in 1917. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edition year is an estimate. Confirm.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "murray-absolute-surrender",
+      "author": "Andrew Murray",
+      "author_died": 1917,
+      "work": "Absolute Surrender and Other Addresses",
+      "translator": null,
+      "edition_year": 1897,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 19572,
+        "url": "https://www.gutenberg.org/cache/epub/19572/pg19572.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/19572"
+      },
+      "licence_basis": "Project Gutenberg ebook #19572 (public domain in the US). The text is the 1897 edition of a work whose author died in 1917. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "public_domain": {
+        "edition_year_confirmed": false,
+        "translation_public_domain": null,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "chapter",
+      "extract": null,
+      "status": "candidate",
+      "verified_by": null,
+      "verified_at": null,
+      "notes": "Edition year is an estimate. Confirm.",
+      "tradition": "protestant"
+    },
+    {
+      "source_id": "scripture-web",
+      "author": "Scripture (World English Bible)",
+      "author_died": null,
+      "work": "World English Bible",
+      "translator": null,
+      "edition_year": null,
+      "acquisition": {
+        "kind": "vendored",
+        "path": "data/vendor/eng-web.usfx.xml",
+        "sha256": "5ffa2626f170a109a4a96afc90775c06f0821cb4ba81ed34e63663e085708d68",
+        "licence_doc": "docs/legal/bible-translation-source.md"
+      },
+      "licence_basis": "The World English Bible is declared public domain by its translators (see its own preface in the vendored file and docs/legal/bible-translation-source.md). Vendored in this repo at a pinned commit (data/vendor/SOURCE.md). No translation or editorial matter beyond the WEB text is used; footnotes and cross-references are excluded by web_source.py.",
+      "public_domain": {
+        "declared_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "scripture",
+      "extract": null,
+      "status": "confirmed",
+      "verified_by": "docs/legal/bible-translation-source.md (existing project licence record)",
+      "verified_at": "2026-09-27",
+      "tradition": "scripture"
+    }
+  ]
+}

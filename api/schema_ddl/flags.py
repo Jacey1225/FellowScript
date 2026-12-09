@@ -39,6 +39,7 @@ SEED_FLAG_NAMES = (
     "chat_announcements",
     "voice_messages",
     "ask_ai_free_usage_limit",
+    "ask_ai_trusted_sources",
 )
 
 

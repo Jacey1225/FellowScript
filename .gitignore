@@ -19,3 +19,8 @@ fellowscript-ec2-key.pem
 # from git history 2026-08-31; kept on disk locally, never re-tracked.
 data/loading-screen.mov
 data/new_bg.mp4
+
+# Ask AI trusted-sources library build directory (task 20261208-ask-ai-trusted-sources). The fetched raw
+# texts live outside the repo by default (~/.fellowscript-ask-ai-library); this is a belt-and-suspenders
+# ignore in case ASK_AI_LIBRARY_DIR is pointed inside the worktree.
+.ask-ai-library/

@@ -129,6 +129,14 @@ def check_voice_messages_config() -> None:
     validate_voice_messages_config()
 
 
+def check_ask_ai_grounding_config() -> None:
+    """Ask AI trusted-sources tunables and trust data (task 20261208-ask-ai-trusted-sources).
+    A missing TAVILY_API_KEY only logs a warning (library-only), it never fails the boot."""
+    from backend.interactions.ask_ai_grounding_config import validate_ask_ai_grounding_config
+
+    validate_ask_ai_grounding_config()
+
+
 def check_openrouter_pricing() -> None:
     """Every model the app calls must have a configured price, so the Ask AI
     meter charges it at its real weight (task 20261209-ask-ai-free-usage-limit)."""
@@ -136,7 +144,10 @@ def check_openrouter_pricing() -> None:
     from backend.interactions.agent_memory_config import get_agent_memory_config
     from backend.interactions.openrouter_client import MODEL_PRICES
 
-    for model in (MODELNAME, get_agent_memory_config().summary_model):
+    from backend.interactions.ask_ai_grounding_config import get_ask_ai_grounding_config
+
+    for model in (MODELNAME, get_agent_memory_config().summary_model,
+                  get_ask_ai_grounding_config().verify_model):
         if model not in MODEL_PRICES:
             raise RuntimeError(f"openrouter_models.json has no price for model {model!r}")
 
@@ -161,6 +172,7 @@ CHECKS = (
     check_session_rooms_config,
     check_profile_config,
     check_voice_messages_config,
+    check_ask_ai_grounding_config,
     check_openrouter_pricing,
 )
 

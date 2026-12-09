@@ -201,6 +201,9 @@ jobs:
       APPLE_OFFER_CODE_ID: "ci-unused-offer-id"
       APPLE_OFFER_CODE_REFERENCE_NAME: "friend_invite_50_new"
       APPLE_APP_STORE_ID: "6791701454"
+      # ask_ai_grounding_config.py (task 20261208-ask-ai-trusted-sources): TAVILY_API_KEY is optional at boot
+      # (a missing key only means library-only answers), so this is a throwaway CI value, never a real key.
+      TAVILY_API_KEY: "ci-unused-tavily-key"
 
     steps:
       - name: Checkout

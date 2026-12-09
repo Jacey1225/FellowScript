@@ -1,0 +1,22 @@
+{
+  "ask_ai_grounding": {
+    "library_top_k": 8,
+    "library_min_rank": 0.01,
+    "min_library_hits": 3,
+    "query_max_keywords": 12,
+    "tavily_enabled": true,
+    "tavily_monthly_credit_ceiling": 900,
+    "tavily_max_results": 5,
+    "tavily_timeout_seconds": 8,
+    "tavily_search_depth": "basic",
+    "max_sources": 6,
+    "excerpt_max_chars": 1500,
+    "verify_model": "deepseek/deepseek-chat",
+    "answer_timeout_seconds": 20,
+    "verify_timeout_seconds": 15,
+    "max_attempts": 2,
+    "overall_deadline_seconds": 25,
+    "scripture_fallback_max_passages": 3,
+    "library_load_cap_mb": 150
+  }
+}

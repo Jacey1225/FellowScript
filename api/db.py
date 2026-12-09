@@ -107,6 +107,7 @@ DDL_MODULES = (
     "bible_reading_days",
     "report_evidence",
     "ask_ai_usage",
+    "ask_ai_library",
 )
 
 

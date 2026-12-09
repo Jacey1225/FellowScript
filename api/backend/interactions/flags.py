@@ -183,6 +183,10 @@ register("voice_messages")
 # usage ledger are always on. Server-side only (clients read GET .../usage "ask_ai".enforced). Canary
 # allowed. Ships OFF; flip only on Jacey's yes after real usage data confirms the allowance size.
 register("ask_ai_free_usage_limit", exposed_in_capabilities=False)
+# Ask AI trusted-sources grounding (task 20261208-ask-ai-trusted-sources): every user-facing Ask AI answer
+# (chats page and Bible verse ask) comes only from allowlisted trusted sources, with citations and a verify
+# gate. Server-side only, so not in capabilities. Ships OFF; never flipped by the pipeline.
+register("ask_ai_trusted_sources", exposed_in_capabilities=False)
 
 
 def _load_snapshot() -> dict[str, tuple[str, frozenset[str]]]:

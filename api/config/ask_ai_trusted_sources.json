@@ -1,0 +1,1232 @@
+{
+  "version": 1,
+  "review": {
+    "status": "proposed, awaiting Jacey's review",
+    "approved_by": null,
+    "notes": "Allowlist breadth is ecumenical (Early Church, Catholic, Orthodox, Protestant). Add or remove names by editing this file. Runtime never admits a source that is not listed here. The denylist always wins over the allowlist."
+  },
+  "authors": [
+    {
+      "id": "scripture-web",
+      "name": "Scripture (World English Bible)",
+      "tradition": "scripture",
+      "aliases": [
+        "World English Bible",
+        "WEB"
+      ]
+    },
+    {
+      "id": "clement-of-rome",
+      "name": "Clement of Rome",
+      "tradition": "early-church",
+      "aliases": []
+    },
+    {
+      "id": "ignatius-of-antioch",
+      "name": "Ignatius of Antioch",
+      "tradition": "early-church",
+      "aliases": []
+    },
+    {
+      "id": "polycarp",
+      "name": "Polycarp of Smyrna",
+      "tradition": "early-church",
+      "aliases": [
+        "Polycarp"
+      ]
+    },
+    {
+      "id": "justin-martyr",
+      "name": "Justin Martyr",
+      "tradition": "early-church",
+      "aliases": [
+        "Justin the Martyr",
+        "Saint Justin"
+      ]
+    },
+    {
+      "id": "irenaeus",
+      "name": "Irenaeus of Lyons",
+      "tradition": "early-church",
+      "aliases": [
+        "Irenaeus",
+        "Irenæus",
+        "Irenaeus of Lugdunum"
+      ]
+    },
+    {
+      "id": "clement-of-alexandria",
+      "name": "Clement of Alexandria",
+      "tradition": "early-church",
+      "aliases": []
+    },
+    {
+      "id": "tertullian",
+      "name": "Tertullian",
+      "tradition": "early-church",
+      "aliases": [
+        "Quintus Septimius Florens Tertullianus"
+      ]
+    },
+    {
+      "id": "origen",
+      "name": "Origen",
+      "tradition": "early-church",
+      "aliases": [
+        "Origen of Alexandria",
+        "Origen Adamantius"
+      ]
+    },
+    {
+      "id": "cyprian",
+      "name": "Cyprian of Carthage",
+      "tradition": "early-church",
+      "aliases": [
+        "Cyprian"
+      ]
+    },
+    {
+      "id": "athanasius",
+      "name": "Athanasius of Alexandria",
+      "tradition": "early-church",
+      "aliases": [
+        "Athanasius",
+        "Saint Athanasius"
+      ]
+    },
+    {
+      "id": "eusebius",
+      "name": "Eusebius of Caesarea",
+      "tradition": "early-church",
+      "aliases": [
+        "Eusebius",
+        "Eusebius Pamphilus"
+      ]
+    },
+    {
+      "id": "hilary-of-poitiers",
+      "name": "Hilary of Poitiers",
+      "tradition": "early-church",
+      "aliases": [
+        "Saint Hilary"
+      ]
+    },
+    {
+      "id": "basil-the-great",
+      "name": "Basil the Great",
+      "tradition": "early-church",
+      "aliases": [
+        "Basil of Caesarea",
+        "Saint Basil"
+      ]
+    },
+    {
+      "id": "gregory-of-nazianzus",
+      "name": "Gregory of Nazianzus",
+      "tradition": "early-church",
+      "aliases": [
+        "Gregory Nazianzen",
+        "Gregory the Theologian"
+      ]
+    },
+    {
+      "id": "gregory-of-nyssa",
+      "name": "Gregory of Nyssa",
+      "tradition": "early-church",
+      "aliases": []
+    },
+    {
+      "id": "cyril-of-jerusalem",
+      "name": "Cyril of Jerusalem",
+      "tradition": "early-church",
+      "aliases": []
+    },
+    {
+      "id": "cyril-of-alexandria",
+      "name": "Cyril of Alexandria",
+      "tradition": "early-church",
+      "aliases": []
+    },
+    {
+      "id": "ephrem-the-syrian",
+      "name": "Ephrem the Syrian",
+      "tradition": "early-church",
+      "aliases": [
+        "Ephraem Syrus",
+        "Ephrem"
+      ]
+    },
+    {
+      "id": "ambrose",
+      "name": "Ambrose of Milan",
+      "tradition": "early-church",
+      "aliases": [
+        "Ambrose",
+        "Saint Ambrose"
+      ]
+    },
+    {
+      "id": "jerome",
+      "name": "Jerome",
+      "tradition": "early-church",
+      "aliases": [
+        "Saint Jerome",
+        "Eusebius Hieronymus"
+      ]
+    },
+    {
+      "id": "augustine",
+      "name": "Augustine of Hippo",
+      "tradition": "early-church",
+      "aliases": [
+        "Augustine",
+        "Saint Augustine",
+        "St. Augustine",
+        "Aurelius Augustinus",
+        "Augustine, of Hippo, Saint"
+      ]
+    },
+    {
+      "id": "john-chrysostom",
+      "name": "John Chrysostom",
+      "tradition": "early-church",
+      "aliases": [
+        "Chrysostom",
+        "Saint John Chrysostom",
+        "St. John Chrysostom"
+      ]
+    },
+    {
+      "id": "john-cassian",
+      "name": "John Cassian",
+      "tradition": "early-church",
+      "aliases": []
+    },
+    {
+      "id": "leo-the-great",
+      "name": "Leo the Great",
+      "tradition": "early-church",
+      "aliases": [
+        "Pope Leo I",
+        "Leo I"
+      ]
+    },
+    {
+      "id": "gregory-the-great",
+      "name": "Gregory the Great",
+      "tradition": "early-church",
+      "aliases": [
+        "Pope Gregory I",
+        "Gregory I"
+      ]
+    },
+    {
+      "id": "benedict-of-nursia",
+      "name": "Benedict of Nursia",
+      "tradition": "early-church",
+      "aliases": [
+        "Saint Benedict"
+      ]
+    },
+    {
+      "id": "boethius",
+      "name": "Boethius",
+      "tradition": "early-church",
+      "aliases": [
+        "Anicius Manlius Severinus Boethius"
+      ]
+    },
+    {
+      "id": "vincent-of-lerins",
+      "name": "Vincent of Lerins",
+      "tradition": "early-church",
+      "aliases": []
+    },
+    {
+      "id": "john-of-damascus",
+      "name": "John of Damascus",
+      "tradition": "orthodox",
+      "aliases": [
+        "John Damascene",
+        "Saint John of Damascus"
+      ]
+    },
+    {
+      "id": "maximus-the-confessor",
+      "name": "Maximus the Confessor",
+      "tradition": "orthodox",
+      "aliases": []
+    },
+    {
+      "id": "isaac-of-nineveh",
+      "name": "Isaac of Nineveh",
+      "tradition": "orthodox",
+      "aliases": [
+        "Isaac the Syrian",
+        "Isaac of Syria"
+      ]
+    },
+    {
+      "id": "symeon-the-new-theologian",
+      "name": "Symeon the New Theologian",
+      "tradition": "orthodox",
+      "aliases": [
+        "Simeon the New Theologian"
+      ]
+    },
+    {
+      "id": "gregory-palamas",
+      "name": "Gregory Palamas",
+      "tradition": "orthodox",
+      "aliases": [
+        "Saint Gregory Palamas"
+      ]
+    },
+    {
+      "id": "seraphim-of-sarov",
+      "name": "Seraphim of Sarov",
+      "tradition": "orthodox",
+      "aliases": [
+        "Saint Seraphim of Sarov"
+      ]
+    },
+    {
+      "id": "anselm",
+      "name": "Anselm of Canterbury",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint Anselm"
+      ]
+    },
+    {
+      "id": "bernard-of-clairvaux",
+      "name": "Bernard of Clairvaux",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint Bernard",
+        "Saint of Clairvaux Bernard"
+      ]
+    },
+    {
+      "id": "thomas-aquinas",
+      "name": "Thomas Aquinas",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint Thomas Aquinas",
+        "St. Thomas Aquinas",
+        "Saint Aquinas Thomas",
+        "Thomas, Aquinas, Saint"
+      ]
+    },
+    {
+      "id": "bonaventure",
+      "name": "Bonaventure",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint Bonaventure"
+      ]
+    },
+    {
+      "id": "francis-of-assisi",
+      "name": "Francis of Assisi",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint Francis of Assisi"
+      ]
+    },
+    {
+      "id": "thomas-a-kempis",
+      "name": "Thomas a Kempis",
+      "tradition": "catholic",
+      "aliases": [
+        "Thomas à Kempis",
+        "a Kempis Thomas",
+        "Thomas, à Kempis"
+      ]
+    },
+    {
+      "id": "julian-of-norwich",
+      "name": "Julian of Norwich",
+      "tradition": "catholic",
+      "aliases": [
+        "of Norwich Julian",
+        "Dame Julian of Norwich"
+      ]
+    },
+    {
+      "id": "catherine-of-siena",
+      "name": "Catherine of Siena",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint Catherine of Siena"
+      ]
+    },
+    {
+      "id": "teresa-of-avila",
+      "name": "Teresa of Avila",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint Teresa of Avila",
+        "Teresa of Jesus",
+        "Saint of Avila Teresa",
+        "Teresa, of Avila, Saint"
+      ]
+    },
+    {
+      "id": "john-of-the-cross",
+      "name": "John of the Cross",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint John of the Cross"
+      ]
+    },
+    {
+      "id": "ignatius-of-loyola",
+      "name": "Ignatius of Loyola",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint Ignatius of Loyola"
+      ]
+    },
+    {
+      "id": "francis-de-sales",
+      "name": "Francis de Sales",
+      "tradition": "catholic",
+      "aliases": [
+        "Saint Francis de Sales"
+      ]
+    },
+    {
+      "id": "brother-lawrence",
+      "name": "Brother Lawrence",
+      "tradition": "catholic",
+      "aliases": [
+        "Brother of the Resurrection Lawrence",
+        "Nicolas Herman"
+      ]
+    },
+    {
+      "id": "pascal",
+      "name": "Blaise Pascal",
+      "tradition": "catholic",
+      "aliases": [
+        "Pascal, Blaise"
+      ]
+    },
+    {
+      "id": "fenelon",
+      "name": "Francois Fenelon",
+      "tradition": "catholic",
+      "aliases": [
+        "Fénelon",
+        "François Fénelon"
+      ]
+    },
+    {
+      "id": "john-henry-newman",
+      "name": "John Henry Newman",
+      "tradition": "catholic",
+      "aliases": [
+        "Cardinal Newman",
+        "Newman, John Henry"
+      ]
+    },
+    {
+      "id": "john-paul-ii",
+      "name": "John Paul II",
+      "tradition": "catholic",
+      "aliases": [
+        "Pope John Paul II",
+        "Karol Wojtyla"
+      ]
+    },
+    {
+      "id": "benedict-xvi",
+      "name": "Benedict XVI",
+      "tradition": "catholic",
+      "aliases": [
+        "Pope Benedict XVI",
+        "Joseph Ratzinger"
+      ]
+    },
+    {
+      "id": "gk-chesterton",
+      "name": "G. K. Chesterton",
+      "tradition": "catholic",
+      "aliases": [
+        "GK Chesterton",
+        "Gilbert Keith Chesterton"
+      ]
+    },
+    {
+      "id": "kallistos-ware",
+      "name": "Kallistos Ware",
+      "tradition": "orthodox",
+      "aliases": [
+        "Timothy Ware",
+        "Metropolitan Kallistos Ware"
+      ]
+    },
+    {
+      "id": "alexander-schmemann",
+      "name": "Alexander Schmemann",
+      "tradition": "orthodox",
+      "aliases": []
+    },
+    {
+      "id": "martin-luther",
+      "name": "Martin Luther",
+      "tradition": "protestant",
+      "aliases": [
+        "Luther, Martin"
+      ]
+    },
+    {
+      "id": "philip-melanchthon",
+      "name": "Philip Melanchthon",
+      "tradition": "protestant",
+      "aliases": [
+        "Melanchthon"
+      ]
+    },
+    {
+      "id": "huldrych-zwingli",
+      "name": "Huldrych Zwingli",
+      "tradition": "protestant",
+      "aliases": [
+        "Ulrich Zwingli",
+        "Zwingli"
+      ]
+    },
+    {
+      "id": "john-calvin",
+      "name": "John Calvin",
+      "tradition": "protestant",
+      "aliases": [
+        "Calvin, Jean",
+        "Jean Calvin"
+      ]
+    },
+    {
+      "id": "thomas-cranmer",
+      "name": "Thomas Cranmer",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "john-knox",
+      "name": "John Knox",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "richard-hooker",
+      "name": "Richard Hooker",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "richard-baxter",
+      "name": "Richard Baxter",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "john-owen",
+      "name": "John Owen",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "john-bunyan",
+      "name": "John Bunyan",
+      "tradition": "protestant",
+      "aliases": [
+        "Bunyan, John"
+      ]
+    },
+    {
+      "id": "matthew-henry",
+      "name": "Matthew Henry",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "jeremy-taylor",
+      "name": "Jeremy Taylor",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "william-law",
+      "name": "William Law",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "joseph-butler",
+      "name": "Joseph Butler",
+      "tradition": "protestant",
+      "aliases": [
+        "Bishop Butler",
+        "Butler, Joseph"
+      ]
+    },
+    {
+      "id": "john-wesley",
+      "name": "John Wesley",
+      "tradition": "protestant",
+      "aliases": [
+        "Wesley, John"
+      ]
+    },
+    {
+      "id": "charles-wesley",
+      "name": "Charles Wesley",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "george-whitefield",
+      "name": "George Whitefield",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "jonathan-edwards",
+      "name": "Jonathan Edwards",
+      "tradition": "protestant",
+      "aliases": [
+        "Edwards, Jonathan"
+      ]
+    },
+    {
+      "id": "charles-spurgeon",
+      "name": "Charles Haddon Spurgeon",
+      "tradition": "protestant",
+      "aliases": [
+        "C. H. Spurgeon",
+        "Charles Spurgeon",
+        "CH Spurgeon"
+      ]
+    },
+    {
+      "id": "jc-ryle",
+      "name": "J. C. Ryle",
+      "tradition": "protestant",
+      "aliases": [
+        "John Charles Ryle",
+        "JC Ryle"
+      ]
+    },
+    {
+      "id": "charles-hodge",
+      "name": "Charles Hodge",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "bb-warfield",
+      "name": "B. B. Warfield",
+      "tradition": "protestant",
+      "aliases": [
+        "Benjamin Breckinridge Warfield"
+      ]
+    },
+    {
+      "id": "abraham-kuyper",
+      "name": "Abraham Kuyper",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "herman-bavinck",
+      "name": "Herman Bavinck",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "j-gresham-machen",
+      "name": "J. Gresham Machen",
+      "tradition": "protestant",
+      "aliases": [
+        "John Gresham Machen"
+      ]
+    },
+    {
+      "id": "george-macdonald",
+      "name": "George MacDonald",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "andrew-murray",
+      "name": "Andrew Murray",
+      "tradition": "protestant",
+      "aliases": [
+        "Murray, Andrew"
+      ]
+    },
+    {
+      "id": "em-bounds",
+      "name": "E. M. Bounds",
+      "tradition": "protestant",
+      "aliases": [
+        "Edward McKendree Bounds"
+      ]
+    },
+    {
+      "id": "cs-lewis",
+      "name": "C. S. Lewis",
+      "tradition": "protestant",
+      "aliases": [
+        "C.S. Lewis",
+        "Clive Staples Lewis"
+      ]
+    },
+    {
+      "id": "dietrich-bonhoeffer",
+      "name": "Dietrich Bonhoeffer",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "aw-tozer",
+      "name": "A. W. Tozer",
+      "tradition": "protestant",
+      "aliases": [
+        "Aiden Wilson Tozer"
+      ]
+    },
+    {
+      "id": "martyn-lloyd-jones",
+      "name": "Martyn Lloyd-Jones",
+      "tradition": "protestant",
+      "aliases": [
+        "D. Martyn Lloyd-Jones",
+        "Lloyd-Jones"
+      ]
+    },
+    {
+      "id": "ji-packer",
+      "name": "J. I. Packer",
+      "tradition": "protestant",
+      "aliases": [
+        "James Innell Packer"
+      ]
+    },
+    {
+      "id": "john-stott",
+      "name": "John Stott",
+      "tradition": "protestant",
+      "aliases": [
+        "John R. W. Stott"
+      ]
+    },
+    {
+      "id": "rc-sproul",
+      "name": "R. C. Sproul",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "john-piper",
+      "name": "John Piper",
+      "tradition": "protestant",
+      "aliases": []
+    },
+    {
+      "id": "timothy-keller",
+      "name": "Timothy Keller",
+      "tradition": "protestant",
+      "aliases": [
+        "Tim Keller"
+      ]
+    },
+    {
+      "id": "nt-wright",
+      "name": "N. T. Wright",
+      "tradition": "protestant",
+      "aliases": [
+        "Tom Wright",
+        "Nicholas Thomas Wright",
+        "NT Wright"
+      ]
+    }
+  ],
+  "domains": [
+    {
+      "domain": "ccel.org",
+      "name": "Christian Classics Ethereal Library (web search only, not used as library text)",
+      "tradition": "ecumenical"
+    },
+    {
+      "domain": "newadvent.org",
+      "name": "New Advent (Catholic Encyclopedia, Fathers, Summa)",
+      "tradition": "catholic"
+    },
+    {
+      "domain": "vatican.va",
+      "name": "The Holy See",
+      "tradition": "catholic"
+    },
+    {
+      "domain": "usccb.org",
+      "name": "United States Conference of Catholic Bishops",
+      "tradition": "catholic"
+    },
+    {
+      "domain": "catholic.com",
+      "name": "Catholic Answers",
+      "tradition": "catholic"
+    },
+    {
+      "domain": "oca.org",
+      "name": "Orthodox Church in America",
+      "tradition": "orthodox"
+    },
+    {
+      "domain": "goarch.org",
+      "name": "Greek Orthodox Archdiocese of America",
+      "tradition": "orthodox"
+    },
+    {
+      "domain": "thegospelcoalition.org",
+      "name": "The Gospel Coalition",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "desiringgod.org",
+      "name": "Desiring God",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "ligonier.org",
+      "name": "Ligonier Ministries",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "monergism.com",
+      "name": "Monergism",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "gty.org",
+      "name": "Grace to You",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "9marks.org",
+      "name": "9Marks",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "dts.edu",
+      "name": "Dallas Theological Seminary",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "sbts.edu",
+      "name": "Southern Baptist Theological Seminary",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "ptsem.edu",
+      "name": "Princeton Theological Seminary",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "wts.edu",
+      "name": "Westminster Theological Seminary",
+      "tradition": "protestant"
+    },
+    {
+      "domain": "biblehub.com",
+      "name": "Bible Hub (reference)",
+      "tradition": "ecumenical"
+    },
+    {
+      "domain": "blueletterbible.org",
+      "name": "Blue Letter Bible (reference)",
+      "tradition": "ecumenical"
+    }
+  ],
+  "denied_domains": [
+    {
+      "domain": "jw.org",
+      "reason": "Jehovah's Witnesses (Watch Tower)"
+    },
+    {
+      "domain": "watchtower.org",
+      "reason": "Watch Tower Society"
+    },
+    {
+      "domain": "churchofjesuschrist.org",
+      "reason": "Church of Jesus Christ of Latter-day Saints"
+    },
+    {
+      "domain": "lds.org",
+      "reason": "Church of Jesus Christ of Latter-day Saints"
+    },
+    {
+      "domain": "mormon.org",
+      "reason": "Church of Jesus Christ of Latter-day Saints"
+    },
+    {
+      "domain": "christianscience.com",
+      "reason": "Christian Science"
+    },
+    {
+      "domain": "scientology.org",
+      "reason": "Scientology"
+    },
+    {
+      "domain": "reddit.com",
+      "reason": "Anonymous forum"
+    },
+    {
+      "domain": "quora.com",
+      "reason": "Anonymous Q and A"
+    },
+    {
+      "domain": "medium.com",
+      "reason": "Unvetted blogging platform"
+    },
+    {
+      "domain": "youtube.com",
+      "reason": "Unvetted video platform"
+    },
+    {
+      "domain": "facebook.com",
+      "reason": "Social network"
+    },
+    {
+      "domain": "x.com",
+      "reason": "Social network"
+    },
+    {
+      "domain": "twitter.com",
+      "reason": "Social network"
+    },
+    {
+      "domain": "tiktok.com",
+      "reason": "Social network"
+    },
+    {
+      "domain": "pinterest.com",
+      "reason": "Social network"
+    },
+    {
+      "domain": "answers.com",
+      "reason": "Anonymous Q and A"
+    },
+    {
+      "domain": "wikipedia.org",
+      "reason": "Open wiki, not an author"
+    }
+  ],
+  "denied_authors": [
+    {
+      "id": "joseph-smith",
+      "name": "Joseph Smith",
+      "aliases": [
+        "Joseph Smith Jr."
+      ]
+    },
+    {
+      "id": "brigham-young",
+      "name": "Brigham Young",
+      "aliases": []
+    },
+    {
+      "id": "charles-taze-russell",
+      "name": "Charles Taze Russell",
+      "aliases": [
+        "Pastor Russell"
+      ]
+    },
+    {
+      "id": "mary-baker-eddy",
+      "name": "Mary Baker Eddy",
+      "aliases": []
+    },
+    {
+      "id": "l-ron-hubbard",
+      "name": "L. Ron Hubbard",
+      "aliases": []
+    }
+  ],
+  "topic_synonyms": {
+    "evil": [
+      "sin",
+      "wickedness",
+      "iniquity",
+      "suffering",
+      "affliction",
+      "providence",
+      "theodicy"
+    ],
+    "suffering": [
+      "affliction",
+      "tribulation",
+      "trial",
+      "cross",
+      "chastisement",
+      "pain"
+    ],
+    "pain": [
+      "suffering",
+      "affliction",
+      "sorrow"
+    ],
+    "grace": [
+      "mercy",
+      "favour",
+      "favor",
+      "justification",
+      "unmerited"
+    ],
+    "forgiveness": [
+      "pardon",
+      "remission",
+      "mercy",
+      "repentance"
+    ],
+    "forgive": [
+      "pardon",
+      "remission",
+      "mercy"
+    ],
+    "salvation": [
+      "redemption",
+      "justification",
+      "atonement",
+      "saved"
+    ],
+    "faith": [
+      "belief",
+      "trust",
+      "believe"
+    ],
+    "prayer": [
+      "supplication",
+      "intercession",
+      "petition",
+      "communion"
+    ],
+    "pray": [
+      "prayer",
+      "supplication",
+      "intercession"
+    ],
+    "trinity": [
+      "triune",
+      "godhead",
+      "persons",
+      "substance"
+    ],
+    "holy spirit": [
+      "holy ghost",
+      "comforter",
+      "paraclete"
+    ],
+    "heaven": [
+      "paradise",
+      "eternal life",
+      "glory",
+      "blessedness"
+    ],
+    "hell": [
+      "damnation",
+      "perdition",
+      "punishment",
+      "everlasting"
+    ],
+    "death": [
+      "mortality",
+      "resurrection",
+      "grave"
+    ],
+    "love": [
+      "charity",
+      "affection"
+    ],
+    "hope": [
+      "expectation",
+      "patience",
+      "promise"
+    ],
+    "sin": [
+      "transgression",
+      "iniquity",
+      "trespass"
+    ],
+    "repentance": [
+      "contrition",
+      "penitence",
+      "conversion"
+    ],
+    "sabbath": [
+      "lord's day",
+      "rest"
+    ],
+    "baptism": [
+      "washing",
+      "regeneration",
+      "sacrament"
+    ],
+    "communion": [
+      "eucharist",
+      "lord's supper",
+      "sacrament"
+    ],
+    "church": [
+      "congregation",
+      "communion of saints"
+    ],
+    "free will": [
+      "liberty",
+      "choice",
+      "predestination",
+      "election"
+    ],
+    "predestination": [
+      "election",
+      "foreordained",
+      "providence"
+    ],
+    "anger": [
+      "wrath"
+    ],
+    "fear": [
+      "dread",
+      "reverence"
+    ],
+    "doubt": [
+      "unbelief",
+      "temptation",
+      "assurance"
+    ],
+    "wisdom": [
+      "prudence",
+      "knowledge"
+    ],
+    "marriage": [
+      "matrimony",
+      "wedlock",
+      "husband",
+      "wife"
+    ],
+    "money": [
+      "riches",
+      "wealth",
+      "mammon",
+      "covetousness",
+      "almsgiving"
+    ],
+    "work": [
+      "calling",
+      "labour",
+      "labor",
+      "diligence",
+      "vocation"
+    ],
+    "humility": [
+      "pride",
+      "meekness",
+      "lowliness"
+    ],
+    "joy": [
+      "rejoicing",
+      "gladness",
+      "happiness"
+    ],
+    "peace": [
+      "rest",
+      "quietness",
+      "tranquillity"
+    ],
+    "temptation": [
+      "tempt",
+      "resist",
+      "devil",
+      "trial"
+    ],
+    "anxiety": [
+      "worry",
+      "care",
+      "trouble",
+      "trust"
+    ],
+    "jesus": [
+      "christ",
+      "saviour",
+      "son of god"
+    ],
+    "god": [
+      "lord",
+      "almighty",
+      "creator"
+    ],
+    "creation": [
+      "created",
+      "beginning",
+      "maker"
+    ],
+    "bible": [
+      "scripture",
+      "word of god",
+      "holy writ"
+    ],
+    "miracles": [
+      "wonders",
+      "signs",
+      "power"
+    ],
+    "purpose": [
+      "calling",
+      "providence",
+      "end of man",
+      "glory of god"
+    ],
+    "meaning": [
+      "purpose",
+      "end of man",
+      "glory of god"
+    ],
+    "justice": [
+      "righteousness",
+      "judgment"
+    ],
+    "judgment": [
+      "judgement",
+      "justice",
+      "day of the lord"
+    ],
+    "angels": [
+      "angel",
+      "spirits",
+      "host"
+    ],
+    "demons": [
+      "devils",
+      "satan",
+      "evil spirits"
+    ],
+    "suicide": [
+      "despair",
+      "self-murder"
+    ],
+    "depression": [
+      "despair",
+      "melancholy",
+      "sorrow",
+      "affliction"
+    ],
+    "anxious": [
+      "worry",
+      "care",
+      "trouble"
+    ]
+  }
+}
