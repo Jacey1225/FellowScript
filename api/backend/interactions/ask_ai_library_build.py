@@ -68,16 +68,20 @@ class ManifestError(ValueError):
 # ── Structure profiles ───────────────────────────────────────────────────────
 # Each profile is an ordered list of heading levels. Matching a level clears
 # deeper levels. ``label`` is formatted with the regex groups (1-based).
-_BOOK = (rf"^\s*BOOK\s+({_NUM})\b", "Book {1}")
+_ORD = (r"(?:FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH|TENTH|ELEVENTH|TWELFTH|THIRTEENTH|"
+        r"FOURTEENTH|FIFTEENTH|SIXTEENTH|SEVENTEENTH|EIGHTEENTH|NINETEENTH|TWENTIETH|TWENTY-FIRST|TWENTY-SECOND)")
+# "BOOK II", "BOOK FIRST." and "THE FIRST BOOK" (exactly one of the two groups matches).
+_BOOK = (rf"^\s*(?:(?:BOOK|Book)\s+({_NUM}|{_ORD})|THE\s+({_ORD})\s+BOOK)\b", "Book {1}{2}")
 _PART = (rf"^\s*PART\s+({_NUM}|FIRST|SECOND|THIRD|FOURTH)\b", "Part {1}")
-_CHAPTER = (rf"^\s*(?:CHAPTER|Chapter)\s+({_NUM})\b", "Chapter {1}")
+_CHAPTER = (rf"^\s*(?:CHAPTER|Chapter|CHAP\.)\s+({_NUM})\b", "Chapter {1}")
 _PROFILES: dict[str, list[tuple[str, str]]] = {
     "book_chapter": [_BOOK, _CHAPTER],
+    "part_chapter": [_PART, _CHAPTER],
     "chapter": [_CHAPTER],
     "summa": [(r"^\s*(?:QUESTION|Question|Q\.)\s*(\d+)\b", "Question {1}"),
               (r"^\s*(?:ARTICLE|Article)\s+(\d+)\b", "Article {1}")],
     "homily": [(rf"^\s*(?:HOMILY|Homily)\s+({_NUM})\b", "Homily {1}")],
-    "psalm": [(r"^\s*(?:PSALM|Psalm)\s+(\d+)\b", "Psalm {1}")],
+    "psalm": [(rf"^\s*(?:PSALM|Psalm)\s+(\d+|{_ROMAN})\b", "Psalm {1}")],
     "section": [(rf"^\s*(?:SECTION|Section|ARTICLE|Article)\s+({_NUM})\b", "Section {1}"),
                 (rf"^\s*({_ROMAN})\.?\s*$", "Section {1}")],
     "catechism": [(r"^\s*((?:THE\s+)?[A-Z][A-Z ,'-]{5,70})\s*$", "{1}")],
@@ -387,6 +391,8 @@ def _heading_label(profile: list[tuple[str, str]], para: str):
             text = label
             for gi, g in enumerate(m.groups(), start=1):
                 g = (g or "").strip()
+                if re.fullmatch(_ORD, g):
+                    g = g.title()
                 if len(profile) == 1 and profile[0][1] == "{1}":
                     g = g.title()
                 text = text.replace("{%d}" % gi, g)
