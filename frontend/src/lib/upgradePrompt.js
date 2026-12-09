@@ -7,6 +7,8 @@
 // `blockedFromBody`/`blockedFromResponse` and, on a hit, `showUpgradePrompt`.
 // Any other 403 (permission, note_chars) is not matched and keeps its own handling.
 
+import { askAiLimitMessage } from './askAiLimit.js';
+
 export const BLOCKED_RESOURCES = [
   'notes', 'agent_events', 'sessions', 'session_summaries', 'explorer_publish',
 ];
@@ -33,6 +35,14 @@ export async function blockedFromResponse(res) {
 export const UPGRADE_TITLE = 'Not available on the Free plan';
 export const UPGRADE_CTA = 'Subscribe to unlock it.';
 
+// Ask AI's free allowance (task 20261209-ask-ai-free-usage-limit) is a usage
+// cap, not a locked feature, so it gets its own title and call to action. Its
+// info comes from the WebSocket ask_ai_limit frame (lib/askAiLimit.js).
+export const ASK_AI_UPGRADE_TITLE = 'Free Ask AI allowance used';
+export const ASK_AI_UPGRADE_CTA = 'Subscribe for unlimited Ask AI.';
+export const upgradeTitle = (info) => (info?.resource === 'ask_ai' ? ASK_AI_UPGRADE_TITLE : UPGRADE_TITLE);
+export const upgradeCta = (info) => (info?.resource === 'ask_ai' ? ASK_AI_UPGRADE_CTA : UPGRADE_CTA);
+
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Copy per resource; numbers come from the blocked body, never literals.
@@ -55,6 +65,8 @@ export function upgradeBody(info) {
       return 'Session summaries are for subscribers.';
     case 'explorer_publish':
       return 'Publishing a group to Explorer is for subscribers. Browsing and joining stay free.';
+    case 'ask_ai':
+      return askAiLimitMessage(info);
     default:
       return 'This is not available on the Free plan.';
   }

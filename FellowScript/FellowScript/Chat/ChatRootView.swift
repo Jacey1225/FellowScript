@@ -183,6 +183,8 @@ struct ChatRootView: View {
         }
         .sheet(item: $activeAgent) { agent in
             AgentChatView(agent: agent)
+                // Ask AI's free allowance prompt (ask_ai_limit) must show above this sheet.
+                .upgradePrompt(onSubscribe: { activeAgent = nil })
                 .onboardingCoach(surfaces: [.agentChatSheet])
                 .onDisappear { OnboardingEngine.shared.surfaceDismissed(.agentChatSheet) }
         }

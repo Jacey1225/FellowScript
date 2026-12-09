@@ -26,6 +26,10 @@ enum VerseAskError: Error, Equatable {
     case timeout
     case network
     case server(String)
+    /// The free Ask AI allowance is used up (ask_ai_limit frame, task
+    /// 20261209-ask-ai-free-usage-limit). Plain values so the nonisolated
+    /// parser can build it; the view model turns it into a BlockedInfo.
+    case askAiLimit(content: String, used: Int, limit: Int, resetsAt: String?, period: String?)
 }
 
 enum VerseAskFrame {
@@ -38,6 +42,12 @@ enum VerseAskFrame {
         }
         let content = (obj["content"] as? String) ?? ""
         if (obj["role"] as? String) == "error" {
+            if (obj["code"] as? String) == "ask_ai_limit" {
+                throw VerseAskError.askAiLimit(content: content, used: (obj["used"] as? Int) ?? 0,
+                                               limit: (obj["limit"] as? Int) ?? 0,
+                                               resetsAt: obj["resets_at"] as? String,
+                                               period: obj["period"] as? String)
+            }
             throw VerseAskError.server(content)
         }
         guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

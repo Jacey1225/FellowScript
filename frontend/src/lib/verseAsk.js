@@ -5,6 +5,7 @@
 // so there is no chat id and no history refresh. Mirrors the iOS placement
 // function (placeVerseAskOverlay) so both platforms test the same rules.
 import { WS_BASE } from '../config.js';
+import { askAiLimitFromFrame, askAiLimitMessage } from './askAiLimit.js';
 
 export const MAX_QUESTION_CHARS = 500;
 export const COUNTER_FROM = 450;
@@ -61,11 +62,13 @@ export function verseContextFromSpan(span, book, chapter) {
 }
 
 export class VerseAskError extends Error {
-  // kind: 'offline' | 'network' | 'server' | 'timeout'
-  constructor(kind, message) {
+  // kind: 'offline' | 'network' | 'server' | 'timeout' | 'limit'
+  // `limit` (kind 'limit' only): the upgrade-prompt info from an ask_ai_limit frame.
+  constructor(kind, message, limit = null) {
     super(message || kind);
     this.name = 'VerseAskError';
     this.kind = kind;
+    this.limit = limit;
   }
 }
 
@@ -78,6 +81,9 @@ const COPY_LIMIT = "You've asked a lot today. Try again later.";
 export function verseAskErrorCopy(err) {
   if (!err) return COPY_GENERIC;
   if (err.kind === 'offline') return COPY_OFFLINE;
+  // Free Ask AI allowance used: our own copy with the local reset time, never
+  // the generic rate-limit text.
+  if (err.kind === 'limit') return askAiLimitMessage(err.limit);
   if (err.kind === 'server' && err.message) {
     if (/too many|slow down|rate/i.test(err.message)) return COPY_LIMIT;
     return err.message;
@@ -118,7 +124,9 @@ export function askVerse({ userId, question, verseContext, signal }) {
     ws.onmessage = (e) => {
       let data;
       try { data = JSON.parse(e.data); } catch { finish(reject, new VerseAskError('network')); return; }
-      if (data.role === 'error') finish(reject, new VerseAskError('server', data.content));
+      const limit = askAiLimitFromFrame(data);
+      if (limit) finish(reject, new VerseAskError('limit', data.content, limit));
+      else if (data.role === 'error') finish(reject, new VerseAskError('server', data.content));
       else if (typeof data.content === 'string' && data.content.trim()) finish(resolve, data.content);
       else finish(reject, new VerseAskError('network'));
     };

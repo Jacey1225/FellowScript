@@ -502,6 +502,29 @@ final class AgentChatViewModel: ObservableObject {
             }
             return
         }
+        // Ask AI free allowance gate (task 20261209-ask-ai-free-usage-limit). The
+        // message was rejected before it was saved, on /ask-ai/ws and the legacy
+        // /agent/ws alike: never a bubble. Hand the draft back; at the limit open
+        // the upgrade prompt with the reset time, otherwise say why it wasn't sent.
+        if json["role"] as? String == "error", let code = json["code"] as? String,
+           AskAiAllowance.gateCodes.contains(code) {
+            let active = activeChatId ?? ""
+            let key = frameChat.flatMap { $0.isEmpty ? nil : $0 } ?? active
+            pendingChats.remove(key)
+            refreshThinking()
+            if key == active {
+                restoreDraft(key)
+            } else {
+                lastSent[key] = nil   // never put into another chat's composer
+            }
+            if let info = AskAiAllowance.blockedInfo(fromFrame: json) {
+                UpgradePromptCenter.shared.present(info)
+            } else {
+                let content = (json["content"] as? String) ?? ""
+                sendError = content.isEmpty ? AskAiAllowance.unavailableCopy : content
+            }
+            return
+        }
         guard let content = json["content"] as? String else { return }
         let reply = FSAgentMessage(
             id:        UUID().uuidString,

@@ -6,7 +6,7 @@ import { CrownOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   getUpgradePrompt, subscribeUpgradePrompt, dismissUpgradePrompt,
-  upgradeBody, UPGRADE_TITLE, UPGRADE_CTA, scrollToSubscription,
+  upgradeBody, upgradeTitle, upgradeCta, scrollToSubscription,
 } from '../lib/upgradePrompt.js';
 
 // Task 20261002-free-plan-limits-ui: the single reusable "not available on the
@@ -65,9 +65,9 @@ export default function UpgradeModal() {
     >
       <div className="fs-upgrade-inner" data-testid="upgrade-modal">
         <div className="fs-upgrade-icon" aria-hidden="true"><CrownOutlined /></div>
-        <h2 id="fs-upgrade-title" className="fs-upgrade-title">{UPGRADE_TITLE}</h2>
+        <h2 id="fs-upgrade-title" className="fs-upgrade-title">{upgradeTitle(info)}</h2>
         <p id="fs-upgrade-body" className="fs-upgrade-body">
-          {upgradeBody(info)} {UPGRADE_CTA}
+          {upgradeBody(info)} {upgradeCta(info)}
         </p>
         <Button ref={subscribeRef} type="primary" block className="fs-upgrade-primary" onClick={onSubscribe}>
           Subscribe

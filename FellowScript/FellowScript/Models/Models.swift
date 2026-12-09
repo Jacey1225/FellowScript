@@ -185,6 +185,9 @@ struct FSUsage: Codable {
     /// Features with no free allowance (session_summaries, explorer_publish).
     /// nil when the server predates them. See PlanBlock.swift.
     var paid_only:   [String: FSPaidOnlyFlag]? = nil
+    /// Ask AI free allowance (task 20261209-ask-ai-free-usage-limit). nil when
+    /// the server predates it. Decoded type lives in NetworkService+Subscriptions.swift.
+    var ask_ai:      FSAskAiUsage? = nil
 
     var notes:              FSUsageResource { resources["notes"] ?? FSUsageResource() }
     var agentEvents:        FSUsageResource { resources["agent_events"] ?? FSUsageResource() }

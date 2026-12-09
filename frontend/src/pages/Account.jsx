@@ -31,6 +31,7 @@ import { webSafeReaderPath } from '../lib/pendingPurchase.js';
 import { API } from '../config.js';
 import { useDeclineFriendRequest } from '../hooks/useDeclineFriendRequest.js';
 import { handleBlockedResponse, showUpgradePrompt } from '../lib/upgradePrompt.js';
+import { askAiUsageLine } from '../lib/askAiLimit.js';
 import { useCapabilities } from '../hooks/useCapabilities.js';
 
 dayjs.extend(utc);
@@ -116,6 +117,33 @@ function UsageMeter({ label, hint, data }) {
           trailColor="rgba(244,228,193,0.12)"
         />
       )}
+    </div>
+  );
+}
+
+// Ask AI free allowance (task 20261209-ask-ai-free-usage-limit): a percentage
+// and the local reset time from `usage.ask_ai`, never raw tokens or a request
+// count. Renders nothing for subscribers (unlimited), while enforcement is off
+// for this user, or for an older server with no `ask_ai` key.
+function AskAiUsageRow({ askAi }) {
+  const line = askAiUsageLine(askAi);
+  if (!line) return null;
+  return (
+    <div style={{ marginBottom: '1rem' }} data-testid="ask-ai-usage">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: '0.3rem' }}>
+        <Text style={{ fontFamily: "inherit", color: 'rgba(244,228,193,0.85)', fontSize: '0.85rem' }}>Ask AI</Text>
+        <Text style={{ fontFamily: "inherit", fontSize: '0.8rem', textAlign: 'right', color: line.maxed ? '#e08b8b' : 'rgba(244,228,193,0.7)' }}>
+          {line.text}
+        </Text>
+      </div>
+      <Progress
+        percent={line.percent}
+        showInfo={false}
+        size="small"
+        aria-label={line.text}
+        strokeColor={line.maxed ? '#c0392b' : 'var(--gold)'}
+        trailColor="rgba(244,228,193,0.12)"
+      />
     </div>
   );
 }
@@ -1099,6 +1127,7 @@ export default function Account() {
               : <UsageMeter label="Scheduled devotions" data={usage.resources?.agent_events} />}
             {usage.resources?.sessions && <UsageMeter label="Hosting sessions" hint="at a time" data={usage.resources.sessions} />}
             <UsageMeter label="Notifications" data={usage.resources?.agent_notifications} />
+            <AskAiUsageRow askAi={usage.ask_ai} />
             <PaidOnlyRow label="Session summaries" info={usage.paid_only?.session_summaries} />
             <PaidOnlyRow label="Explorer publishing" info={usage.paid_only?.explorer_publish} />
             {!usage.subscribed && (

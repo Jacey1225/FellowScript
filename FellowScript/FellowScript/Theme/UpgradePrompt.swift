@@ -29,6 +29,13 @@ final class UpgradePromptCenter: ObservableObject {
         return true
     }
 
+    /// Shows the prompt for a block that did not arrive as an HTTP error (the
+    /// Ask AI ask_ai_limit WebSocket frame).
+    func present(_ info: BlockedInfo) {
+        prompt = info
+        blockCount += 1
+    }
+
     func dismiss() { prompt = nil }
 
     func subscribe() {
@@ -94,7 +101,7 @@ struct UpgradePromptCard: View {
                     }
                     .accessibilityHidden(true)
 
-                    Text(PlanBlock.title)
+                    Text(PlanBlock.title(for: info))
                         .font(.playfair(Theme.fontDisplayMD))
                         .foregroundColor(Theme.goldLight)
                         .multilineTextAlignment(.center)
@@ -102,7 +109,7 @@ struct UpgradePromptCard: View {
                         .accessibilityFocused($titleFocused)
                         .accessibilityIdentifier("upgradePromptTitle")
 
-                    Text("\(PlanBlock.body(for: info)) \(PlanBlock.cta)")
+                    Text("\(PlanBlock.body(for: info)) \(PlanBlock.cta(for: info))")
                         .font(.inter(Theme.fontBody))
                         .foregroundColor(Theme.textPrimary.opacity(0.92))
                         .multilineTextAlignment(.center)

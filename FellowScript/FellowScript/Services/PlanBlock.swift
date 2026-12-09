@@ -15,6 +15,10 @@ struct BlockedInfo: Equatable {
     let resource: String
     let used: Int
     let limit: Int
+    /// Ask AI allowance only (resource "ask_ai", from the WebSocket
+    /// ask_ai_limit frame): when it resets and which window ("day"|"month").
+    var resetsAt: Date? = nil
+    var period: String? = nil
 
     /// Features with no free allowance at all (server sends paid_only: true).
     var paidOnly: Bool { PlanBlock.paidOnlyResources.contains(resource) }
@@ -30,6 +34,15 @@ enum PlanBlock {
 
     static let title = "Not available on the Free plan"
     static let cta = "Subscribe to unlock it."
+
+    /// Ask AI's free allowance is a usage cap, not a locked feature, so it has
+    /// its own title and call to action (task 20261209-ask-ai-free-usage-limit).
+    static func title(for info: BlockedInfo) -> String {
+        info.resource == AskAiAllowance.resource ? AskAiAllowance.upgradeTitle : title
+    }
+    static func cta(for info: BlockedInfo) -> String {
+        info.resource == AskAiAllowance.resource ? AskAiAllowance.upgradeCta : cta
+    }
 
     /// The one detector: nil unless `error` is a plan block for one of the five flows.
     static func info(from error: Error) -> BlockedInfo? {
@@ -60,6 +73,8 @@ enum PlanBlock {
             return "Session summaries are for subscribers."
         case "explorer_publish":
             return "Publishing a group to Explorer is for subscribers. Browsing and joining stay free."
+        case AskAiAllowance.resource:
+            return AskAiAllowance.limitMessage(info)
         default:
             return "This is not available on the Free plan."
         }

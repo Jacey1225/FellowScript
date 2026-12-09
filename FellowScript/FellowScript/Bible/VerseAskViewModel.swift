@@ -22,7 +22,19 @@ enum VerseAskCopy {
             if m.range(of: "too many|slow down|rate", options: [.regularExpression, .caseInsensitive]) != nil { return limit }
             return m.isEmpty ? generic : m
         case .timeout, .network: return generic
+        // Free Ask AI allowance used: own copy with the local reset time, never
+        // the rate-limit replacement above.
+        case .askAiLimit(_, let used, let limit, let resetsAt, let period):
+            return AskAiAllowance.limitMessage(
+                AskAiAllowance.blockedInfo(used: used, limit: limit, resetsAt: resetsAt, period: period))
         }
+    }
+
+    /// Upgrade-prompt info when `error` is the Ask AI allowance block, else nil.
+    static func allowanceBlock(for error: Error) -> BlockedInfo? {
+        guard case VerseAskError.askAiLimit(_, let used, let limit, let resetsAt, let period)? = error as? VerseAskError
+        else { return nil }
+        return AskAiAllowance.blockedInfo(used: used, limit: limit, resetsAt: resetsAt, period: period)
     }
 }
 
@@ -44,23 +56,29 @@ final class VerseAskViewModel: ObservableObject {
     @Published var draft = ""
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var copied = false
+    /// The last failure was the free Ask AI allowance: Try again would only
+    /// fail again, so the overlay hides it (the upgrade prompt opens instead).
+    @Published private(set) var blockedByAllowance = false
 
     private let userId: String
     private let transport: VerseAskTransport
     private let copyToPasteboard: (String) -> Void
+    private let presentUpgrade: @MainActor (BlockedInfo) -> Void
     private var task: Task<Void, Never>?
     private var copiedReset: Task<Void, Never>?
     private var generation = 0
 
     init(userId: String, verseNumber: Int, context: VerseAskContext,
          transport: VerseAskTransport,
-         copyToPasteboard: @escaping (String) -> Void = { UIPasteboard.general.string = $0 }) {
+         copyToPasteboard: @escaping (String) -> Void = { UIPasteboard.general.string = $0 },
+         presentUpgrade: @escaping @MainActor (BlockedInfo) -> Void = { UpgradePromptCenter.shared.present($0) }) {
         self.userId = userId
         self.verseNumber = verseNumber
         self.reference = context.reference
         self.context = context
         self.transport = transport
         self.copyToPasteboard = copyToPasteboard
+        self.presentUpgrade = presentUpgrade
     }
 
     var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -86,6 +104,7 @@ final class VerseAskViewModel: ObservableObject {
         generation += 1
         let gen = generation
         phase = .loading(question: question)
+        blockedByAllowance = false
         task = Task { [weak self] in
             guard let self else { return }
             do {
@@ -97,6 +116,12 @@ final class VerseAskViewModel: ObservableObject {
             } catch {
                 guard gen == self.generation, !Task.isCancelled else { return }
                 self.phase = .failed(question: question, message: VerseAskCopy.message(for: error))
+                // Nothing was saved and the draft is untouched; open the
+                // upgrade prompt with the reset time.
+                if let info = VerseAskCopy.allowanceBlock(for: error) {
+                    self.blockedByAllowance = true
+                    self.presentUpgrade(info)
+                }
             }
         }
     }

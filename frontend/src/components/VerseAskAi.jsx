@@ -6,6 +6,7 @@ import {
   askVerse, verseAskErrorCopy, placeVerseAskOverlay, placeVerseAskColumn,
   MAX_QUESTION_CHARS, COUNTER_FROM,
 } from '../lib/verseAsk.js';
+import { getUpgradePrompt, showUpgradePrompt } from '../lib/upgradePrompt.js';
 import '../styles/verseAsk.css';
 
 // Per-verse "Ask AI" (task 20261112-verse-ask-ai). Everything here is a
@@ -95,6 +96,7 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
   const [asked, setAsked] = useState('');
   const [answer, setAnswer] = useState('');
   const [errorCopy, setErrorCopy] = useState('');
+  const [limited, setLimited] = useState(false); // error is the Ask AI allowance (no Try again)
   const [copied, setCopied] = useState(false);
   const [geo, setGeo] = useState(null);
   const reduced = prefersReducedMotion();
@@ -138,8 +140,13 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
   // panel itself is allowed.
   useEffect(() => {
     const inside = (t) => !!(t && (pillRef.current?.contains(t) || panelRef.current?.contains(t)));
-    const onDown = (e) => { if (!inside(e.target)) onClose(); };
-    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
+    // While the upgrade prompt (opened by an ask_ai_limit reply) is up, taps
+    // and Escape belong to it: the overlay and its typed question stay.
+    const onDown = (e) => { if (!getUpgradePrompt() && !inside(e.target)) onClose(); };
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || getUpgradePrompt()) return;
+      e.preventDefault(); e.stopPropagation(); onClose();
+    };
     const onScroll = (e) => { if (!inside(e.target)) onClose(); };
     document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('keydown', onKey, true);
@@ -166,6 +173,7 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
     setAsked(q);
     setAnswer('');
     setErrorCopy('');
+    setLimited(false);
     setCopied(false);
     setStatus('loading');
     try {
@@ -178,7 +186,12 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
     } catch (err) {
       if (ctl.signal.aborted || err?.name === 'AbortError') return;
       setErrorCopy(verseAskErrorCopy(err));
+      setLimited(err?.kind === 'limit');
       setStatus('error');
+      // Free Ask AI allowance used (task 20261209-ask-ai-free-usage-limit):
+      // nothing was saved, the question stays in the input, and the upgrade
+      // prompt opens with the reset time.
+      if (err?.kind === 'limit' && err.limit) showUpgradePrompt(err.limit);
     }
   }, [userId, reference, verseText]);
 
@@ -197,6 +210,7 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
       copyTimerRef.current = setTimeout(() => setCopied(false), 1600);
     } catch {
       setErrorCopy("Couldn't copy that. Select the text and copy it instead.");
+      setLimited(false);
       setStatus('error');
     }
   };
@@ -276,7 +290,9 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
             <div className="va-error" role="alert">
               <WarningOutlined className="va-error-icon" aria-hidden="true" />
               <span>{errorCopy}</span>
-              <button type="button" className="va-text-btn" onClick={() => send(asked || question)}>Try again</button>
+              {!limited && (
+                <button type="button" className="va-text-btn" onClick={() => send(asked || question)}>Try again</button>
+              )}
             </div>
           )}
           {status === 'done' && (

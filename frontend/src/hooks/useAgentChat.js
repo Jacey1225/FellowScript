@@ -1,7 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { message } from 'antd';
 import { API, WS_BASE } from '../config.js';
-import { handleBlockedResponse } from '../lib/upgradePrompt.js';
+import { handleBlockedResponse, showUpgradePrompt } from '../lib/upgradePrompt.js';
+import { ASK_AI_GATE_CODES, askAiLimitFromFrame, askAiLimitMessage } from '../lib/askAiLimit.js';
 import { compareTimestamps } from '../utils.js';
 import {
   AgentChatHttpError, ASK_AI_AGENT, ASK_AI_CHAT_LIMIT_MESSAGE, CHAT_DELETE_FAILED_MESSAGE, CHAT_GONE_MESSAGE,
@@ -295,6 +296,23 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
           setPending(key, false);
           restoreDraft(key);
           setCreateChatError(ASK_AI_CHAT_LIMIT_MESSAGE);
+          return;
+        }
+        // Ask AI free allowance gate (task 20261209-ask-ai-free-usage-limit).
+        // The message was rejected before it was saved, on /ask-ai/ws and the
+        // legacy /agent/ws alike: drop the bubble, hand the text back, and
+        // show a notice. At the limit, also open the upgrade prompt with the
+        // reset time in local time.
+        if (data.role === 'error' && ASK_AI_GATE_CODES.includes(data.code)) {
+          setPending(key, false);
+          restoreDraft(key);
+          const limit = askAiLimitFromFrame(data);
+          if (limit) {
+            setCreateChatError(askAiLimitMessage(limit));
+            showUpgradePrompt(limit);
+          } else {
+            setCreateChatError(data.content || "Ask AI isn't available right now. Please try again in a moment.");
+          }
           return;
         }
         // A frame tagged for another chat never touches this transcript.

@@ -37,6 +37,10 @@ extension AccountView {
                     freeLimitRow(row)
                     Divider().background(Theme.borderGray)
                 }
+                if let line = AskAiAllowance.usageLine(usage.ask_ai) {
+                    askAiUsageRow(line)
+                    Divider().background(Theme.borderGray)
+                }
             } else {
                 Text("Loading limits")
                     .font(.system(size: Theme.fontSM)).foregroundColor(Theme.textSecondary)
@@ -62,6 +66,30 @@ extension AccountView {
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Ask AI free allowance (task 20261209-ask-ai-free-usage-limit): percent of
+    /// the current window used plus the local reset time, never raw tokens or a
+    /// request count. Only shown when the server enforces the allowance for
+    /// this user (see AskAiAllowance.usageLine).
+    func askAiUsageRow(_ line: AskAiUsageLine) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.spacingSM) {
+                Text("Ask AI").font(.system(size: Theme.fontSM)).foregroundColor(Theme.parchment)
+                Spacer(minLength: Theme.spacingSM)
+                Text(line.text)
+                    .font(.system(size: Theme.fontSM)).multilineTextAlignment(.trailing)
+                    .foregroundColor(line.maxed ? Theme.error : Theme.gold)
+            }
+            ProgressView(value: Double(line.percent), total: 100)
+                .tint(line.maxed ? Theme.error : Theme.gold)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, Theme.spacingXS)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Ask AI, \(line.text)")
+        .accessibilityIdentifier("askAiUsageRow")
     }
 
     var subscriptionSection: some View {

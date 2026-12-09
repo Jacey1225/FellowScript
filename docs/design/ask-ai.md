@@ -60,6 +60,8 @@ Enforcement is behind the flag `ask_ai_free_usage_limit` (ships off). With it on
 
 `GET /subscriptions/user/{user_id}/usage` includes an `ask_ai` key: `{unlimited, enforced, period, used, limit, remaining, percent_used, resets_at, daily_used, daily_limit, monthly_used, monthly_limit}`.
 
+What clients do (web and iOS): the three gate codes are never shown as a chat bubble. The message wasn't saved, so the chat removes its bubble and puts the text back in the composer. On `ask_ai_limit` the chat and the verse ask both open the existing upgrade prompt ("Free Ask AI allowance used") with the reset time in the device's local time. The verse ask keeps the typed question and hides Try again. The other two codes show their server text ("Message Not Sent" on iOS, the chat notice on web). The Account plan usage shows "X% of today's Ask AI used, resets at <time>" (or "this month's ... resets on <date>" when the monthly ceiling is the binding window). Raw tokens and request counts are never shown, and the row is hidden for subscribers and while enforcement is off for the user. Web: `frontend/src/lib/askAiLimit.js`. iOS: `Services/AskAiAllowance.swift`.
+
 ## Data model and migration
 
 - `agents.is_default BOOLEAN` marks each user's one canonical agent; a partial unique index (`idx_agents_one_default_per_user`) allows at most one per user. Added additively at boot.

@@ -7,6 +7,26 @@
 
 import Foundation
 
+/// `ask_ai` key of GET /subscriptions/user/{id}/usage (task 20261209-ask-ai-free-
+/// usage-limit). Additive and optional: every field is optional so an older or
+/// partial payload still decodes the rest of FSUsage. Nothing is defaulted into
+/// a fake value; AskAiAllowance.usageLine shows no row when a figure is missing.
+/// `percent_used`/`resets_at` describe the binding window (`period` day|month).
+struct FSAskAiUsage: Codable, Equatable {
+    var unlimited:     Bool?   = nil
+    var enforced:      Bool?   = nil
+    var period:        String? = nil
+    var used:          Int?    = nil
+    var limit:         Int?    = nil
+    var remaining:     Int?    = nil
+    var percent_used:  Int?    = nil
+    var resets_at:     String? = nil
+    var daily_used:    Int?    = nil
+    var daily_limit:   Int?    = nil
+    var monthly_used:  Int?    = nil
+    var monthly_limit: Int?    = nil
+}
+
 extension NetworkService {
 
     func fetchUserSubscription(userId: String) async throws -> FSSubscription? {

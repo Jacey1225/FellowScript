@@ -289,11 +289,13 @@ struct VerseAskOverlay: View {
                         .foregroundColor(Theme.textPrimary.opacity(0.85))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Button("Try again") { vm.retry() }
-                    .font(.inter(Theme.fontSM, weight: .semibold))
-                    .foregroundColor(Theme.gold)
-                    .frame(minHeight: 44, alignment: .leading)
-                    .accessibilityHint("Sends your question again")
+                if !vm.blockedByAllowance {
+                    Button("Try again") { vm.retry() }
+                        .font(.inter(Theme.fontSM, weight: .semibold))
+                        .foregroundColor(Theme.gold)
+                        .frame(minHeight: 44, alignment: .leading)
+                        .accessibilityHint("Sends your question again")
+                }
             }
         }
         .animation(fade, value: vm.phase)
