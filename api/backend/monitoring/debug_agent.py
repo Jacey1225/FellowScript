@@ -11,8 +11,9 @@ instructed never to narrate as something it did rather than something it
 recommends.
 
 Per `default_resolutions.credential_scope` in architecture.json, this reuses
-AgentManager's existing OpenRouter wiring (MODELNAME/BASEURL/HEADERS from
-`backend/interactions/agent.py`) rather than provisioning a second isolated
+AgentManager's existing OpenRouter wiring (MODELNAME from
+`backend/interactions/agent.py`, transport via the shared metered client
+`backend/interactions/openrouter_client.py`, purpose "debug") rather than provisioning a second isolated
 credential -- both sit at the same read-only chat-completion trust level.
 
 Data-boundary care: before any CloudWatch context reaches the prompt,
@@ -26,12 +27,13 @@ import logging
 import re
 from typing import Any
 
-import requests
+import requests  # noqa: F401  (tests patch debug_agent.requests.post; the call goes through openrouter_client)
 
 from backend.errors import SaveFailedError
 
 from db import DBManager
-from backend.interactions.agent import MODELNAME, BASEURL, HEADERS
+from backend.interactions.agent import MODELNAME
+from backend.interactions import openrouter_client as orc
 from schemas.watchdog import DetectionReport
 
 logger = logging.getLogger(__name__)
@@ -173,8 +175,8 @@ def _scrub(value: Any) -> Any:
 
 
 def _call_debug_api(user_content: str) -> str:
-    """Same OpenRouter wiring shape as AgentManager._call_api (same
-    MODELNAME/BASEURL/HEADERS/timeout) with this agent's own system prompt
+    """Same OpenRouter wiring as AgentManager._call_api (same MODELNAME,
+    shared openrouter_client.chat_completion, same timeout) with this agent's own system prompt
     -- AgentManager's PROMPT is a per-user Bible-study persona, not
     applicable here, so only the credential/transport wiring is reused.
 
@@ -183,22 +185,15 @@ def _call_debug_api(user_content: str) -> str:
     distinct, non-ERROR-level, non-retried outcome instead of the generic
     upstream-failure path.
     """
-    body = {
-        "model": MODELNAME,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_content},
-        ],
-        "max_tokens": 1024,
-    }
-    resp = requests.post(BASEURL, headers=HEADERS, json=body, timeout=60)
-    if resp.status_code in (401, 403):
-        raise DebugAgentAuthError(
-            f"OpenRouter rejected the request (HTTP {resp.status_code}) -- "
-            "check OPENROUTER_API_KEY: it may be missing, expired, or rotated."
-        )
-    resp.raise_for_status()
-    return resp.json()["choices"][0]["message"]["content"]
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_content},
+    ]
+    try:
+        # Monitoring call: no user, exempt purpose (usage logged, never charged).
+        return orc.chat_completion(MODELNAME, messages, 1024, 60, user_id=None, purpose=orc.PURPOSE_DEBUG).content
+    except orc.OpenRouterAuthError as e:
+        raise DebugAgentAuthError(str(e)) from None
 
 
 def _neutralize_log_data_tag(text: str) -> str:

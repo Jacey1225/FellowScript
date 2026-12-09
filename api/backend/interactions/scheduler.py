@@ -162,6 +162,21 @@ async def _purge_expired_auth_sessions() -> None:
         logger.warning("expired session purge failed (%s)", type(e).__name__)
 
 
+async def _purge_ask_ai_usage() -> None:
+    """Daily retention for the Ask AI usage ledger (task 20261209-ask-ai-free-usage-limit):
+    delete aggregate rows older than free_limits.json ask_ai.retention_days. DB work in an
+    executor; logs the count only. Failures log a WARNING (never the bare word ERROR)."""
+    import asyncio
+    from backend.interactions import ask_ai_usage
+
+    try:
+        n = await asyncio.get_running_loop().run_in_executor(None, ask_ai_usage.prune)
+        if n:
+            logger.info("Purged %d Ask AI usage row(s) by retention", n)
+    except Exception as e:
+        logger.warning("Ask AI usage retention failed (%s)", type(e).__name__)
+
+
 async def _purge_affiliate_payouts() -> None:
     """Retention for affiliate payout details (task 20261008-affiliate-payout-details):
     hard-delete inactive / orphaned details and stale re-auth proofs. Flag-gated;
@@ -1361,6 +1376,8 @@ def start_scheduler() -> None:
                       id="session_purge", replace_existing=True)
     scheduler.add_job(_purge_affiliate_payouts, "cron", hour=4, minute=17,
                       id="affiliate_payout_retention", replace_existing=True)
+    scheduler.add_job(_purge_ask_ai_usage, "cron", hour=4, minute=43,
+                      id="ask_ai_usage_retention", replace_existing=True)
     scheduler.add_job(_fire_due_heartbeats, "interval", seconds=HEARTBEAT_POLL_INTERVAL_SECONDS,
                       id="heartbeat_fire", replace_existing=True)
     # Session time_start reminder push (task 20260904-session-push-notifications)

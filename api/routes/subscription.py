@@ -548,7 +548,9 @@ async def get_usage(user_id: str, _: str = Depends(require_match("user_id"))) ->
     meters and upgrade prompts.
 
     Returns:
-        dict: ``{"subscribed", "plan_type", "window_days", "resources": {...}}``.
+        dict: ``{"subscribed", "plan_type", "window_days", "resources": {...},
+        "paid_only", "note_chars", "ask_ai"}`` (``ask_ai``: the Ask AI free
+        allowance, see ``backend.interactions.ask_ai_usage.usage_view``).
     """
     db = LimitsManager()
     try:

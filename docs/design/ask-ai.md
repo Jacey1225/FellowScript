@@ -50,6 +50,16 @@ Each chat row offers Rename and Delete: an options menu on web (contacts list an
 
 Older iOS and web builds still call `/agent/{user_id}/{agent_id}/...`. Those routes keep working: ownership (`owns_agent`) is still enforced on every one and a guessed or foreign agent id is `404`, never silently replaced by the default. With the flag on, a legacy id the user owns maps to the canonical agent for chat and heartbeat reads and writes; `GET /agent/{user_id}` lists only the canonical agent; legacy create, rename and delete are non-destructive (no cascade). With the flag off the legacy behaviour is unchanged. The shims are removed only after a minimum-supported-iOS bump.
 
+### Free usage allowance
+
+Every OpenRouter call goes through one metered client, `api/backend/interactions/openrouter_client.py` (`chat_completion`, plus `charge_fixed` for non-token costs such as a web search). It records the tokens OpenRouter reports (or a conservative estimate when it reports none) in the `ask_ai_usage` ledger: one aggregate row per user, local day, model, purpose and charged flag, with raw tokens, deepseek-equivalent weighted tokens and cost. No message content is stored. Rows older than `ask_ai.retention_days` (90) are pruned daily. Recording is always on.
+
+Users without an active plan get a daily allowance of `ask_ai.daily_weighted_tokens` (75,000) that resets at their local midnight (`users.timezone`, UTC fallback), plus a monthly ceiling of `ask_ai.monthly_weighted_tokens` (600,000), both in `api/config/free_limits.json`. Ask AI answers, verse asks and memory summaries charge it. Subscribed users (active, trialing, grace, group, admin comp) are never charged or blocked. Scheduled-devotion and session-summary calls are recorded but not charged while they stay paid-only.
+
+Enforcement is behind the flag `ask_ai_free_usage_limit` (ships off). With it on, the socket checks the allowance once per message, before the verse-ask branch and before the turn is saved, on `/ask-ai/ws` and the legacy `/agent/ws` alike. A blocked message gets `{"role": "error", "code": "ask_ai_limit", "content": "You've used today's free Ask AI allowance. It resets at 12:00 AM. Subscribe for unlimited Ask AI.", "resource": "ask_ai", "allowed": false, "unlimited": false, "used", "limit", "remaining", "resets_at", "period"}` (`"ephemeral": true` on a verse ask). A free user's saved message longer than `ask_ai.max_input_chars` (4,000) gets `code: "ask_ai_input_too_long"`. If the allowance lookup fails, the message gets `code: "ask_ai_usage_unavailable"` and the model isn't called.
+
+`GET /subscriptions/user/{user_id}/usage` includes an `ask_ai` key: `{unlimited, enforced, period, used, limit, remaining, percent_used, resets_at, daily_used, daily_limit, monthly_used, monthly_limit}`.
+
 ## Data model and migration
 
 - `agents.is_default BOOLEAN` marks each user's one canonical agent; a partial unique index (`idx_agents_one_default_per_user`) allows at most one per user. Added additively at boot.

@@ -106,6 +106,7 @@ DDL_MODULES = (
     "chat_announcements",
     "bible_reading_days",
     "report_evidence",
+    "ask_ai_usage",
 )
 
 

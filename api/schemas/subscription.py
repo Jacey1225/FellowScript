@@ -179,7 +179,7 @@ def _load_free_limits_config() -> dict:
         raw = json.loads(_FREE_LIMITS_PATH.read_text())["free_limits"]
     except (OSError, ValueError, KeyError) as e:
         raise RuntimeError(f"free_limits.json missing or invalid: {e}") from None
-    expected = {"counts", "sessions", "paid_only", "notes_window_days", "announcements_window_days"}
+    expected = {"counts", "sessions", "paid_only", "notes_window_days", "announcements_window_days", "ask_ai"}
     if set(raw) != expected:
         raise RuntimeError(f"free_limits.json keys must be exactly {sorted(expected)}")
 
@@ -208,6 +208,24 @@ def _load_free_limits_config() -> dict:
         raise RuntimeError("free_limits.json: paid_only must be booleans for session_summaries, explorer_publish")
     _pos_int(raw["notes_window_days"], "notes_window_days")
     _pos_int(raw["announcements_window_days"], "announcements_window_days")
+    # Ask AI free allowance (task 20261209-ask-ai-free-usage-limit), in
+    # deepseek-equivalent weighted tokens (see backend/interactions/openrouter_client.py).
+    # Daily resets at the user's local midnight (UTC fallback); the monthly
+    # ceiling bounds worst-case cost. search_weighted_tokens is what one web
+    # search (trusted-sources) charges. Scheduled-devotion (heartbeat) model
+    # calls are charged here too only if counts.agent_events is raised above 0.
+    ask_ai = raw["ask_ai"]
+    ask_ai_keys = {"daily_weighted_tokens", "monthly_weighted_tokens", "search_weighted_tokens",
+                   "retention_days", "max_input_chars"}
+    if not isinstance(ask_ai, dict) or set(ask_ai) != ask_ai_keys:
+        raise RuntimeError(f"free_limits.json: ask_ai keys must be exactly {sorted(ask_ai_keys)}")
+    for k in sorted(ask_ai_keys):
+        _pos_int(ask_ai[k], f"ask_ai.{k}")
+    if ask_ai["monthly_weighted_tokens"] < ask_ai["daily_weighted_tokens"]:
+        raise RuntimeError("free_limits.json: ask_ai.monthly_weighted_tokens must be >= daily_weighted_tokens")
+    if ask_ai["retention_days"] < 62:
+        # The monthly sum reads up to 31 days back in the user's local calendar.
+        raise RuntimeError("free_limits.json: ask_ai.retention_days must be at least 62")
     return raw
 
 
@@ -224,6 +242,8 @@ PAID_ONLY_RESOURCES: dict[str, bool] = dict(_FREE_CFG["paid_only"])
 PAID_ONLY_RESOURCES["scheduled_devotions"] = FREE_LIMITS["agent_events"] == 0
 NOTES_WINDOW_DAYS = _FREE_CFG["notes_window_days"]
 ANNOUNCEMENTS_WINDOW_DAYS = _FREE_CFG["announcements_window_days"]
+# Ask AI free allowance tunables (validated above); read by backend.interactions.ask_ai_usage.
+ASK_AI_LIMITS: dict[str, int] = dict(_FREE_CFG["ask_ai"])
 
 # Per-note text length cap for the FREE tier (task 20260929-free-note-char-cap).
 # Without it, the FREE_LIMITS["notes"] count cap can be dodged by editing one

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Body, HTTPException, Request, Response, WebSocket, Depends
 from backend import content_store
 from backend.interactions.agent import AgentManager, detect_leaked_action_json
+from backend.interactions.openrouter_client import PURPOSE_SESSION_SUMMARY, metered_purpose
 from backend.interactions.groups import GroupsManager
 from backend.interactions import flags
 from backend.interactions.agent_chats import (
@@ -649,7 +650,9 @@ async def summarize_session(user_id: str, agent_id: str, body: dict, _: str = De
     try:
         agent_role = db._agent_role(agent_id)
         try:
-            summary = db._call_api(agent_role, [{"role": "user", "content": "\n".join(prompt_lines)}])
+            # Paid-only feature: recorded for cost visibility, never charged.
+            with metered_purpose(PURPOSE_SESSION_SUMMARY):
+                summary = db._call_api(agent_role, [{"role": "user", "content": "\n".join(prompt_lines)}])
         except Exception as e:
             # Transcript is deliberately KEPT here (TTL-bounded) so a retry can still
             # use it; the error text is not logged if it could echo the prompt.

@@ -187,6 +187,8 @@ class LimitsManager(DBManager):
 
     def usage_summary(self, user_id: str) -> dict:
         """Full usage snapshot for all gated resources (drives the client UI)."""
+        # Lazy: ask_ai_usage imports this module.
+        from backend.interactions import ask_ai_usage
         subscribed = self.is_subscribed(user_id)
         plan_type = "free"
         if subscribed:
@@ -229,6 +231,11 @@ class LimitsManager(DBManager):
                 "unlimited": False,
                 "limit": PAID_NOTE_CHAR_LIMIT if subscribed else FREE_NOTE_CHAR_LIMIT,
             },
+            # Ask AI free allowance (task 20261209-ask-ai-free-usage-limit):
+            # weighted tokens for the caller's local day/month, percent_used
+            # and resets_at for the UI; ``unlimited`` for subscribed users;
+            # ``enforced`` mirrors the ask_ai_free_usage_limit flag.
+            "ask_ai": ask_ai_usage.usage_view(self, user_id, subscribed),
         }
 
 

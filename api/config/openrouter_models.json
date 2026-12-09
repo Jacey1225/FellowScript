@@ -1,0 +1,15 @@
+{
+  "openrouter_models": {
+    "baseline_model": "deepseek/deepseek-chat",
+    "models": {
+      "deepseek/deepseek-chat": {
+        "input_usd_per_mtok": 0.32,
+        "output_usd_per_mtok": 0.89
+      },
+      "meta-llama/llama-3.1-8b-instruct": {
+        "input_usd_per_mtok": 0.05,
+        "output_usd_per_mtok": 0.08
+      }
+    }
+  }
+}

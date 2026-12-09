@@ -129,6 +129,18 @@ def check_voice_messages_config() -> None:
     validate_voice_messages_config()
 
 
+def check_openrouter_pricing() -> None:
+    """Every model the app calls must have a configured price, so the Ask AI
+    meter charges it at its real weight (task 20261209-ask-ai-free-usage-limit)."""
+    from backend.interactions.agent import MODELNAME
+    from backend.interactions.agent_memory_config import get_agent_memory_config
+    from backend.interactions.openrouter_client import MODEL_PRICES
+
+    for model in (MODELNAME, get_agent_memory_config().summary_model):
+        if model not in MODEL_PRICES:
+            raise RuntimeError(f"openrouter_models.json has no price for model {model!r}")
+
+
 CHECKS = (
     check_flag_registry,
     check_chat_pagination_config,
@@ -149,6 +161,7 @@ CHECKS = (
     check_session_rooms_config,
     check_profile_config,
     check_voice_messages_config,
+    check_openrouter_pricing,
 )
 
 

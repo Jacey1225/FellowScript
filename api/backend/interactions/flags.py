@@ -178,6 +178,11 @@ register("ask_ai_default_agent")
 # upload URL, voice sends on both paths and the clients' record control (sender's state). Playback,
 # rendering, deletion and reporting are never gated. Canary allowed. Ships OFF.
 register("voice_messages")
+# Ask AI free usage allowance (task 20261209-ask-ai-free-usage-limit). Gates ENFORCEMENT only: the
+# pre-flight block (ask_ai_limit frame) and the free-user input cap in connect_agent. Metering and the
+# usage ledger are always on. Server-side only (clients read GET .../usage "ask_ai".enforced). Canary
+# allowed. Ships OFF; flip only on Jacey's yes after real usage data confirms the allowance size.
+register("ask_ai_free_usage_limit", exposed_in_capabilities=False)
 
 
 def _load_snapshot() -> dict[str, tuple[str, frozenset[str]]]:

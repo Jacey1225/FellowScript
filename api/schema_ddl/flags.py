@@ -38,6 +38,7 @@ SEED_FLAG_NAMES = (
     "group_media",
     "chat_announcements",
     "voice_messages",
+    "ask_ai_free_usage_limit",
 )
 
 
