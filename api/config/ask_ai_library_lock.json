@@ -1,0 +1,191 @@
+{
+  "files": {
+    "augustine-city-of-god-1": {
+      "bytes": 1357443,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/45304/pg45304.txt",
+      "sha256": "3bbc1ec72bb2629fb8f787f786c39e05571ce7bedadcdfd8963b348068a70391"
+    },
+    "augustine-city-of-god-2": {
+      "bytes": 1435049,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/45305/pg45305.txt",
+      "sha256": "612d851c4be99c3684110c67e796af572d7bd75503b8e87d94004ddc76310e5f"
+    },
+    "augustine-confessions-pusey": {
+      "bytes": 632170,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/3296/pg3296.txt",
+      "sha256": "ef3fa6267968c875def9091a1882d14b525a85bbf6996a3e2f130a775b2e22d2"
+    },
+    "bunyan-grace-abounding": {
+      "bytes": 336361,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/654/pg654.txt",
+      "sha256": "d8a435e82bc4b95b81a19cf3adb412c920098099f16fe920b6fa646d012d1dbb"
+    },
+    "bunyan-pilgrims-progress": {
+      "bytes": 331509,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/131/pg131.txt",
+      "sha256": "13188e0d8cdc003befb5f70a41234c7b619c142cbbe4871564fd06406bda94bb"
+    },
+    "butler-analogy": {
+      "bytes": 906542,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/53346/pg53346.txt",
+      "sha256": "bbc7c9c26702822830eaaa2f7cee10516638d1ffb5d3ebd4b2afff2321252f6c"
+    },
+    "calvin-institutes-1": {
+      "bytes": 1925334,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/45001/pg45001.txt",
+      "sha256": "7318da7684a4b9e9cf55bd7d0eb0da19c16dec59117ff51cda2050f5f601f9e9"
+    },
+    "calvin-institutes-2": {
+      "bytes": 2134847,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/64392/pg64392.txt",
+      "sha256": "a1e35c9f41d978f7b3257f9115b59acfd2a80c41ae11736628710b773cef1003"
+    },
+    "chesterton-orthodoxy": {
+      "bytes": 378867,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/16769/pg16769.txt",
+      "sha256": "91fa0fc43804ed6337ec9c3871abd25e7848e27e163991e58b235597f215db2d"
+    },
+    "chrysostom-leaves": {
+      "bytes": 543089,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/62447/pg62447.txt",
+      "sha256": "08c8301fdc9a3c1096cccb891b6fd61da77a303fc3840f97216cead9349fadff"
+    },
+    "chrysostom-matthew": {
+      "bytes": 2922224,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://dn710104.ca.archive.org/0/items/saintchrysostomh0000john/saintchrysostomh0000john_djvu.txt",
+      "sha256": "891f34308fb42b9f7d81677c86885917c25a7d0786f8c8603401ebbf376c95d4"
+    },
+    "edwards-selected-sermons": {
+      "bytes": 425290,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/34632/pg34632.txt",
+      "sha256": "39f34350045b3d857222e9352a6075272236515ad77eb97769ae46e6fadf9bfa"
+    },
+    "irenaeus-against-heresies": {
+      "bytes": 1625159,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://dn760107.eu.archive.org/0/items/fivebooksofsiren42iren/fivebooksofsiren42iren_djvu.txt",
+      "sha256": "f95d2e30c77c9171d5102156656f2f51d78e5db6ead2ca981e463240d9d1a025"
+    },
+    "julian-revelations": {
+      "bytes": 476062,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/52958/pg52958.txt",
+      "sha256": "2e01d1a44b27b001b51053053fe69db771a6609edbbbc5a7fb31da9d4b3cc4b9"
+    },
+    "kempis-imitation-benham": {
+      "bytes": 374959,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/1653/pg1653.txt",
+      "sha256": "7e9f72139575c267b0e65dd1c9665cc8541a289538fda4cff370dedd0cc83a74"
+    },
+    "luther-large-catechism": {
+      "bytes": 288690,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/1722/pg1722.txt",
+      "sha256": "a1f3497a3e9a6a3024be1419fd588098d0949db9b966108f86750ae04eefd09f"
+    },
+    "luther-smalcald-articles": {
+      "bytes": 97547,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/273/pg273.txt",
+      "sha256": "1a9df673efcd3a5bd7353b524a7bf03e54c882f0b1c54c193b5e02c2a78c51db"
+    },
+    "luther-table-talk": {
+      "bytes": 214435,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/9841/pg9841.txt",
+      "sha256": "f31867bd960028e9320968f02b21711449115cc4853a1263212aa8f8caf9232c"
+    },
+    "murray-humility": {
+      "bytes": 133982,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/57121/pg57121.txt",
+      "sha256": "aac8d37d60821ae8522e7e330840660ec8d27899e5f6aaa91604773ab1ca1898"
+    },
+    "murray-teach-us-to-pray": {
+      "bytes": 63769,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/26709/pg26709.txt",
+      "sha256": "98b67d947ab00ef030a387e25bfccd0323d948e69865290a4054e0a905422ce1"
+    },
+    "newman-apologia": {
+      "bytes": 818677,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/22088/pg22088.txt",
+      "sha256": "bfa42b93d323ed1b02657923f5c70143ce9c7cd54654f8ef086e48968d5bc357"
+    },
+    "origen-contra-celsum-1": {
+      "bytes": 1097055,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/70561/pg70561.txt",
+      "sha256": "07514e3beae778156ba1d112add4e9304ba470618a8f554d91d17e214632b49b"
+    },
+    "origen-contra-celsum-2": {
+      "bytes": 1534392,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/70693/pg70693.txt",
+      "sha256": "1c2861d1514fb7e3e9d6fbdf0eeb3d6e49eaabcab1c1d0298d136e2d84acce8e"
+    },
+    "origen-de-principiis": {
+      "bytes": 1097055,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/70561/pg70561.txt",
+      "sha256": "07514e3beae778156ba1d112add4e9304ba470618a8f554d91d17e214632b49b"
+    },
+    "ryle-practical-religion": {
+      "bytes": 966564,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/38162/pg38162.txt",
+      "sha256": "fb27929782288e46579d2b58b56591b0d2eefd5d0203eba83a17939e9b68b7de"
+    },
+    "spurgeon-gleanings": {
+      "bytes": 219646,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/42657/pg42657.txt",
+      "sha256": "b7ced4e4bff9465dceb4fb5e3a9f821870005476740fc2a80b363cd89ae7f071"
+    },
+    "spurgeon-treasury-1": {
+      "bytes": 2034662,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/79723/pg79723.txt",
+      "sha256": "cdc9b079c76c550d2e5d5e3e2ae5e7dfe9ded9161df1dbfc0e18b8a53e3e8372"
+    },
+    "spurgeon-treasury-2": {
+      "bytes": 2256718,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/79727/pg79727.txt",
+      "sha256": "584ff7e202fc3da3018a6de9d695125cda388c13b6478e86ddda903183796d77"
+    },
+    "spurgeon-wicket-gate": {
+      "bytes": 140056,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/60669/pg60669.txt",
+      "sha256": "4b92ec5aa51f92b045183efd2150b73dca5d9db8b8fb6a60a26d11de10f42575"
+    },
+    "teresa-life": {
+      "bytes": 1116120,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://www.gutenberg.org/cache/epub/8120/pg8120.txt",
+      "sha256": "3420485ba9b861cc44ac80833e3d9864683784e93e0f68f6ba5fc44c407a33bc"
+    },
+    "tertullian-apology": {
+      "bytes": 877475,
+      "fetched_at": "2026-12-09",
+      "final_url": "https://dn790002.ca.archive.org/0/items/theapologyoftert00tertuoft/theapologyoftert00tertuoft_djvu.txt",
+      "sha256": "f9571621374a55c9afcc6ab3f87471f38e679aa9a699691fa1d7cd793f019180"
+    }
+  },
+  "version": 1
+}

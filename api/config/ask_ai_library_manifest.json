@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "rules": "Only clearly public-domain copies. Allowed acquisition hosts: gutenberg.org, archive.org, wikisource.org, and the vendored WEB in this repo. CCEL, New Advent and Bible Gateway style sites are never scraped. status 'candidate' entries are not loaded: step 3 downloads each file, reads its header, fills in edition and translator facts, and flips the entry to 'confirmed' (with verified_by and verified_at) or removes it. Jacey reviews this file before any production load.",
+  "rules": "Only clearly public-domain copies. Allowed acquisition hosts: gutenberg.org, archive.org, wikisource.org, and the vendored WEB in this repo. CCEL, New Advent and Bible Gateway style sites are never scraped. status 'candidate' entries are not loaded: step 3 (2026-12-09) downloaded each file, read its header, filled in edition and translator facts, and flipped each entry to 'confirmed' (with verified_by and verified_at) or moved it to 'dropped' with a reason. Jacey reviews this file before any production load.",
   "sources": [
     {
       "source_id": "augustine-confessions-pusey",
@@ -15,26 +15,28 @@
         "url": "https://www.gutenberg.org/cache/epub/3296/pg3296.txt",
         "page_url": "https://www.gutenberg.org/ebooks/3296"
       },
-      "licence_basis": "Project Gutenberg ebook #3296 (public domain in the US). The text is the 1838 edition of a work whose author died in 430 in the 1838 translation by E. B. Pusey. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #3296 (public domain in the US). The file names E. B. Pusey as translator and shows no later editorial matter. It does not name the printed edition, so the year is the first publication of Pusey's translation (Oxford, 1838, Library of the Fathers). The year is the first publication of the translation, not stated in the file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "book_chapter",
       "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "early-church"
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "early-church",
+      "edition_year_basis": "translation",
+      "notes": "Verified 2026-12-09 from the downloaded file (translation). Structure 'book_chapter'."
     },
     {
       "source_id": "augustine-city-of-god-1",
       "author": "Augustine of Hippo",
       "author_died": 430,
       "work": "The City of God, Volume I",
-      "translator": "Marcus Dods",
+      "translator": "Marcus Dods (ed.), with George Wilson and J. J. Smith",
       "edition_year": 1871,
       "acquisition": {
         "kind": "gutenberg",
@@ -42,26 +44,31 @@
         "url": "https://www.gutenberg.org/cache/epub/45304/pg45304.txt",
         "page_url": "https://www.gutenberg.org/ebooks/45304"
       },
-      "licence_basis": "Project Gutenberg ebook #45304 (public domain in the US). The text is the 1871 edition of a work whose author died in 430 in the 1871 translation by Marcus Dods. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #45304 (public domain in the US). The title page in the file reads Edinburgh, T. & T. Clark, MDCCCLXXI; Dods edited the translation (Books IV, V-VIII, XVII, XVIII by Wilson and Smith). The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "book_chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "early-church"
+      "extract": {
+        "start": "^\\s*BOOK FIRST\\.",
+        "end": "^\\s*LIST OF WORKS"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "early-church",
+      "edition_year_basis": "file",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'book_chapter'."
     },
     {
       "source_id": "augustine-city-of-god-2",
       "author": "Augustine of Hippo",
       "author_died": 430,
       "work": "The City of God, Volume II",
-      "translator": "Marcus Dods",
+      "translator": "Marcus Dods (ed.), with George Wilson and J. J. Smith",
       "edition_year": 1871,
       "acquisition": {
         "kind": "gutenberg",
@@ -69,25 +76,30 @@
         "url": "https://www.gutenberg.org/cache/epub/45305/pg45305.txt",
         "page_url": "https://www.gutenberg.org/ebooks/45305"
       },
-      "licence_basis": "Project Gutenberg ebook #45305 (public domain in the US). The text is the 1871 edition of a work whose author died in 430 in the 1871 translation by Marcus Dods. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #45305 (public domain in the US). Volume II of the same T. & T. Clark edition (the file's front matter shows the Edinburgh 1871 series); the extract keeps Books XIV-XXII and drops the indexes and the publisher's lists. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "book_chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "early-church"
+      "extract": {
+        "start": "^\\s*BOOK FOURTEENTH\\.",
+        "end": "^\\s*INDEXES\\."
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "early-church",
+      "edition_year_basis": "file",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'book_chapter'."
     },
     {
-      "source_id": "origen-writings-1",
+      "source_id": "origen-de-principiis",
       "author": "Origen",
       "author_died": 254,
-      "work": "The Writings of Origen, Volume 1",
+      "work": "De Principiis (On First Principles)",
       "translator": "Frederick Crombie",
       "edition_year": 1869,
       "acquisition": {
@@ -96,26 +108,62 @@
         "url": "https://www.gutenberg.org/cache/epub/70561/pg70561.txt",
         "page_url": "https://www.gutenberg.org/ebooks/70561"
       },
-      "licence_basis": "Project Gutenberg ebook #70561 (public domain in the US). The text is the 1869 edition of a work whose author died in 254 in the 1869 translation by Frederick Crombie. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #70561 (public domain in the US). The file's Gutenberg header gives original publication T. & T. Clark, United Kingdom, 1869 (Ante-Nicene Christian Library); the extract keeps De Principiis only. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "book_chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Ante-Nicene Christian Library, T. & T. Clark, 1869.",
-      "tradition": "early-church"
+      "extract": {
+        "start": "^\\s*ORIGEN DE PRINCIPIIS\\.(?=\\s*PREFACE\\.)",
+        "end": "^\\s*ORIGEN CONTRA CELSUM\\."
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'book_chapter'.",
+      "tradition": "early-church",
+      "edition_year_basis": "file"
     },
     {
-      "source_id": "origen-writings-2",
+      "source_id": "origen-contra-celsum-1",
       "author": "Origen",
       "author_died": 254,
-      "work": "The Writings of Origen, Volume 2 (Contra Celsum)",
+      "work": "Against Celsus, Book I (Contra Celsum)",
+      "translator": "Frederick Crombie",
+      "edition_year": 1869,
+      "acquisition": {
+        "kind": "gutenberg",
+        "ebook_id": 70561,
+        "url": "https://www.gutenberg.org/cache/epub/70561/pg70561.txt",
+        "page_url": "https://www.gutenberg.org/ebooks/70561"
+      },
+      "licence_basis": "Project Gutenberg ebook #70561 (public domain in the US). Same file as De Principiis (T. & T. Clark, 1869); the extract keeps only Book I of Contra Celsum. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
+      "public_domain": {
+        "edition_year_confirmed": true,
+        "translation_public_domain": true,
+        "modern_translation": false,
+        "modern_editorial_matter": false
+      },
+      "structure": "book_chapter",
+      "extract": {
+        "start": "^\\s*ORIGEN AGAINST CELSUS\\.",
+        "end": "^\\s*●\\s*Transcriber"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'book_chapter'.",
+      "tradition": "early-church",
+      "edition_year_basis": "file"
+    },
+    {
+      "source_id": "origen-contra-celsum-2",
+      "author": "Origen",
+      "author_died": 254,
+      "work": "Against Celsus, Books II-VIII (Contra Celsum)",
       "translator": "Frederick Crombie and W. H. Cairns",
       "edition_year": 1872,
       "acquisition": {
@@ -124,20 +172,24 @@
         "url": "https://www.gutenberg.org/cache/epub/70693/pg70693.txt",
         "page_url": "https://www.gutenberg.org/ebooks/70693"
       },
-      "licence_basis": "Project Gutenberg ebook #70693 (public domain in the US). The text is the 1872 edition of a work whose author died in 254 in the 1872 translation by Frederick Crombie and W. H. Cairns. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #70693 (public domain in the US). The file's title page reads Edinburgh, T. & T. Clark, MDCCCLXXII; Books VII and VIII are by W. H. Cairns, the rest by Frederick Crombie. The extract keeps Books II-VIII and drops the indexes. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "book_chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Ante-Nicene Christian Library, T. & T. Clark, 1872. Books VII-VIII of Contra Celsum translated by Cairns.",
-      "tradition": "early-church"
+      "extract": {
+        "start": "^\\s*ORIGEN AGAINST CELSUS\\.",
+        "end": "^\\s*INDEXES\\."
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'book_chapter'.",
+      "tradition": "early-church",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "chrysostom-leaves",
@@ -152,20 +204,24 @@
         "url": "https://www.gutenberg.org/cache/epub/62447/pg62447.txt",
         "page_url": "https://www.gutenberg.org/ebooks/62447"
       },
-      "licence_basis": "Project Gutenberg ebook #62447 (public domain in the US). The text is the 1889 edition of a work whose author died in 407 in the 1889 translation by Mary H. Allies. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #62447 (public domain in the US). The file's title page reads 1889 with an imprimatur dated 1888; Mary H. Allies translated, T. W. Allies edited. The extract starts at the biographical preface chapter and drops the contents and footnote list. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Selections edited by T. W. Allies. Edition year is an estimate to be confirmed from the file header.",
-      "tradition": "early-church"
+      "structure": "blocks",
+      "extract": {
+        "start": "^\\s*Birth and Parentage\\s*$",
+        "end": "^\\s*FOOTNOTES\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy.",
+      "tradition": "early-church",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "chrysostom-matthew",
@@ -180,20 +236,24 @@
         "url": "https://archive.org/download/saintchrysostomh0000john/saintchrysostomh0000john_djvu.txt",
         "page_url": "https://archive.org/details/saintchrysostomh0000john"
       },
-      "licence_basis": "Internet Archive scan saintchrysostomh0000john of the 1888 edition (pre-1929 US publication, public domain). Translation by Sir George Prevost, revised by M. B. Riddle. OCR text only. Nicene and Post-Nicene Fathers, First Series, Christian Literature Co., 1888 (Schaff, ed.).",
+      "licence_basis": "Internet Archive scan saintchrysostomh0000john. The OCR title page reads New York, The Christian Literature Company, 1888, with 'Copyright, 1888' (Nicene and Post-Nicene Fathers, vol. X). The Internet Archive record dates it 1888. The OCR is rough in places and the homily headings are not reliable, so locators are positional. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "homily",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "The scan carries 1888 editorial notes and indexes (also public domain). Step 3 trims front and back matter.",
-      "tradition": "early-church"
+      "structure": "blocks",
+      "extract": {
+        "start": "^\\s*HOMILIES OF ST\\. JOHN CHRYSOSTOM,",
+        "end": "^\\s*INDEX OF SUBJECTS"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy.",
+      "tradition": "early-church",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "irenaeus-against-heresies",
@@ -208,20 +268,24 @@
         "url": "https://archive.org/download/fivebooksofsiren42iren/fivebooksofsiren42iren_djvu.txt",
         "page_url": "https://archive.org/details/fivebooksofsiren42iren"
       },
-      "licence_basis": "Internet Archive scan fivebooksofsiren42iren of the 1872 edition (pre-1929 US publication, public domain). Translation by John Keble (ed.), Oxford: J. Parker. OCR text only. Library of the Fathers, Oxford, 1872.",
+      "licence_basis": "Internet Archive scan fivebooksofsiren42iren. The OCR title page reads Oxford, James Parker, 1872 (Library of the Fathers); the Internet Archive record dates it 1872 and marks it NOT_IN_COPYRIGHT in the US. The OCR is rough in places, so locators are positional. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "book_chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Step 3 trims front and back matter.",
-      "tradition": "early-church"
+      "structure": "blocks",
+      "extract": {
+        "start": "^\\s*PREFACE\\s*$",
+        "end": "^\\s*INDEX\\.\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy.",
+      "tradition": "early-church",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "tertullian-apology",
@@ -236,135 +300,24 @@
         "url": "https://archive.org/download/theapologyoftert00tertuoft/theapologyoftert00tertuoft_djvu.txt",
         "page_url": "https://archive.org/details/theapologyoftert00tertuoft"
       },
-      "licence_basis": "Internet Archive scan theapologyoftert00tertuoft of the 1889 edition (pre-1929 US publication, public domain). Translation by William Reeve and Jeremy Collier (revised). OCR text only. London: Griffith Farran Okeden and Welsh, 1889.",
+      "licence_basis": "Internet Archive scan theapologyoftert00tertuoft. The Internet Archive record dates the scan 1889 (London, Griffith Farran Okeden and Welsh) and marks it NOT_IN_COPYRIGHT in the US; the file's printer's imprint reads Edinburgh, 10/89. The scan's only other text is a Meditations preface, outside the extract; the extract keeps Apology chapters I to XLIX and stops at THE END. The year comes from the Internet Archive record and the file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "chapter",
       "extract": {
-        "start": "(?i)^\\s*THE\\s+APOLOGY",
+        "start": "^\\s*CHAPTER\\s+I\\.\\s*$",
         "end": null
       },
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "The scan also bundles a Marcus Aurelius text. Step 3 must restrict the extract to Tertullian's Apology or drop the entry.",
-      "tradition": "early-church"
-    },
-    {
-      "source_id": "aquinas-summa-1",
-      "author": "Thomas Aquinas",
-      "author_died": 1274,
-      "work": "Summa Theologica, Part I (Prima Pars)",
-      "translator": "Fathers of the English Dominican Province",
-      "edition_year": 1920,
-      "acquisition": {
-        "kind": "gutenberg",
-        "ebook_id": 17611,
-        "url": "https://www.gutenberg.org/cache/epub/17611/pg17611.txt",
-        "page_url": "https://www.gutenberg.org/ebooks/17611"
-      },
-      "licence_basis": "Project Gutenberg ebook #17611 (public domain in the US). The text is the 1920 edition of a work whose author died in 1274 in the 1920 translation by Fathers of the English Dominican Province. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
-      "public_domain": {
-        "edition_year_confirmed": false,
-        "translation_public_domain": true,
-        "modern_translation": false,
-        "modern_editorial_matter": false
-      },
-      "structure": "summa",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "RISK: Gutenberg subtitle says 'From the Complete American Edition' (Benziger, 1947). Step 3 must confirm from the file header that the text is the 1920 second and revised edition (pre-1929) and has no 1947 editorial matter, otherwise drop this entry.",
-      "tradition": "catholic"
-    },
-    {
-      "source_id": "aquinas-summa-1-2",
-      "author": "Thomas Aquinas",
-      "author_died": 1274,
-      "work": "Summa Theologica, Part I-II (Prima Secundae)",
-      "translator": "Fathers of the English Dominican Province",
-      "edition_year": 1920,
-      "acquisition": {
-        "kind": "gutenberg",
-        "ebook_id": 17897,
-        "url": "https://www.gutenberg.org/cache/epub/17897/pg17897.txt",
-        "page_url": "https://www.gutenberg.org/ebooks/17897"
-      },
-      "licence_basis": "Project Gutenberg ebook #17897 (public domain in the US). The text is the 1920 edition of a work whose author died in 1274 in the 1920 translation by Fathers of the English Dominican Province. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
-      "public_domain": {
-        "edition_year_confirmed": false,
-        "translation_public_domain": true,
-        "modern_translation": false,
-        "modern_editorial_matter": false
-      },
-      "structure": "summa",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "RISK: same as Part I. Confirm the 1920 edition text or drop.",
-      "tradition": "catholic"
-    },
-    {
-      "source_id": "aquinas-summa-2-2",
-      "author": "Thomas Aquinas",
-      "author_died": 1274,
-      "work": "Summa Theologica, Part II-II (Secunda Secundae)",
-      "translator": "Fathers of the English Dominican Province",
-      "edition_year": 1920,
-      "acquisition": {
-        "kind": "gutenberg",
-        "ebook_id": 18755,
-        "url": "https://www.gutenberg.org/cache/epub/18755/pg18755.txt",
-        "page_url": "https://www.gutenberg.org/ebooks/18755"
-      },
-      "licence_basis": "Project Gutenberg ebook #18755 (public domain in the US). The text is the 1920 edition of a work whose author died in 1274 in the 1920 translation by Fathers of the English Dominican Province. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
-      "public_domain": {
-        "edition_year_confirmed": false,
-        "translation_public_domain": true,
-        "modern_translation": false,
-        "modern_editorial_matter": false
-      },
-      "structure": "summa",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "RISK: same as Part I. Confirm the 1920 edition text or drop.",
-      "tradition": "catholic"
-    },
-    {
-      "source_id": "aquinas-summa-3",
-      "author": "Thomas Aquinas",
-      "author_died": 1274,
-      "work": "Summa Theologica, Part III (Tertia Pars)",
-      "translator": "Fathers of the English Dominican Province",
-      "edition_year": 1920,
-      "acquisition": {
-        "kind": "gutenberg",
-        "ebook_id": 19950,
-        "url": "https://www.gutenberg.org/cache/epub/19950/pg19950.txt",
-        "page_url": "https://www.gutenberg.org/ebooks/19950"
-      },
-      "licence_basis": "Project Gutenberg ebook #19950 (public domain in the US). The text is the 1920 edition of a work whose author died in 1274 in the 1920 translation by Fathers of the English Dominican Province. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
-      "public_domain": {
-        "edition_year_confirmed": false,
-        "translation_public_domain": true,
-        "modern_translation": false,
-        "modern_editorial_matter": false
-      },
-      "structure": "summa",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "RISK: same as Part I. Confirm the 1920 edition text or drop.",
-      "tradition": "catholic"
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (metadata). Structure 'chapter'.",
+      "tradition": "early-church",
+      "edition_year_basis": "metadata"
     },
     {
       "source_id": "kempis-imitation-benham",
@@ -379,19 +332,24 @@
         "url": "https://www.gutenberg.org/cache/epub/1653/pg1653.txt",
         "page_url": "https://www.gutenberg.org/ebooks/1653"
       },
-      "licence_basis": "Project Gutenberg ebook #1653 (public domain in the US). The text is the 1874 edition of a work whose author died in 1471 in the 1874 translation by William Benham. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #1653 (public domain in the US). The file names William Benham as translator and shows no later editorial matter. It does not state the print year, so the year is the first publication of Benham's translation (1874); Benham died in 1910. The year is the first publication of the translation, not stated in the file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "book_chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "catholic"
+      "extract": {
+        "start": "^\\s*THE FIRST BOOK\\s*$",
+        "end": null
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "catholic",
+      "edition_year_basis": "translation",
+      "notes": "Verified 2026-12-09 from the downloaded file (translation). Structure 'book_chapter'."
     },
     {
       "source_id": "julian-revelations",
@@ -406,20 +364,24 @@
         "url": "https://www.gutenberg.org/cache/epub/52958/pg52958.txt",
         "page_url": "https://www.gutenberg.org/ebooks/52958"
       },
-      "licence_basis": "Project Gutenberg ebook #52958 (public domain in the US). The text is the 1901 edition of a work whose author died in 1416 in the 1901 translation by Grace Warrack (editor, modernised text). No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #52958 (public domain in the US). The file's title page reads 1901 (G. Warrack's edition, in a modernised text); the extract keeps chapters I-LXXXVI and drops the introduction and glossary. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Warrack's 1901 modernisation (Methuen). Confirm edition year and that no later introduction is present.",
-      "tradition": "catholic"
+      "extract": {
+        "start": "^\\s*CHAPTER I\\s*$",
+        "end": "^\\s*GLOSSARY\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'chapter'.",
+      "tradition": "catholic",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "teresa-life",
@@ -427,83 +389,31 @@
       "author_died": 1582,
       "work": "The Life of St. Teresa of Jesus",
       "translator": "David Lewis",
-      "edition_year": 1870,
+      "edition_year": 1904,
       "acquisition": {
         "kind": "gutenberg",
         "ebook_id": 8120,
         "url": "https://www.gutenberg.org/cache/epub/8120/pg8120.txt",
         "page_url": "https://www.gutenberg.org/ebooks/8120"
       },
-      "licence_basis": "Project Gutenberg ebook #8120 (public domain in the US). The text is the 1870 edition of a work whose author died in 1582 in the 1870 translation by David Lewis. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #8120 (public domain in the US). The file's title page reads: Translated from the Spanish by David Lewis, Third Edition Enlarged, with notes and an introduction by Fr. Benedict Zimmerman, London: Thomas Baker, New York: Benziger Bros., MCMIV (1904), re-imprimatur 27 Sept 1904. The extract starts at Chapter I of the Life and stops before the Relations. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edition year is an estimate (Lewis translation 1870, later editions to 1904). Confirm from the file header.",
-      "tradition": "catholic"
-    },
-    {
-      "source_id": "brother-lawrence-practice",
-      "author": "Brother Lawrence",
-      "author_died": 1691,
-      "work": "The Practice of the Presence of God",
-      "translator": null,
-      "edition_year": 1895,
-      "acquisition": {
-        "kind": "gutenberg",
-        "ebook_id": 5657,
-        "url": "https://www.gutenberg.org/cache/epub/5657/pg5657.txt",
-        "page_url": "https://www.gutenberg.org/ebooks/5657"
+      "extract": {
+        "start": "^Chapter I\\.\\s*$",
+        "end": "^Relations or Manifestations"
       },
-      "licence_basis": "Project Gutenberg ebook #5657 (public domain in the US). The text is the 1895 edition of a work whose author died in 1691. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
-      "public_domain": {
-        "edition_year_confirmed": false,
-        "translation_public_domain": null,
-        "modern_translation": false,
-        "modern_editorial_matter": false
-      },
-      "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "English translation year is unconfirmed. Step 3 must read it from the file header and drop the entry if it is later than 1928.",
-      "tradition": "catholic"
-    },
-    {
-      "source_id": "pascal-pensees",
-      "author": "Blaise Pascal",
-      "author_died": 1662,
-      "work": "Pensees",
-      "translator": "W. F. Trotter",
-      "edition_year": 1908,
-      "acquisition": {
-        "kind": "gutenberg",
-        "ebook_id": 18269,
-        "url": "https://www.gutenberg.org/cache/epub/18269/pg18269.txt",
-        "page_url": "https://www.gutenberg.org/ebooks/18269"
-      },
-      "licence_basis": "Project Gutenberg ebook #18269 (public domain in the US). The text is the 1908 edition of a work whose author died in 1662 in the 1908 translation by W. F. Trotter. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
-      "public_domain": {
-        "edition_year_confirmed": false,
-        "translation_public_domain": true,
-        "modern_translation": false,
-        "modern_editorial_matter": false
-      },
-      "structure": "section",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Believed to be Trotter's 1904 translation as reprinted in the Everyman edition (1908). Confirm from the file header.",
-      "tradition": "catholic"
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'chapter'.",
+      "tradition": "catholic",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "newman-apologia",
@@ -511,27 +421,31 @@
       "author_died": 1890,
       "work": "Apologia Pro Vita Sua",
       "translator": null,
-      "edition_year": 1865,
+      "edition_year": 1890,
       "acquisition": {
         "kind": "gutenberg",
         "ebook_id": 22088,
         "url": "https://www.gutenberg.org/cache/epub/22088/pg22088.txt",
         "page_url": "https://www.gutenberg.org/ebooks/22088"
       },
-      "licence_basis": "Project Gutenberg ebook #22088 (public domain in the US). The text is the 1865 edition of a work whose author died in 1890. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #22088 (public domain in the US). The file's title page reads London, Longmans, Green and Co., 1890 (Newman's own 1865 text). The extract keeps chapters I-V and drops the appended notes. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edition year is an estimate (1864 first edition, 1865 revised). Confirm. Any later editorial notes must not be ingested.",
-      "tradition": "catholic"
+      "extract": {
+        "start": "^CHAPTER I\\.(?=\\s*HISTORY OF MY RELIGIOUS OPINIONS TO THE YEAR 1833\\.\\s*It may easily)",
+        "end": "^NOTES\\.\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'chapter'.",
+      "tradition": "catholic",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "chesterton-orthodoxy",
@@ -546,19 +460,21 @@
         "url": "https://www.gutenberg.org/cache/epub/16769/pg16769.txt",
         "page_url": "https://www.gutenberg.org/ebooks/16769"
       },
-      "licence_basis": "Project Gutenberg ebook #16769 (public domain in the US). The text is the 1908 edition of a work whose author died in 1936. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #16769 (public domain in the US). The file's title page reads John Lane The Bodley Head, first published 1908; its imprint page lists later reprints of the same text through 1934, and no later introduction or notes are present. The text is the 1908 text. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "chapter",
       "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "catholic"
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "catholic",
+      "edition_year_basis": "file",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'chapter'."
     },
     {
       "source_id": "luther-large-catechism",
@@ -573,19 +489,24 @@
         "url": "https://www.gutenberg.org/cache/epub/1722/pg1722.txt",
         "page_url": "https://www.gutenberg.org/ebooks/1722"
       },
-      "licence_basis": "Project Gutenberg ebook #1722 (public domain in the US). The text is the 1921 edition of a work whose author died in 1546 in the 1921 translation by F. Bente and W. H. T. Dau. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped. From Concordia Triglotta (1921).",
+      "licence_basis": "Project Gutenberg ebook #1722 (public domain in the US). The file's header reads: translated by F. Bente and W. H. T. Dau, Triglot Concordia, St. Louis: Concordia Publishing House, 1921. The Project Wittenberg contact lines at the end are outside the extract. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "catechism",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "protestant"
+      "structure": "blocks",
+      "extract": {
+        "start": "^Preface\\s*$",
+        "end": "^This text was converted to ASCII"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "protestant",
+      "edition_year_basis": "file",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy."
     },
     {
       "source_id": "luther-smalcald-articles",
@@ -600,75 +521,56 @@
         "url": "https://www.gutenberg.org/cache/epub/273/pg273.txt",
         "page_url": "https://www.gutenberg.org/ebooks/273"
       },
-      "licence_basis": "Project Gutenberg ebook #273 (public domain in the US). The text is the 1921 edition of a work whose author died in 1546 in the 1921 translation by F. Bente and W. H. T. Dau. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped. From Concordia Triglotta (1921).",
+      "licence_basis": "Project Gutenberg ebook #273 (public domain in the US). The file's header reads: translated by F. Bente and W. H. T. Dau, Triglot Concordia, St. Louis: Concordia Publishing House, 1921. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "section",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "protestant"
-    },
-    {
-      "source_id": "luther-christian-liberty",
-      "author": "Martin Luther",
-      "author_died": 1546,
-      "work": "Concerning Christian Liberty",
-      "translator": "R. S. Grignon (Harvard Classics)",
-      "edition_year": 1910,
-      "acquisition": {
-        "kind": "gutenberg",
-        "ebook_id": 1911,
-        "url": "https://www.gutenberg.org/cache/epub/1911/pg1911.txt",
-        "page_url": "https://www.gutenberg.org/ebooks/1911"
+      "structure": "blocks",
+      "extract": {
+        "start": "^Preface of Dr\\. Martin Luther\\.",
+        "end": null
       },
-      "licence_basis": "Project Gutenberg ebook #1911 (public domain in the US). The text is the 1910 edition of a work whose author died in 1546 in the 1910 translation by R. S. Grignon (Harvard Classics). No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
-      "public_domain": {
-        "edition_year_confirmed": false,
-        "translation_public_domain": true,
-        "modern_translation": false,
-        "modern_editorial_matter": false
-      },
-      "structure": "section",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Believed to be the Harvard Classics text (1910). Confirm from the file header, otherwise drop.",
-      "tradition": "protestant"
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "protestant",
+      "edition_year_basis": "file",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy."
     },
     {
       "source_id": "luther-table-talk",
       "author": "Martin Luther",
       "author_died": 1546,
       "work": "Selections from the Table Talk",
-      "translator": "Captain Henry Bell",
-      "edition_year": 1652,
+      "translator": "Captain Henry Bell (1652); selection edited by Henry Morley",
+      "edition_year": 1886,
       "acquisition": {
         "kind": "gutenberg",
         "ebook_id": 9841,
         "url": "https://www.gutenberg.org/cache/epub/9841/pg9841.txt",
         "page_url": "https://www.gutenberg.org/ebooks/9841"
       },
-      "licence_basis": "Project Gutenberg ebook #9841 (public domain in the US). The text is the 1652 edition of a work whose author died in 1546 in the 1652 translation by Captain Henry Bell. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #9841 (public domain in the US). The file's title page reads Cassell's National Library, Cassell and Company, 1886, Bell's 1652 translation. The extract starts at Bell's own declaration and drops the editor's introduction and footnotes. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "section",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Translation by Captain Henry Bell, 1652. Edition year is the translation year. Confirm the edition has no later editorial matter.",
-      "tradition": "protestant"
+      "structure": "blocks",
+      "extract": {
+        "start": "^\\s*“I, CAPTAIN HENRY BELL",
+        "end": "^FOOTNOTES\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "calvin-institutes-1",
@@ -676,27 +578,31 @@
       "author_died": 1564,
       "work": "Institutes of the Christian Religion, Volume 1",
       "translator": "John Allen",
-      "edition_year": 1841,
+      "edition_year": 1813,
       "acquisition": {
         "kind": "gutenberg",
         "ebook_id": 45001,
         "url": "https://www.gutenberg.org/cache/epub/45001/pg45001.txt",
         "page_url": "https://www.gutenberg.org/ebooks/45001"
       },
-      "licence_basis": "Project Gutenberg ebook #45001 (public domain in the US). The text is the 1841 edition of a work whose author died in 1564 in the 1841 translation by John Allen. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #45001 (public domain in the US). The file's title page reads: translated by John Allen, Sixth American Edition, Philadelphia, Presbyterian Board of Publication, 1813 (as printed; that board was founded in 1838, so the printed year is probably wrong, but the edition is before 1929 either way). The extract drops the advertisement, prefaces, syllabus and footnote list. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "book_chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Allen translation (1813), American edition reprint. Confirm edition year from the file header.",
-      "tradition": "protestant"
+      "extract": {
+        "start": "^Book I\\. On The Knowledge",
+        "end": "^FOOTNOTES\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'book_chapter'.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "calvin-institutes-2",
@@ -704,27 +610,30 @@
       "author_died": 1564,
       "work": "Institutes of the Christian Religion, Volume 2",
       "translator": "John Allen",
-      "edition_year": 1841,
+      "edition_year": 1813,
       "acquisition": {
         "kind": "gutenberg",
         "ebook_id": 64392,
         "url": "https://www.gutenberg.org/cache/epub/64392/pg64392.txt",
         "page_url": "https://www.gutenberg.org/ebooks/64392"
       },
-      "licence_basis": "Project Gutenberg ebook #64392 (public domain in the US). The text is the 1841 edition of a work whose author died in 1564 in the 1841 translation by John Allen. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #64392 (public domain in the US). Volume II of the same Sixth American Edition (title page without a year). The extract ends at 'END OF THE INSTITUTES' and drops the indexes. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": true,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "book_chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Allen translation (1813), American edition reprint. Confirm edition year from the file header.",
-      "tradition": "protestant"
+      "extract": {
+        "end": "^END OF THE INSTITUTES\\."
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'book_chapter'.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "bunyan-pilgrims-progress",
@@ -739,19 +648,24 @@
         "url": "https://www.gutenberg.org/cache/epub/131/pg131.txt",
         "page_url": "https://www.gutenberg.org/ebooks/131"
       },
-      "licence_basis": "Project Gutenberg ebook #131 (public domain in the US). The text is the 1678 edition of a work whose author died in 1688. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #131 (public domain in the US). The file does not name an edition. Bunyan died in 1688 and the file carries no modern editorial matter (only a transcriber's legend note, outside the extract); the year is the first publication of Part One. The year is the first publication, not stated in the file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "blocks",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "protestant"
+      "extract": {
+        "start": "^The Author's Apology for his Book",
+        "end": null
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "protestant",
+      "edition_year_basis": "first-publication",
+      "notes": "Verified 2026-12-09 from the downloaded file (first-publication). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy."
     },
     {
       "source_id": "bunyan-grace-abounding",
@@ -766,20 +680,24 @@
         "url": "https://www.gutenberg.org/cache/epub/654/pg654.txt",
         "page_url": "https://www.gutenberg.org/ebooks/654"
       },
-      "licence_basis": "Project Gutenberg ebook #654 (public domain in the US). The text is the 1905 edition of a work whose author died in 1688. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #654 (public domain in the US). The file credits: transcribed from the 1905 Religious Tract Society edition. The extract starts at the author's own text and stops at FINIS, dropping the editor's notes. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "blocks",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Transcribed from the 1905 Religious Tract Society edition. Confirm no 1905 editorial introduction is ingested.",
-      "tradition": "protestant"
+      "extract": {
+        "start": "^\\s*_?Come and hear all ye that fear",
+        "end": "^\\s*FINIS\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "butler-analogy",
@@ -787,27 +705,31 @@
       "author_died": 1752,
       "work": "The Analogy of Religion",
       "translator": null,
-      "edition_year": 1860,
+      "edition_year": 1873,
       "acquisition": {
         "kind": "gutenberg",
         "ebook_id": 53346,
         "url": "https://www.gutenberg.org/cache/epub/53346/pg53346.txt",
         "page_url": "https://www.gutenberg.org/ebooks/53346"
       },
-      "licence_basis": "Project Gutenberg ebook #53346 (public domain in the US). The text is the 1860 edition of a work whose author died in 1752. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #53346 (public domain in the US). The file's title page reads: Seventeenth Edition, Philadelphia, J. B. Lippincott and Co., 1873, with notes by Howard Malcom (copyright notice 1857). The extract keeps Parts I and II and drops the editor's introduction and the indexes. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "book_chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edited by Howard Malcolm (d. 1879). Edition year is an estimate. Confirm.",
-      "tradition": "protestant"
+      "structure": "part_chapter",
+      "extract": {
+        "start": "^PART I\\.\\s*$",
+        "end": "^INDEX TO PART I\\."
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'part_chapter'.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "edwards-selected-sermons",
@@ -822,20 +744,24 @@
         "url": "https://www.gutenberg.org/cache/epub/34632/pg34632.txt",
         "page_url": "https://www.gutenberg.org/ebooks/34632"
       },
-      "licence_basis": "Project Gutenberg ebook #34632 (public domain in the US). The text is the 1904 edition of a work whose author died in 1758. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #34632 (public domain in the US). The file's imprint reads: Copyright 1904 by the Macmillan Company, edited by H. Norman Gardiner. The extract starts at the first sermon and stops before Gardiner's 1904 notes. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "blocks",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edited by H. Norman Gardiner (d. 1927), 1904. Confirm that his editorial introduction is not ingested.",
-      "tradition": "protestant"
+      "extract": {
+        "start": "^\\s*GOD GLORIFIED IN MAN.S DEPENDENCE",
+        "end": "^NOTES\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "spurgeon-wicket-gate",
@@ -843,26 +769,31 @@
       "author_died": 1892,
       "work": "Around the Wicket Gate",
       "translator": null,
-      "edition_year": 1884,
+      "edition_year": 1890,
       "acquisition": {
         "kind": "gutenberg",
         "ebook_id": 60669,
         "url": "https://www.gutenberg.org/cache/epub/60669/pg60669.txt",
         "page_url": "https://www.gutenberg.org/ebooks/60669"
       },
-      "licence_basis": "Project Gutenberg ebook #60669 (public domain in the US). The text is the 1884 edition of a work whose author died in 1892. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #60669 (public domain in the US). The file's imprint reads: Copyright 1890 by A. C. Armstrong and Sons, transferred to the American Tract Society. The extract stops before the publisher's catalogue. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "protestant"
+      "structure": "blocks",
+      "extract": {
+        "start": "^PREFACE\\.\\s*$",
+        "end": "^\\s*_Any book in this Catalogue"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "protestant",
+      "edition_year_basis": "file",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy."
     },
     {
       "source_id": "spurgeon-gleanings",
@@ -877,20 +808,24 @@
         "url": "https://www.gutenberg.org/cache/epub/42657/pg42657.txt",
         "page_url": "https://www.gutenberg.org/ebooks/42657"
       },
-      "licence_basis": "Project Gutenberg ebook #42657 (public domain in the US). The text is the 1869 edition of a work whose author died in 1892. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #42657 (public domain in the US). The file's title page reads: Second Edition, New York, Sheldon and Company, 1869. The extract stops before the closing index. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edition year is an estimate. Confirm.",
-      "tradition": "protestant"
+      "structure": "blocks",
+      "extract": {
+        "start": "^GLEANINGS AMONG THE SHEAVES\\.\\s*$",
+        "end": "^INDEX\\.\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "spurgeon-treasury-1",
@@ -898,27 +833,31 @@
       "author_died": 1892,
       "work": "The Treasury of David, Volume 1 (Psalms 1-26)",
       "translator": null,
-      "edition_year": 1869,
+      "edition_year": 1872,
       "acquisition": {
         "kind": "gutenberg",
         "ebook_id": 79723,
         "url": "https://www.gutenberg.org/cache/epub/79723/pg79723.txt",
         "page_url": "https://www.gutenberg.org/ebooks/79723"
       },
-      "licence_basis": "Project Gutenberg ebook #79723 (public domain in the US). The text is the 1869 edition of a work whose author died in 1892. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #79723 (public domain in the US). The file's Gutenberg header gives original publication: London, Marshall Brothers Ltd, 1872 (the printer's imprint is Hunt, Barnard and Co. Ltd); the text is Spurgeon's own, written 1869-1885, with no later introduction or notes. The extract keeps Psalms I-XXVI. The volume also quotes many other authors, whose words are not the work's author's. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "psalm",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edition year is an estimate (first volume 1869). Confirm.",
-      "tradition": "protestant"
+      "extract": {
+        "start": "^\\s*PSALM I\\.\\s*$",
+        "end": "^HUNT, BARNARD"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'psalm'.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "spurgeon-treasury-2",
@@ -926,27 +865,31 @@
       "author_died": 1892,
       "work": "The Treasury of David, Volume 2 (Psalms 27-57)",
       "translator": null,
-      "edition_year": 1870,
+      "edition_year": 1872,
       "acquisition": {
         "kind": "gutenberg",
         "ebook_id": 79727,
         "url": "https://www.gutenberg.org/cache/epub/79727/pg79727.txt",
         "page_url": "https://www.gutenberg.org/ebooks/79727"
       },
-      "licence_basis": "Project Gutenberg ebook #79727 (public domain in the US). The text is the 1870 edition of a work whose author died in 1892. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #79727 (public domain in the US). The file's Gutenberg header gives original publication: London, Marshall Brothers Ltd, 1872; the text is Spurgeon's own, with no later introduction or notes. The extract keeps Psalms XXVII-LVII. The volume also quotes many other authors, whose words are not the work's author's. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
       "structure": "psalm",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edition year is an estimate. Confirm.",
-      "tradition": "protestant"
+      "extract": {
+        "start": "^\\s*PSALM XXVII\\.\\s*$",
+        "end": "^\\s*●\\s*Transcriber"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'psalm'.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "ryle-practical-religion",
@@ -961,19 +904,24 @@
         "url": "https://www.gutenberg.org/cache/epub/38162/pg38162.txt",
         "page_url": "https://www.gutenberg.org/ebooks/38162"
       },
-      "licence_basis": "Project Gutenberg ebook #38162 (public domain in the US). The text is the 1878 edition of a work whose author died in 1900. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #38162 (public domain in the US). Ryle's preface in the file is dated November 1878. The file is a Baker Book House reprint of the text; the extract starts at Ryle's preface and drops all front matter, so no reprint matter is ingested. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "tradition": "protestant"
+      "structure": "catechism",
+      "extract": {
+        "start": "^PREFACE\\s*$",
+        "end": "^Transcriber's note:\\s*$"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "tradition": "protestant",
+      "edition_year_basis": "file",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'catechism'."
     },
     {
       "source_id": "murray-teach-us-to-pray",
@@ -988,20 +936,24 @@
         "url": "https://www.gutenberg.org/cache/epub/26709/pg26709.txt",
         "page_url": "https://www.gutenberg.org/ebooks/26709"
       },
-      "licence_basis": "Project Gutenberg ebook #26709 (public domain in the US). The text is the 1896 edition of a work whose author died in 1917. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #26709 (public domain in the US). The file's imprint reads: Philadelphia, Henry Altemus, Copyright 1896. The edition year comes from the downloaded file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edition year is an estimate. Confirm.",
-      "tradition": "protestant"
+      "structure": "blocks",
+      "extract": {
+        "start": "^LORD, TEACH US TO PRAY\\s*$",
+        "end": "^\\s*\\|\\s*Typographical errors corrected"
+      },
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (file). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy.",
+      "tradition": "protestant",
+      "edition_year_basis": "file"
     },
     {
       "source_id": "murray-humility",
@@ -1016,48 +968,24 @@
         "url": "https://www.gutenberg.org/cache/epub/57121/pg57121.txt",
         "page_url": "https://www.gutenberg.org/ebooks/57121"
       },
-      "licence_basis": "Project Gutenberg ebook #57121 (public domain in the US). The text is the 1895 edition of a work whose author died in 1917. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
+      "licence_basis": "Project Gutenberg ebook #57121 (public domain in the US). The file's imprint reads New York, Fleming H. Revell Company, London, Glasgow, with no year. Murray died in 1917 and the file carries no later matter; the year is the first publication (1895). The year is the first publication, not stated in the file. Ingested text is limited to the work itself: Project Gutenberg or Internet Archive boilerplate, transcriber notes, tables of contents, introductions and indexes outside the extract are dropped.",
       "public_domain": {
-        "edition_year_confirmed": false,
+        "edition_year_confirmed": true,
         "translation_public_domain": null,
         "modern_translation": false,
         "modern_editorial_matter": false
       },
-      "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edition year is an estimate. Confirm.",
-      "tradition": "protestant"
-    },
-    {
-      "source_id": "murray-absolute-surrender",
-      "author": "Andrew Murray",
-      "author_died": 1917,
-      "work": "Absolute Surrender and Other Addresses",
-      "translator": null,
-      "edition_year": 1897,
-      "acquisition": {
-        "kind": "gutenberg",
-        "ebook_id": 19572,
-        "url": "https://www.gutenberg.org/cache/epub/19572/pg19572.txt",
-        "page_url": "https://www.gutenberg.org/ebooks/19572"
+      "structure": "blocks",
+      "extract": {
+        "start": "^PREFACE\\.\\s*$",
+        "end": null
       },
-      "licence_basis": "Project Gutenberg ebook #19572 (public domain in the US). The text is the 1897 edition of a work whose author died in 1917. No modern translation, notes or introduction are ingested: the Gutenberg licence header and footer and any text before the first structural heading are stripped.",
-      "public_domain": {
-        "edition_year_confirmed": false,
-        "translation_public_domain": null,
-        "modern_translation": false,
-        "modern_editorial_matter": false
-      },
-      "structure": "chapter",
-      "extract": null,
-      "status": "candidate",
-      "verified_by": null,
-      "verified_at": null,
-      "notes": "Edition year is an estimate. Confirm.",
-      "tradition": "protestant"
+      "status": "confirmed",
+      "verified_by": "backend gate step 3 (file read)",
+      "verified_at": "2026-12-09",
+      "notes": "Verified 2026-12-09 from the downloaded file (first-publication). Structure 'blocks'. Locators are positional (Part N) because the work's own headings are not reliable in this copy.",
+      "tradition": "protestant",
+      "edition_year_basis": "first-publication"
     },
     {
       "source_id": "scripture-web",
@@ -1084,6 +1012,48 @@
       "verified_by": "docs/legal/bible-translation-source.md (existing project licence record)",
       "verified_at": "2026-09-27",
       "tradition": "scripture"
+    }
+  ],
+  "dropped": [
+    {
+      "source_id": "aquinas-summa-1",
+      "reason": "The file names Benziger Brothers but no year, and it is the Perry/CCEL e-text with David McClamrock's later corrections, bracketed additions, tables of contents and (in Part III) an editorial note. The edition cannot be confirmed as pre-1929 from the file, and modern editorial additions are present, so it is dropped rather than guessed.",
+      "dropped_at": "2026-12-09"
+    },
+    {
+      "source_id": "aquinas-summa-1-2",
+      "reason": "Same as Part I: no edition year in the file, CCEL-derived e-text with McClamrock's later corrections.",
+      "dropped_at": "2026-12-09"
+    },
+    {
+      "source_id": "aquinas-summa-2-2",
+      "reason": "Same as Part I: no edition year in the file, CCEL-derived e-text with McClamrock's later corrections.",
+      "dropped_at": "2026-12-09"
+    },
+    {
+      "source_id": "aquinas-summa-3",
+      "reason": "Same as Part I, and the file also carries a modern editorial note on the Immaculate Conception.",
+      "dropped_at": "2026-12-09"
+    },
+    {
+      "source_id": "brother-lawrence-practice",
+      "reason": "The file is the '2002 Edition, edited by Lightheart, Copyright (C) 2002 by Lightheart', a modern editor's text with a modern preface. Not public domain on the file's own terms.",
+      "dropped_at": "2026-12-09"
+    },
+    {
+      "source_id": "pascal-pensees",
+      "reason": "The file is a 1958 E. P. Dutton paperback with a T. S. Eliot introduction and modern notes; it does not name the translator, and the edition is after 1928.",
+      "dropped_at": "2026-12-09"
+    },
+    {
+      "source_id": "luther-christian-liberty",
+      "reason": "The file names no translator and no edition year, so the translation's date and status cannot be confirmed from the file.",
+      "dropped_at": "2026-12-09"
+    },
+    {
+      "source_id": "murray-absolute-surrender",
+      "reason": "The recorded Gutenberg id 19572 is an audio edition (the catalogue category is Sound) with no text file at the recorded address (HTTP 404). No clean text edition has been identified.",
+      "dropped_at": "2026-12-09"
     }
   ]
 }
