@@ -894,7 +894,7 @@ def ws_one(client, uid, hdr, frame):
         return ws.receive_json()
 
 
-VERSE = {"reference": "John 3:16", "translation": "WEB", "text": "God loved quillfeather so much"}
+VERSE = {"reference": "John 3:16", "translation": "WEB", "text": "grace given freely quillfeather"}
 CITE_KEYS = {"n", "author", "work", "locator", "url", "domain", "kind"}
 
 
@@ -949,7 +949,7 @@ def test_ws(client, uid, hdr):
     check("verse ask never reaches _call_api", not LEGACY)
     p0 = prompt_text(CALLS[0])
     check("the verse is quoted data in the answer prompt, the excerpts are the evidence",
-          '<verse reference="John 3:16 (WEB)">' in p0 and "God loved quillfeather so much" in p0 and "SOURCE EXCERPTS" in p0
+          '<verse reference="John 3:16 (WEB)">' in p0 and "grace given freely quillfeather" in p0 and "SOURCE EXCERPTS" in p0
           and "only the numbered excerpts may support claims" in p0)
     check("verse text helped the search (quillfeather from the verse found the trusted chunks)",
           "quillfeather" in p0.lower() and "Augustine of Hippo" in p0)
