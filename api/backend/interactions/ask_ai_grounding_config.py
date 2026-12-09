@@ -45,13 +45,15 @@ _INT_KEYS = (
     "scripture_fallback_max_passages",
     "library_load_cap_mb",
 )
-_KEYS = _INT_KEYS + ("library_min_rank", "tavily_enabled", "tavily_search_depth", "verify_model")
+_KEYS = _INT_KEYS + ("library_min_rank", "library_or_min_rank", "library_or_min_coverage", "tavily_enabled", "tavily_search_depth", "verify_model")
 
 
 @dataclass(frozen=True)
 class AskAiGroundingConfig:
     library_top_k: int
     library_min_rank: float
+    library_or_min_rank: float
+    library_or_min_coverage: float
     min_library_hits: int
     query_max_keywords: int
     tavily_enabled: bool
@@ -83,6 +85,8 @@ def _load() -> AskAiGroundingConfig:
     types: dict = {k: int for k in _INT_KEYS}
     types.update({
         "library_min_rank": (int, float),
+        "library_or_min_rank": (int, float),
+        "library_or_min_coverage": (int, float),
         "tavily_enabled": bool,
         "tavily_search_depth": str,
         "verify_model": str,
@@ -99,6 +103,9 @@ def _load() -> AskAiGroundingConfig:
     cfg = AskAiGroundingConfig(
         library_top_k=_bounded("library_top_k", raw["library_top_k"], 1, 50),
         library_min_rank=float(_bounded("library_min_rank", raw["library_min_rank"], 0.0, 1.0)),
+        library_or_min_rank=float(_bounded("library_or_min_rank", raw["library_or_min_rank"], 0.0, 1.0)),
+        library_or_min_coverage=float(_bounded(
+            "library_or_min_coverage", raw["library_or_min_coverage"], 0.0, 1.0)),
         min_library_hits=_bounded("min_library_hits", raw["min_library_hits"], 0, 50),
         query_max_keywords=_bounded("query_max_keywords", raw["query_max_keywords"], 1, 40),
         tavily_enabled=raw["tavily_enabled"],

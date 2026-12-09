@@ -2,6 +2,8 @@
   "ask_ai_grounding": {
     "library_top_k": 8,
     "library_min_rank": 0.01,
+    "library_or_min_rank": 0.1,
+    "library_or_min_coverage": 0.75,
     "min_library_hits": 3,
     "query_max_keywords": 12,
     "tavily_enabled": true,
