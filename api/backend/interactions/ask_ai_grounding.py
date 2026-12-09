@@ -480,7 +480,8 @@ def _render_sources(kept: list[KeptSource]) -> str:
     blocks = []
     for k in kept:
         where = ", ".join(x for x in (k.author, k.work, k.locator) if x)
-        blocks.append(f'<source n="{k.n}" from="{where.replace(chr(34), "")}">\n{k.excerpt}\n</source>')
+        where = " ".join(re.sub(r'[<>"]', " ", where).split())  # web titles are third-party text
+        blocks.append(f'<source n="{k.n}" from="{where}">\n{k.excerpt}\n</source>')
     return "\n".join(blocks)
 
 
