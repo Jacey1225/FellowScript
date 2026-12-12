@@ -1218,14 +1218,18 @@ async def apple_auth(request: Request, info: AppleAuth, response: Response) -> d
     if not sub:
         raise HTTPException(status_code=401, detail="No subject in Apple token")
 
-    # Email may come from the token (preferred) or the first-auth request body.
-    email = claims.get("email") or info.email or ""
-
     users = load_users()
 
     # Match on the stable Apple identifier first, then fall back to email so an
     # existing password/Google account with the same address is linked, not duped.
     result = find_by_apple_sub(users, sub)
+    # Only an email in Apple's SIGNED token may link to an existing account. The
+    # request body's email is client-controlled (and a web authorization can
+    # leave the claim out by dropping the email scope), so it is only kept for a
+    # new account, and only when no account already has that address.
+    email = claims.get("email") or ""
+    if not result and not email and info.email and not find_by_email(users, info.email):
+        email = info.email
     # Verified only when Apple's SIGNED token asserts it for a real (non-relay)
     # address that is the account's email; a client-supplied info.email, a
     # private-relay address, or an email-link to an existing password account
