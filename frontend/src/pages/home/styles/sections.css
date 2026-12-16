@@ -27,7 +27,7 @@
 .ladder .col.on .ans{color:var(--wh)}
 .ladder #comm{left:0;top:2290px;width:1440px;height:760px;z-index:3}
 .ladder #comm>*{position:absolute}
-.ladder #comm .eye{left:80px;top:0}
+.ladder #comm>.eye{left:80px;top:0}
 .ladder #comm h2,.ladder #price h2{margin:0;font:700 56px/1.08 var(--f-disp);text-transform:uppercase}
 .ladder #comm h2{left:80px;top:50px;width:620px}
 .ladder .perks{left:80px;top:250px;width:620px;margin:0;padding:0;list-style:none}
@@ -44,7 +44,7 @@
 .ladder .chat img{display:block;width:520px;height:720px}
 .ladder #price{left:0;top:3130px;width:1440px;height:940px;z-index:3}
 .ladder #price>*{position:absolute}
-.ladder #price .eye{left:80px;top:0}
+.ladder #price>.eye{left:80px;top:0}
 .ladder #price h2{left:80px;top:50px;width:700px}
 .ladder #price .lede{left:840px;top:62px;width:520px;margin:0;font-size:18px;color:#cfcdc8}
 .ladder .plans{left:0;top:300px;width:1440px;height:620px}

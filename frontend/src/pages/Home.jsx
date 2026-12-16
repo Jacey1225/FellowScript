@@ -15,6 +15,8 @@ import CommunitySection from './home/components/CommunitySection.jsx';
 import PricingSection from './home/components/PricingSection.jsx';
 import Footer from './home/components/Footer.jsx';
 import Gutter from './home/components/Gutter.jsx';
+import { useHomeRuntime } from './home/hooks/useHomeRuntime.js';
+import { useHomeEffects } from './home/hooks/useHomeEffects.js';
 
 // Home, "The Ladder" (task 20261216-web-home-ladder-rebuild). A thin composer:
 // the sections, effects and copy live under ./home. Nothing here touches
@@ -25,9 +27,11 @@ export default function Home() {
   const cta = signedIn ? '/reader' : '/signin';
   // Runtime probe only (false during prerender, so the static bytes never include it).
   const exploreOn = useExploreEnabled();
+  const rt = useHomeRuntime();
+  useHomeEffects(rt);
 
   return (
-    <div className="ladder">
+    <div className="ladder" ref={rt.rootRef}>
       <HomeSeoHead />
       <div id="desk">
         <TopBar cta={cta} exploreOn={exploreOn} signedIn={signedIn} />

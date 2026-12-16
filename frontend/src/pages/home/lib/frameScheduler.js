@@ -22,6 +22,7 @@ export function createScheduler(raf, caf) {
       if (f === true) force = true;
       if (!id) id = doRaf(frame);
     },
-    stop() { if (id) doCaf(id); id = 0; updates.clear(); },
+    // Cancels the pending frame only; registered updates stay (effects re-run under StrictMode).
+    stop() { if (id) doCaf(id); id = 0; },
   };
 }
