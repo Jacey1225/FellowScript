@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { getScroller } from '../lib/scroller.js';
 import { NAV_OFFSET, NAV_OFFSET_PHONE } from '../lib/layout.js';
 
 // Rail, dock, top bar, pill and footer anchors scroll smoothly to their
@@ -18,8 +19,9 @@ export function useSectionLinks(rt) {
       e.preventDefault();
       const { prefs, s } = rt;
       const offset = prefs.current.mobile ? NAV_OFFSET_PHONE : NAV_OFFSET * s.z;
-      const y = id === 'top' ? 0 : window.scrollY + el.getBoundingClientRect().top - offset;
-      window.scrollTo({ top: Math.max(0, y), behavior: prefs.current.reduced ? 'instant' : 'smooth' });
+      const sc = getScroller();
+      const y = id === 'top' ? 0 : sc.offsetOf(el) - offset;
+      sc.scrollTo(Math.max(0, y), prefs.current.reduced ? 'instant' : 'smooth');
     };
     root.addEventListener('click', onClick);
     return () => root.removeEventListener('click', onClick);

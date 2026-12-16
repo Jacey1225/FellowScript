@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { getScroller } from '../lib/scroller.js';
 import { SEC, STAGE_H } from '../lib/layout.js';
 import {
   rideDuration, rideProgress, pulseY, inGap, desktopHits, phoneHits, followTarget, glideBack, SETTLE_MS,
@@ -46,7 +47,7 @@ export function useLightDownLadder(rt) {
     let raf = 0;
     const timers = new Set();
     const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; };
-    const jump = (y) => window.scrollTo({ top: y, behavior: 'instant' });
+    const jump = (y) => getScroller().scrollTo(y, 'instant');
     const flash = (el, ms = 450) => { if (!el) return; el.classList.add('flash'); later(() => el.classList.remove('flash'), ms); };
     const twinkle = () => { star.classList.remove('twinkle'); void star.getBoundingClientRect(); star.classList.add('twinkle'); };
     const stopFollowing = () => { following = false; };
@@ -54,7 +55,7 @@ export function useLightDownLadder(rt) {
     const finishBack = () => { following = false; pulsing = false; };
 
     function glide(start) {
-      const from = window.scrollY;
+      const from = getScroller().y();
       const t1 = performance.now();
       const back = (n) => {
         if (!following) { pulsing = false; return; }
@@ -79,21 +80,22 @@ export function useLightDownLadder(rt) {
         return;
       }
       following = true;
-      const start = window.scrollY;
+      const sc = getScroller();
+      const start = sc.y();
       const hit = new Set();
       const t0 = performance.now();
       const mobile = pf.mobile;
       const duration = rideDuration(mobile);
       const tabs = mobile ? docks : rails;
-      const stageTop = stage.getBoundingClientRect().top + window.scrollY;
+      const stageTop = sc.offsetOf(stage);
       let head0 = 0;
       let head1 = 0;
       let gutTop = 0;
       let docTops = [];
       if (mobile) {
-        head0 = starBtn.getBoundingClientRect().top + window.scrollY + 30;
-        head1 = footer.getBoundingClientRect().top + window.scrollY;
-        gutTop = gutter.getBoundingClientRect().top + window.scrollY;
+        head0 = sc.offsetOf(starBtn) + 30;
+        head1 = sc.offsetOf(footer);
+        gutTop = sc.offsetOf(gutter);
         gutterPulse.style.opacity = 1;
       } else {
         pulse.setAttribute('opacity', 1);
@@ -106,7 +108,7 @@ export function useLightDownLadder(rt) {
         if (mobile) {
           docY = head0 + (head1 - head0) * e;
           gutterPulse.style.transform = `translateY(${docY - gutTop - 80}px)`;
-          docTops = secEls.map((el) => el.getBoundingClientRect().top + window.scrollY);
+          docTops = secEls.map((el) => sc.offsetOf(el));
           phoneHits(docY, docTops, hit).forEach((i) => { hit.add(i); flash(tabs[i], 600); });
         } else {
           const y = pulseY(e);
@@ -119,7 +121,7 @@ export function useLightDownLadder(rt) {
           glow.setAttribute('opacity', gap ? 0.15 : 0.28);
           desktopHits(y, hit).forEach((i) => { hit.add(i); flash(tabs[i], 600); });
         }
-        if (following) jump(followTarget(start, docY, window.innerHeight));
+        if (following) jump(followTarget(start, docY, sc.viewH()));
         if (t < 1) { raf = requestAnimationFrame(step); return; }
         pulse.setAttribute('opacity', 0);
         gutterPulse.style.opacity = 0;

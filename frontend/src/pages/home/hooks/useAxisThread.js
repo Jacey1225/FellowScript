@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { getScroller } from '../lib/scroller.js';
 import { SEC, FILL_LINE } from '../lib/layout.js';
 import {
   fillY, dotY, bridgeEnds, sectionFromFill, sectionFromTops, scrollProgress, nodesLit,
@@ -46,7 +47,8 @@ export function useAxisThread(rt) {
 
     const update = () => {
       const pf = prefs.current;
-      const viewH = window.innerHeight;
+      const sc = getScroller();
+      const viewH = sc.viewH();
       const sr = stage.getBoundingClientRect();
       const fill = fillY({ viewH, stageTop: sr.top, z: s.z, reduced: pf.reduced });
       rect.setAttribute('height', Math.max(0, fill));
@@ -62,8 +64,7 @@ export function useAxisThread(rt) {
         : sectionFromFill((viewH * FILL_LINE - sr.top) / s.z);
       if (sec !== lastSec) { lastSec = sec; markCurrent(sec); }
 
-      const doc = document.documentElement;
-      const prog = scrollProgress(window.scrollY, doc.scrollHeight, viewH);
+      const prog = scrollProgress(sc.y(), sc.height(), viewH);
       if (gutFill) gutFill.style.height = `${(pf.reduced ? 1 : prog) * 100}%`;
       if (pf.mobile && gutter) {
         nodeTops = secEls.map((el) => el.offsetTop - 72 + 10);

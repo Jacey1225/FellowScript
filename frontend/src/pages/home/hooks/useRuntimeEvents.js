@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useIsoLayoutEffect } from './useIsoLayoutEffect.js';
+import { getScroller } from '../lib/scroller.js';
 import { readPrefs, watchPrefs, stageScale } from '../lib/motionPrefs.js';
 
 // Motion preferences: reads the media queries before first paint, toggles the
@@ -47,13 +48,13 @@ export function useRuntimeEvents(rt) {
     const onLoad = () => sched.request(true);
     window.addEventListener('pointermove', onMove, { passive: true });
     document.addEventListener('mouseleave', onLeave);
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const offScroll = getScroller().onScroll(onScroll);
     window.addEventListener('load', onLoad);
     sched.request(true);
     return () => {
       window.removeEventListener('pointermove', onMove);
       document.removeEventListener('mouseleave', onLeave);
-      window.removeEventListener('scroll', onScroll);
+      offScroll();
       window.removeEventListener('load', onLoad);
       sched.stop();
     };
