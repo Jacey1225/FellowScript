@@ -88,3 +88,7 @@
  .ladder .nav-in{padding-left:40px}
  .ladder .logo{left:40px}
 }
+@media (max-width:340px){
+ .ladder .logo{font-size:16px}
+ .ladder .cta{padding:0 10px;font-size:12px}
+}

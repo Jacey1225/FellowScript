@@ -20,6 +20,11 @@
 .ladder #verse.still .c2{transform:translate(4px,-4px) scale(1.7)}
 .ladder #verse.still .c3{transform:translate(4px,4px) scale(1.7)}
 .ladder #verse.still .c4{transform:translate(-4px,4px) scale(1.7)}
+.ladder #verse .brk i{transition:transform .2s ease-out,border-width .2s ease-out}
+.ladder #verse.still .c1{border-top-width:1.8px;border-left-width:1.8px}
+.ladder #verse.still .c2{border-top-width:1.8px;border-right-width:1.8px}
+.ladder #verse.still .c3{border-bottom-width:1.8px;border-right-width:1.8px}
+.ladder #verse.still .c4{border-bottom-width:1.8px;border-left-width:1.8px}
 /* D: gold-edge reveals. Text is visible unless every guard below holds (the hook adds .rvjs only when it does). */
 @property --rv{syntax:"<percentage>";inherits:true;initial-value:100%}
 .ladder .rv{position:relative}
