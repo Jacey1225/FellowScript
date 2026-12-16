@@ -13,6 +13,7 @@ import FamilySection from './home/components/FamilySection.jsx';
 import ProblemSection from './home/components/ProblemSection.jsx';
 import CommunitySection from './home/components/CommunitySection.jsx';
 import PricingSection from './home/components/PricingSection.jsx';
+import ClosingSection from './home/components/ClosingSection.jsx';
 import Footer from './home/components/Footer.jsx';
 import Gutter from './home/components/Gutter.jsx';
 import { useHomeRuntime } from './home/hooks/useHomeRuntime.js';
@@ -45,6 +46,7 @@ export default function Home() {
           <ProblemSection />
           <CommunitySection cta={cta} exploreOn={exploreOn} />
           <PricingSection signedIn={signedIn} />
+          <ClosingSection cta={cta} />
           <Footer exploreOn={exploreOn} signedIn={signedIn} />
           <Gutter />
           <div id="grainov" aria-hidden="true" />

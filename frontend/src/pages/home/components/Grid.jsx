@@ -1,4 +1,5 @@
 import React from 'react';
+import { STAGE_H } from '../lib/layout.js';
 
 // Decorative hairline grid, hatch marks and crosses behind the hero (aria-hidden).
 const COLS = [80];
@@ -11,8 +12,8 @@ const CROSSES = [[28, 838], [1388, 92], [1388, 2348]];
 
 export default function Grid() {
   return (
-    <svg id="grid" width="1440" height="4268" viewBox="0 0 1440 4268" aria-hidden="true" focusable="false">
-      {COLS.map((x) => <line key={x} x1={x} y1="72" x2={x} y2="4268" stroke="#2A2A2A" strokeWidth="1" opacity=".5" />)}
+    <svg id="grid" width="1440" height={STAGE_H} viewBox={`0 0 1440 ${STAGE_H}`} aria-hidden="true" focusable="false">
+      {COLS.map((x) => <line key={x} x1={x} y1="72" x2={x} y2={STAGE_H} stroke="#2A2A2A" strokeWidth="1" opacity=".5" />)}
       {CROSSES.map(([x, y]) => (
         <g key={`${x}-${y}`} stroke="#9C9A96" strokeWidth="1" fill="none" strokeLinecap="round">
           <path d={`M${x} ${y}h24v24h-24z`} />

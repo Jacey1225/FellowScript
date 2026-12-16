@@ -58,7 +58,7 @@ describe('copy and prices come from the live values', () => {
     const { container } = renderHome();
     expect(container.querySelector('h1 img').getAttribute('alt')).toBe('Lead with confidence, gather in power.');
     const ids = Array.from(container.querySelectorAll('section[id], #foot')).map((e) => e.id);
-    expect(ids).toEqual(['fam', 'prob', 'comm', 'price', 'foot']);
+    expect(ids).toEqual(['fam', 'prob', 'comm', 'price', 'close', 'foot']);
   });
   test('three stat columns are keyboard focusable', () => {
     const { container } = renderHome();
@@ -80,5 +80,34 @@ describe('copy and prices come from the live values', () => {
       expect(p.querySelectorAll('.brk i')).toHaveLength(4);
       expect(p.querySelector('svg')).toBeNull();
     });
+  });
+});
+
+describe('closing call to action', () => {
+  test('quote, citation and live links; signed out joins via /signin, Read goes to /download', () => {
+    const { container } = renderHome();
+    const close = container.querySelector('#close');
+    expect(close.textContent).toContain('As iron sharpens iron,');
+    expect(close.textContent).toContain('so one person sharpens another.');
+    expect(close.textContent).toContain('Proverbs 27:17');
+    const links = Array.from(close.querySelectorAll('a'));
+    expect(links.map((a) => [a.textContent.replace(/\s+/g, ' ').trim(), a.getAttribute('href')])).toEqual([
+      ['Join free \u2192', '/signin'],
+      ['Read the Bible', '/download'],
+    ]);
+  });
+  test('sits between 04 Pricing and the footer, with no rail or dock entry and no group size', () => {
+    const { container } = renderHome();
+    const order = Array.from(container.querySelectorAll('#stage > section, #stage > footer')).map((e) => e.id);
+    expect(order.slice(-3)).toEqual(['price', 'close', 'foot']);
+    expect(container.querySelectorAll('#rail li')).toHaveLength(4);
+    expect(container.querySelectorAll('#dock a')).toHaveLength(4);
+    expect(container.querySelector('#close').innerHTML).not.toMatch(GROUP_SIZE);
+  });
+  test('the quote uses the gold-edge reveal hooks so it stays readable without script', () => {
+    const { container } = renderHome();
+    const q = container.querySelector('#close blockquote');
+    expect(q.classList.contains('rv')).toBe(true);
+    expect(q.querySelector('.rvi')).toBeTruthy();
   });
 });

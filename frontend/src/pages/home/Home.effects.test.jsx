@@ -6,6 +6,7 @@ import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Home from '../Home.jsx';
 import { QUERIES } from './lib/motionPrefs.js';
+import { STAGE_H } from './lib/layout.js';
 
 vi.mock('../../context/AuthContext.jsx', () => ({ useAuth: () => ({ user: null }) }));
 
@@ -36,7 +37,7 @@ describe('reduced motion', () => {
     const root = container.querySelector('.ladder');
     expect(root.classList.contains('rm')).toBe(true);
     expect(root.classList.contains('rvjs')).toBe(false);
-    expect(container.querySelector('#fillrect').getAttribute('height')).toBe('4268');
+    expect(container.querySelector('#fillrect').getAttribute('height')).toBe(String(STAGE_H));
     expect(container.querySelector('#axis-dot').style.opacity).toBe('0');
     expect(container.querySelector('#hl-l').style.transform).toBe('translateX(4.8999999999999995px)'.replace('4.8999999999999995', String(14 * 0.35)));
     expect(container.querySelector('#hl-r').style.transform).toBe(`translateX(${-14 * 0.35}px)`);

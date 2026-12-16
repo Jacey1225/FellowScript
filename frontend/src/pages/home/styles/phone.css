@@ -51,6 +51,10 @@
  .ladder .chat{width:100%;max-width:340px;height:auto;align-self:center;margin-top:12px}
  .ladder .chat img{width:100%;height:auto}
  .ladder #price .lede{width:auto;font-size:17px}
+ .ladder #close{width:100%;height:auto;display:flex;flex-direction:column;gap:18px}
+ .ladder #close>*{position:static!important;left:auto!important;top:auto!important}
+ .ladder #close blockquote{width:auto;font-size:32px}
+ .ladder #close .btn.g,.ladder #close .btn.o{width:100%}
  .ladder .plans{width:auto;height:auto;display:flex;flex-direction:column;gap:20px}
  .ladder .plan{position:relative!important;left:auto!important;width:100%;height:auto;padding:28px 24px 26px}
  .ladder .plan .pr b{font-size:82px}

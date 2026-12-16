@@ -1,7 +1,7 @@
-// Design-space constants for the desktop stage (1440 x 4268). Shared by the
+// Design-space constants for the desktop stage (1440 x 4578). Shared by the
 // axis, pulse and section code so no offset is typed twice. Pure data.
 export const STAGE_W = 1440;
-export const STAGE_H = 4268;
+export const STAGE_H = 4578;
 export const DESKTOP_MIN = 700; // below this width the phone layout is used
 
 // [section id, top offset in stage units]

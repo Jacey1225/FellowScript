@@ -1,5 +1,5 @@
 import React from 'react';
-import { SEGS, BRIDGE_TOP, BRIDGE_BOT } from '../lib/layout.js';
+import { SEGS, BRIDGE_TOP, BRIDGE_BOT, STAGE_H } from '../lib/layout.js';
 
 // The vertical gold axis (desktop). Base line, lit line (clipped to how far
 // the page has been read), the broken-axis bridges, the riding dot and the
@@ -12,7 +12,7 @@ function Lines() {
 
 export default function Axis() {
   return (
-    <svg id="axis" width="1440" height="4268" viewBox="0 0 1440 4268" aria-hidden="true" focusable="false">
+    <svg id="axis" width="1440" height={STAGE_H} viewBox={`0 0 1440 ${STAGE_H}`} aria-hidden="true" focusable="false">
       <g id="axis-base" stroke="#7A4400" strokeWidth="1" opacity=".7">
         <Lines />
         <path d={DIAMONDS} fill="#080705" />

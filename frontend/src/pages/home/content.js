@@ -102,6 +102,16 @@ export const PRICING = {
   ],
 };
 
+// Closing call to action, restored from the live home (copy and links unchanged).
+export const CLOSING = {
+  quoteLead: 'As iron sharpens iron,',
+  quoteTail: 'so one person sharpens another.',
+  cite: 'Proverbs 27:17',
+  join: 'Join free',
+  read: 'Read the Bible',
+  readHref: '/download',
+};
+
 export const FOOTER = {
   tagline: 'Walk with God, together.',
   legal: '© 2026 FellowScript · Made for daily rhythm.',

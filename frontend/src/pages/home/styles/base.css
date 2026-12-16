@@ -19,11 +19,11 @@
 .ladder .pill:hover,.ladder .pill:focus-visible{background:#FFB0001f;box-shadow:0 0 0 3px #FFB00026}
 .ladder :focus-visible{outline:1.5px solid var(--gd);outline-offset:3px}
 .ladder #desk{zoom:var(--z)}
-.ladder #stage{position:relative;width:1440px;height:4268px;margin:0 auto;overflow:hidden}
+.ladder #stage{position:relative;width:1440px;height:4578px;margin:0 auto;overflow:hidden}
 .ladder #stage>*{position:absolute}
 .ladder #grid,.ladder #axis{left:0;top:0}
 .ladder #axis{pointer-events:none}
-.ladder #grainov{left:0;top:0;width:1440px;height:4268px;background:url(../../../assets/home/img/grain.webp);background-size:256px 256px;pointer-events:none;z-index:9}
+.ladder #grainov{left:0;top:0;width:1440px;height:4578px;background:url(../../../assets/home/img/grain.webp);background-size:256px 256px;pointer-events:none;z-index:9}
 /* top bar */
 .ladder #nav{position:fixed;left:0;right:0;top:0;height:72px;z-index:20;background:linear-gradient(#080705f2 70%,#08070500)}
 .ladder .nav-in{position:relative;width:1440px;height:72px;margin:0 auto}
@@ -44,7 +44,7 @@
 .ladder #rail li.on a,.ladder #rail li.on a:hover{color:var(--gd)}
 .ladder #rail li.flash a{color:#FFE3A6!important;text-shadow:0 0 8px #FFB000aa}
 /* footer */
-.ladder #foot{left:0;top:4130px;width:1440px;height:138px;z-index:3}
+.ladder #foot{left:0;top:4440px;width:1440px;height:138px;z-index:3}
 .ladder #foot:before{content:"";position:absolute;left:80px;width:1280px;top:0;height:1px;background:var(--rg)}
 .ladder .fl{position:absolute;left:80px;top:28px;font:700 24px var(--f-disp);text-transform:uppercase;letter-spacing:.04em}
 .ladder .fk{position:absolute;left:460px;width:520px;top:31px;display:flex;gap:26px;justify-content:center;font-size:16px}

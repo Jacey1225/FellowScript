@@ -80,3 +80,11 @@
 .ladder .bf:hover .c2,.ladder .bf:focus-visible .c2{transform:translate(4px,-4px)}
 .ladder .bf:hover .c3,.ladder .bf:focus-visible .c3{transform:translate(4px,4px)}
 .ladder .bf:hover .c4,.ladder .bf:focus-visible .c4{transform:translate(-4px,4px)}
+/* closing call to action (after 04 Pricing, before the footer; not a rail or dock section) */
+.ladder #close{left:0;top:4160px;width:1440px;height:280px;z-index:3}
+.ladder #close>*{position:absolute}
+.ladder #close blockquote{left:80px;top:0;width:1000px;margin:0;font:400 56px/1.12 var(--f-serif)}
+.ladder #close .dim{color:#9C9A96}
+.ladder #close .cite{left:80px;top:172px;color:var(--gd)}
+.ladder #close .btn.g{left:900px;top:150px;width:220px}
+.ladder #close .btn.o{left:1140px;top:150px;width:220px}
