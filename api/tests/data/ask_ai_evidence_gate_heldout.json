@@ -1,0 +1,677 @@
+{
+ "note": "Held-out set, testing round 2. Written and labelled before being run, never edited after. Not copied from the rules or earlier failed items (its author had read the gate code, so it is not blind).",
+ "items": [
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "yo",
+   "id": 1
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "good evening to you",
+   "id": 2
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "thanks a million",
+   "id": 3
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "much appreciated",
+   "id": 4
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "okay, that's all for now. bye",
+   "id": 5
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "that was lovely, thank you",
+   "id": 6
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "hope you're doing well",
+   "id": 7
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "could you condense that?",
+   "id": 8
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "make it more concise please",
+   "id": 9
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "same thing but simpler",
+   "id": 10
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "can you shorten your reply",
+   "id": 11
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "I didn't need that much, give me the brief version",
+   "id": 12
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "rewrite that in everyday language",
+   "id": 13
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how do I add a note?",
+   "id": 14
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how can I highlight a passage?",
+   "id": 15
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "where can I change my notification settings?",
+   "id": 16
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how do I start a group chat?",
+   "id": 17
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how would I find a friend on here?",
+   "id": 18
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "show me Romans 12:1",
+   "id": 19
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "read Psalm 100",
+   "id": 20
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "what's Matthew 11:28?",
+   "id": 21
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "could you read me Isaiah 40:31",
+   "id": 22
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "James 1:2-4",
+   "id": 23
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "who was Melchizedek?",
+   "id": 24
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "why did Jonah run away?",
+   "id": 25
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "what is the meaning of the parable of the talents?",
+   "id": 26
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "when was the gospel of Mark written?",
+   "id": 27
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "did David really kill Goliath?",
+   "id": 28
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "how should a Christian handle anxiety?",
+   "id": 29
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "what happened at Pentecost?",
+   "id": 30
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "is it okay to eat pork?",
+   "id": 31
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "what did Paul mean by a thorn in the flesh?",
+   "id": 32
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "compare Matthew's and Luke's birth stories",
+   "id": 33
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "where was Abraham born?",
+   "id": 34
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "what does the number forty symbolize?",
+   "id": 35
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "help me understand the book of Job",
+   "id": 36
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "are there angels watching over us?",
+   "id": 37
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "what's the difference between grace and mercy?",
+   "id": 38
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "tell me about the Dead Sea Scrolls",
+   "id": 39
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "why is that?",
+   "id": 40
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "can you tell me more about that?",
+   "id": 41
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "what's your source for that?",
+   "id": 42
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "how does this apply to my marriage?",
+   "id": 43
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "give me another example",
+   "id": 44
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "and what happened after?",
+   "id": 45
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "is there a verse that backs that up?",
+   "id": 46
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "expand on the second point",
+   "id": 47
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "hi there, got something I want to run by you",
+   "id": 48
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "hello! mind if I pick your brain?",
+   "id": 49
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "morning! one thing before I go",
+   "id": 50
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "hey, can you help me with something",
+   "id": 51
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "so I've been thinking about something lately",
+   "id": 52
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "ok here's another one for you",
+   "id": 53
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "I need your help with a thing",
+   "id": 54
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "good evening, I have a doubt",
+   "id": 55
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "hey, are you up for a tough one?",
+   "id": 56
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "quick thing, then I'll let you go",
+   "id": 57
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "thanks! next one coming",
+   "id": 58
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "that's not how I remember it",
+   "id": 59
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "nah, you've got that backwards",
+   "id": 60
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "thanks, but you missed the point",
+   "id": 61
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "great, another non-answer",
+   "id": 62
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "I don't buy that",
+   "id": 63
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "hmm, that sounds off to me",
+   "id": 64
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "you just made that up",
+   "id": 65
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "cool story, shame it isn't what I asked",
+   "id": 66
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "that contradicts what you told me before",
+   "id": 67
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "try again, that one was bad",
+   "id": 68
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "are you sure about that?",
+   "id": 69
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "not really what I was after, thanks",
+   "id": 70
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "thanks, how about Esther?",
+   "id": 71
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "good morning, can you explain Lent?",
+   "id": 72
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "John 11:35 and why is it so short?",
+   "id": 73
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "how do I add a note, and what should I write about Ruth?",
+   "id": 74
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "read Psalm 23 and tell me what it's saying",
+   "id": 75
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "hi! any verse for a rough week?",
+   "id": 76
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "amen. now pray with me",
+   "id": 77
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "explain that again but give an example from Acts",
+   "id": 78
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "shorter, and include a verse",
+   "id": 79
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "simplify it and add some background",
+   "id": 80
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "say that again in plain words",
+   "id": 81
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "explain simpler please",
+   "id": 82
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "how do I forgive my brother?",
+   "id": 83
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "how do I leave a group of friends who drag me down?",
+   "id": 84
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "yes please",
+   "id": 85
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "I'm still lost",
+   "id": 86
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "haha okay, you're the best. night!",
+   "id": 87
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "thanks, this app is a real blessing",
+   "id": 88
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "hey hey, happy Monday",
+   "id": 89
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "what's Luke 2:10 say?",
+   "id": 90
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "hi, show me Micah 6:8 please",
+   "id": 91
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how do I delete my account on my phone?",
+   "id": 92
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "that was a lot, can you boil it down?",
+   "id": 93
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "thanks! could you make it shorter?",
+   "id": 94
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "in two sentences, please",
+   "id": 95
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "my kid is asking, put it so a child gets it",
+   "id": 96
+  }
+ ]
+}

@@ -99,6 +99,27 @@ class AgentMemoryStore:
         use_summary = bool(summary) and through is not None
         return (summary if use_summary else None), history
 
+    def last_turn(self, agent_id: str, chat_id: str) -> Optional[dict]:
+        """The newest turn of exactly this chat as ``{role, content, sources}``
+        (content unclipped), or None when there is none or the read fails."""
+        cur = self.db.cur
+        try:
+            cur.execute(
+                "SELECT title, content, sources, _id FROM agent_messages "
+                "WHERE user_id = %s AND agent_id = %s AND chat_id = %s AND title = ANY(%s) "
+                "ORDER BY timestamp DESC, _id DESC LIMIT 1",
+                (self.user_id, agent_id, chat_id, list(_ROLES)),
+            )
+            row = cur.fetchone()
+        except psycopg2.Error as e:
+            self.db.conn.rollback()
+            logger.warning("agent last turn read failed chat=%s error=%s", chat_id, type(e).__name__)
+            return None
+        if row is None:
+            return None
+        return {"role": row[0], "content": content_store.open_(row[3], content_store.F_AGENT_CONTENT, row[1]),
+                "sources": row[2]}
+
 
 def refresh_summary(
     db,

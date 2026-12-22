@@ -137,6 +137,12 @@ def check_ask_ai_grounding_config() -> None:
     validate_ask_ai_grounding_config()
 
 
+def check_ask_ai_evidence_gate_config() -> None:
+    from backend.interactions.ask_ai_evidence_gate_config import validate_ask_ai_evidence_gate_config
+
+    validate_ask_ai_evidence_gate_config()
+
+
 def check_openrouter_pricing() -> None:
     """Every model the app calls must have a configured price, so the Ask AI
     meter charges it at its real weight (task 20261209-ask-ai-free-usage-limit)."""
@@ -146,8 +152,11 @@ def check_openrouter_pricing() -> None:
 
     from backend.interactions.ask_ai_grounding_config import get_ask_ai_grounding_config
 
+    from backend.interactions.ask_ai_evidence_gate_config import get_ask_ai_evidence_gate_config
+
+    gate = get_ask_ai_evidence_gate_config()
     for model in (MODELNAME, get_agent_memory_config().summary_model,
-                  get_ask_ai_grounding_config().verify_model):
+                  get_ask_ai_grounding_config().verify_model, gate.classifier_model, gate.reply_model):
         if model not in MODEL_PRICES:
             raise RuntimeError(f"openrouter_models.json has no price for model {model!r}")
 
@@ -173,6 +182,7 @@ CHECKS = (
     check_profile_config,
     check_voice_messages_config,
     check_ask_ai_grounding_config,
+    check_ask_ai_evidence_gate_config,
     check_openrouter_pricing,
 )
 

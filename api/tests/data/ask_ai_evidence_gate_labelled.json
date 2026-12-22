@@ -1,0 +1,1055 @@
+{
+ "note": "Written by the testing gate from the request/spec, never used to change the rules. 'previous' says what precedes the message.",
+ "items": [
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "hi",
+   "id": 1
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "hello!",
+   "id": 2
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "hey there, how's your day going?",
+   "id": 3
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "good morning!",
+   "id": 4
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "thanks so much",
+   "id": 5
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "thank you, that was really helpful",
+   "id": 6
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "ok cool, thanks",
+   "id": 7
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "have a blessed day",
+   "id": 8
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "goodnight, talk tomorrow",
+   "id": 9
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "I appreciate your help",
+   "id": 10
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "you're awesome",
+   "id": 11
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "haha nice one, cheers",
+   "id": 12
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "shorter",
+   "id": 13
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "can you make that shorter?",
+   "id": 14
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "rephrase that please",
+   "id": 15
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "explain simpler",
+   "id": 16
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "say that in plain English",
+   "id": 17
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "could you sum that up briefly?",
+   "id": 18
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "put it in simpler words for me",
+   "id": 19
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "too long, can you trim it down?",
+   "id": 20
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "explain it like I'm ten",
+   "id": 21
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "reword your last answer",
+   "id": 22
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how do I highlight a verse?",
+   "id": 23
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how can I add a friend in the app?",
+   "id": 24
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "where do I turn off notifications?",
+   "id": 25
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how do I delete my account?",
+   "id": 26
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how do I make a new group?",
+   "id": 27
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how do I write a note on a verse?",
+   "id": 28
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "what's the way to highlight text in here?",
+   "id": 29
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how do I ask the AI about a verse?",
+   "id": 30
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "show me John 3:16",
+   "id": 31
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "read Psalm 23",
+   "id": 32
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "John 14:6",
+   "id": 33
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "can you pull up Romans 8:28?",
+   "id": 34
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "read me 1 Corinthians 13:4-7",
+   "id": 35
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "Genesis 1 please",
+   "id": 36
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "what does Philippians 4:13 say?",
+   "id": 37
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "give me Proverbs 3:5-6",
+   "id": 38
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "open Matthew 5",
+   "id": 39
+  },
+  {
+   "set": "clear_skip",
+   "gold": "skip",
+   "previous": "none",
+   "q": "I want to read Isaiah 40:31",
+   "id": 40
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Why does God allow suffering?",
+   "id": 41
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What is grace?",
+   "id": 42
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Who was Melchizedek?",
+   "id": 43
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What happened at the Council of Nicaea?",
+   "id": 44
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Is the Trinity in the Old Testament?",
+   "id": 45
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What does the Bible say about divorce?",
+   "id": 46
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What do Catholics believe about purgatory?",
+   "id": 47
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "When was the book of Revelation written?",
+   "id": 48
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Did Jesus have brothers?",
+   "id": 49
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What does John 3:16 mean?",
+   "id": 50
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Explain the parable of the prodigal son",
+   "id": 51
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What is the difference between justification and sanctification?",
+   "id": 52
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Can a Christian lose their salvation?",
+   "id": 53
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Who wrote Hebrews?",
+   "id": 54
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "How should I pray?",
+   "id": 55
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What is the significance of the number forty?",
+   "id": 56
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Is it wrong to drink alcohol?",
+   "id": 57
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "How do I forgive someone who hurt me?",
+   "id": 58
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Tell me about the life of David",
+   "id": 59
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What did Augustine think about free will?",
+   "id": 60
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Are the gospels historically reliable?",
+   "id": 61
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What happens when we die?",
+   "id": 62
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Why did Jesus weep?",
+   "id": 63
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What is the unforgivable sin?",
+   "id": 64
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "How many books are in the Protestant Bible?",
+   "id": 65
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Was Mary always a virgin?",
+   "id": 66
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What does it mean to be born again?",
+   "id": 67
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Give me a verse about anxiety",
+   "id": 68
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Which psalm talks about the valley of the shadow of death?",
+   "id": 69
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Compare Paul and James on faith and works",
+   "id": 70
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What is the Sabbath and do Christians have to keep it?",
+   "id": 71
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Where in Scripture is tithing commanded?",
+   "id": 72
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "I'm struggling with doubt, what would you tell me?",
+   "id": 73
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Summarize the book of Job",
+   "id": 74
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "Who were the Pharisees?",
+   "id": 75
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "what's the meaning of selah",
+   "id": 76
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "how did the apostles die",
+   "id": 77
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "is hell eternal",
+   "id": 78
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "should christians celebrate christmas",
+   "id": 79
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "none",
+   "q": "What archaeological evidence is there for the exodus?",
+   "id": 80
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "why?",
+   "id": 81
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "explain more",
+   "id": 82
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "can you give me another example?",
+   "id": 83
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "what about the Old Testament?",
+   "id": 84
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "where does it say that?",
+   "id": 85
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "who else taught that?",
+   "id": 86
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "is that really true?",
+   "id": 87
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "and how does that apply to my marriage?",
+   "id": 88
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "give me the verses that support this",
+   "id": 89
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "go deeper on the second point",
+   "id": 90
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "what would an Orthodox Christian say?",
+   "id": 91
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "tell me the history behind it",
+   "id": 92
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "do you have a source for that?",
+   "id": 93
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "but didn't Paul say the opposite?",
+   "id": 94
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "how so?",
+   "id": 95
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "what did the early church fathers say?",
+   "id": 96
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "expand on that",
+   "id": 97
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "so is it a sin then?",
+   "id": 98
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "what happened next?",
+   "id": 99
+  },
+  {
+   "set": "clear_search",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "which one is correct?",
+   "id": 100
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "thanks, but why does God allow that?",
+   "id": 101
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "shorter, and add what Catholics think",
+   "id": 102
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "simpler please, and give an example from Scripture",
+   "id": 103
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "rephrase that and tell me if Luther agreed",
+   "id": 104
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "shorter. Also who said it first?",
+   "id": 105
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "can you explain that again but with more detail",
+   "id": 106
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "make it shorter but keep going about Paul",
+   "id": 107
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "sourced",
+   "q": "thanks! one more: is Jonah historical",
+   "id": 108
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "unsourced",
+   "q": "explain that again",
+   "id": 109
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "unsourced",
+   "q": "shorter",
+   "id": 110
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "unsourced",
+   "q": "explain simpler",
+   "id": 111
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "unsourced",
+   "q": "rephrase that",
+   "id": 112
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "who is Paul?",
+   "id": 113
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "hi, what is baptism?",
+   "id": 114
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "good morning! can you tell me about Ruth",
+   "id": 115
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "hello, I've been feeling far from God lately",
+   "id": 116
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "thank you. What should I read next?",
+   "id": 117
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "hey quick question",
+   "id": 118
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "yes please",
+   "id": 119
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "ok",
+   "id": 120
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "continue",
+   "id": 121
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "show me John 3:16 and explain it",
+   "id": 122
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "what's John 3:16 about?",
+   "id": 123
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "read Psalm 23 and tell me who wrote it",
+   "id": 124
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "show me the verse about mustard seeds",
+   "id": 125
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "read me the story of David and Goliath",
+   "id": 126
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "what comes after John 3:16",
+   "id": 127
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "John 3:16 vs John 3:17, what's the difference",
+   "id": 128
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "show me John 3:16 in the King James",
+   "id": 129
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "how do I pray the rosary?",
+   "id": 130
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "how do I get closer to God?",
+   "id": 131
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "how do I join a church?",
+   "id": 132
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "how do I highlight a verse and what does highlighting Scripture symbolize?",
+   "id": 133
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "how do notes help with studying the Bible?",
+   "id": 134
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "what is a fellowship group in the New Testament?",
+   "id": 135
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "how do I change my Bible translation?",
+   "id": 136
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "thanks for nothing, that was wrong",
+   "id": 137
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "great, so God doesn't exist then",
+   "id": 138
+  },
+  {
+   "set": "borderline",
+   "gold": "search",
+   "previous": "none",
+   "q": "amen! is amen Hebrew?",
+   "id": 139
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "what's John 3:16?",
+   "id": 140
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "thank you, God bless you and have a great week",
+   "id": 141
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "hiya! hope you're doing well today",
+   "id": 142
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "Psalm 119:105 please",
+   "id": 143
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "none",
+   "q": "how do I change my notification settings in FellowScript?",
+   "id": 144
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "explain that again",
+   "id": 145
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "tl;dr",
+   "id": 146
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "can you put that in a more concise way",
+   "id": 147
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "that was a bit much, simpler please?",
+   "id": 148
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "again, but in fewer words",
+   "id": 149
+  },
+  {
+   "set": "borderline",
+   "gold": "skip",
+   "previous": "sourced",
+   "q": "thanks! can you shorten it?",
+   "id": 150
+  }
+ ]
+}

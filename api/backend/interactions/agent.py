@@ -27,6 +27,7 @@ from backend.interactions.verse_context import (
 from backend.interactions.agent_memory_config import get_agent_memory_config
 from backend.interactions import ask_ai_usage
 from backend.interactions import ask_ai_grounding
+from backend.interactions import ask_ai_evidence_gate
 from backend.interactions import openrouter_client as orc
 from backend.interactions.openrouter_client import BASEURL, HEADERS  # noqa: F401  (re-exported for existing imports)
 from fastapi import WebSocket
@@ -1463,11 +1464,34 @@ class AgentManager(DBManager):
     def _grounded_enabled(self) -> bool:
         return flags.is_enabled("ask_ai_trusted_sources", self.user_id)
 
+    def _evidence_gate_enabled(self) -> bool:
+        return flags.is_enabled("ask_ai_evidence_gate", self.user_id)
+
+    def _previous_sourced_answer(self, agent_id: str, chat_id: str):
+        """The reply a rework may rephrase. Must be read BEFORE the new user turn
+        is saved. None with either flag off or on any read error."""
+        if not (self._grounded_enabled() and self._evidence_gate_enabled()):
+            return None
+        try:
+            turn = agent_memory.AgentMemoryStore(self).last_turn(agent_id, chat_id)
+        except Exception as e:
+            logger.warning("previous answer read failed chat=%s error=%s", chat_id, type(e).__name__)
+            return None
+        return ask_ai_evidence_gate.usable_previous(turn)
+
     def _grounded_answer(self, agent_role: str, question: str, *,
                          summary: Optional[str] = None, history: Optional[list] = None,
-                         verse_ctx=None) -> "ask_ai_grounding.GroundedAnswer":
+                         verse_ctx=None, previous=None) -> "ask_ai_grounding.GroundedAnswer":
         """The user-facing answer path with the flag on: retrieve, trust-filter,
-        cited answer, verify, honest fallback. Never calls ``_call_api``."""
+        cited answer, verify, honest fallback. Never calls ``_call_api``.
+
+        With the evidence gate on, a message that needs no sources is answered
+        without a search; anything the gate is unsure of falls through."""
+        if self._evidence_gate_enabled():
+            skipped = ask_ai_evidence_gate.try_skip(
+                user_id=self.user_id, question=question, previous=previous)
+            if skipped is not None:
+                return skipped
         persona = PROMPT
         if agent_role:
             persona += f"\n\nADDITIONAL AGENT INSTRUCTIONS:\n{agent_role}"
@@ -1547,6 +1571,7 @@ class AgentManager(DBManager):
         memory     = self._memory_enabled()
         mem_chat   = ""
         summary, history = None, []
+        previous = None
         if memory:
             store    = AgentChatStore(self)
             mem_chat = store.resolve(agent_id, chat_id)
@@ -1555,6 +1580,7 @@ class AgentManager(DBManager):
                     raise LookupError("chat not found")
                 mem_chat = store.create_chat(agent_id)["id"]
             summary, history = agent_memory.AgentMemoryStore(self).build_context(agent_id, mem_chat)
+            previous = self._previous_sourced_answer(agent_id, mem_chat)
         now = datetime.now()
         self.save_agent_message(AgentMessages(
             chat_id=mem_chat, agent_id=agent_id, user_id=self.user_id,
@@ -1562,7 +1588,7 @@ class AgentManager(DBManager):
         ))
         if self._grounded_enabled():
             response_text = self._grounded_answer(
-                agent_role, user_content, summary=summary, history=history).content
+                agent_role, user_content, summary=summary, history=history, previous=previous).content
         else:
             if memory:
                 response_text = self._send_with_memory(agent_role, user_content, summary, history)
@@ -1770,9 +1796,13 @@ class AgentManager(DBManager):
                 # window never contains the message being sent.
                 memory_on = bool(msg_chat) and self._memory_enabled()
                 summary, history = None, []
+                previous = None
                 if memory_on:
                     summary, history = await loop.run_in_executor(
                         None, agent_memory.AgentMemoryStore(self).build_context, agent_id, msg_chat
+                    )
+                    previous = await loop.run_in_executor(
+                        None, self._previous_sourced_answer, agent_id, msg_chat
                     )
 
                 user_ts = datetime.now()
@@ -1794,7 +1824,7 @@ class AgentManager(DBManager):
                         grounded = await loop.run_in_executor(
                             None,
                             functools.partial(self._grounded_answer, agent_role, user_content,
-                                              summary=summary, history=history),
+                                              summary=summary, history=history, previous=previous),
                         )
                         response_text = grounded.content
                     else:

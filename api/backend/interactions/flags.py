@@ -188,6 +188,11 @@ register("ask_ai_free_usage_limit", exposed_in_capabilities=False)
 # gate. Server-side only, so not in capabilities. Ships OFF; never flipped by the pipeline.
 register("ask_ai_trusted_sources", exposed_in_capabilities=False)
 
+# Ask AI evidence gate (task 20261222-ask-ai-evidence-gate): skip the search for messages that need no
+# sources (small talk, rework of a sourced answer, app how-to, plain verse lookup). Only read inside the
+# ask_ai_trusted_sources path. Server-side only. Ships OFF; never flipped by the pipeline.
+register("ask_ai_evidence_gate", exposed_in_capabilities=False)
+
 
 def _load_snapshot() -> dict[str, tuple[str, frozenset[str]]]:
     db = DBManager()

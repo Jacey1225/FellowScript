@@ -1,0 +1,25 @@
+{
+  "ask_ai_evidence_gate": {
+    "classifier_model": "meta-llama/llama-3.1-8b-instruct",
+    "classifier_timeout_seconds": 5,
+    "classifier_max_tokens": 60,
+    "classifier_min_confidence": 0.8,
+    "classifier_max_message_chars": 160,
+    "reply_model": "deepseek/deepseek-chat",
+    "reply_timeout_seconds": 30,
+    "reply_max_tokens": 1024,
+    "smalltalk_max_tokens": 120,
+    "verse_max_verses": 60,
+    "veto_words": [
+      "doctrine", "doctrines", "doctrinal", "theology", "theological", "theologian", "theologians",
+      "church", "churches", "tradition", "traditions", "traditional", "denomination", "denominations",
+      "catholic", "catholics", "catholicism", "protestant", "protestants", "orthodox", "baptist", "baptists",
+      "lutheran", "lutherans", "methodist", "methodists", "pentecostal", "presbyterian", "anglican",
+      "calvinist", "calvinism", "arminian", "mormon", "mormons",
+      "teach", "teaches", "teaching", "teachings", "taught",
+      "bible say", "bible says", "bible said", "scripture say", "scripture says", "according to",
+      "pope", "creed", "creeds", "catechism", "salvation", "sin", "sins", "heresy", "sacrament", "sacraments",
+      "baptism", "trinity", "predestination", "rapture", "heaven", "hell"
+    ]
+  }
+}
