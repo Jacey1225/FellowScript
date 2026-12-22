@@ -1,0 +1,53 @@
+/* Effects: lantern, light down the ladder, be still, gold-edge reveals, reduced motion. */
+.ladder #ladder .angels:not(.lit){filter:brightness(.6)}
+.ladder #ladder .angels.lit{--lx:-999px;--ly:-999px;opacity:0;transition:opacity .2s;
+ -webkit-mask-image:radial-gradient(circle 190px at var(--lx) var(--ly),#000 0,#000 30%,#0000 100%);mask-image:radial-gradient(circle 190px at var(--lx) var(--ly),#000 0,#000 30%,#0000 100%)}
+.ladder #ladder.on-light .angels.lit{opacity:1}
+.ladder #ladder .star{transform-box:fill-box;transform-origin:center;transition:transform .16s,filter .16s}
+.ladder .starbtn{position:absolute;left:158px;top:12px;width:64px;height:64px;border-radius:50%;background:none;border:0;padding:0;cursor:pointer;z-index:4}
+.ladder #ladder:has(.starbtn:hover) .star,.ladder #ladder:has(.starbtn:focus-visible) .star{transform:scale(1.14);filter:drop-shadow(0 0 6px #FFB000aa)}
+.ladder .starbtn:focus-visible{outline:1.5px solid var(--gd);outline-offset:2px}
+.ladder #ladder .star.twinkle{animation:fsl-tw .8s ease-in-out}
+@keyframes fsl-tw{0%,100%{transform:scale(1);filter:none}45%{transform:scale(1.28);filter:drop-shadow(0 0 10px #FFB000)}}
+.ladder #labelbtn{left:1008px;top:92px;z-index:4;background:none;border:0;padding:4px 6px;margin:0;line-height:18px;white-space:nowrap;font:500 14px/18px var(--f-body);letter-spacing:1px;color:var(--gd);cursor:pointer;transition:color var(--t),text-shadow var(--t)}
+.ladder #labelbtn:hover,.ladder #labelbtn:focus-visible{color:#FFD27A;text-shadow:0 0 8px #FFB00066}
+.ladder #grid #pulse,.ladder #axis #pulse{pointer-events:none}
+.ladder #gpulse{position:absolute;left:-1px;top:0;width:3px;height:80px;background:linear-gradient(#FFB00000,#FFE3A6);opacity:0}
+/* E: be still */
+.ladder #verse.still blockquote{color:#FFB000;text-shadow:0 0 18px #FFB00033}
+.ladder #verse.still .brk:before{border-color:#BD7200;background:#FFB00012}
+.ladder #verse.still .c1{transform:translate(-4px,-4px) scale(1.7)}
+.ladder #verse.still .c2{transform:translate(4px,-4px) scale(1.7)}
+.ladder #verse.still .c3{transform:translate(4px,4px) scale(1.7)}
+.ladder #verse.still .c4{transform:translate(-4px,4px) scale(1.7)}
+.ladder #verse .brk i{transition:transform .2s ease-out,border-width .2s ease-out}
+.ladder #verse.still .c1{border-top-width:2px;border-left-width:2px}
+.ladder #verse.still .c2{border-top-width:2px;border-right-width:2px}
+.ladder #verse.still .c3{border-bottom-width:2px;border-right-width:2px}
+.ladder #verse.still .c4{border-bottom-width:2px;border-left-width:2px}
+/* D: gold-edge reveals. Text is visible unless every guard below holds (the hook adds .rvjs only when it does). */
+@property --rv{syntax:"<percentage>";inherits:true;initial-value:100%}
+.ladder .rv{position:relative}
+.ladder .rvi{display:block}
+@supports (clip-path:inset(0 50% 0 0)){
+ .ladder.rvjs .rv:not(.in){--rv:0%}
+ .ladder.rvjs .rvi{clip-path:inset(-10px calc(100% - var(--rv)) -10px 0)}
+ .ladder.rvjs .rv:after{content:"";position:absolute;top:-6px;bottom:-6px;left:var(--rv);width:2px;margin-left:-2px;background:var(--gd);box-shadow:0 0 14px 2px #FFB00088;opacity:0;pointer-events:none}
+ .ladder.rvjs .rv.in{--rv:100%;transition:--rv .8s cubic-bezier(.22,.7,.2,1)}
+ .ladder.rvjs .rv.in:after{animation:fsl-edge .85s linear}
+}
+@keyframes fsl-edge{0%{opacity:1}80%{opacity:1}100%{opacity:0}}
+.ladder #fam h2.rv{position:absolute}
+/* reduced motion: set by the hook (.rm) and backed by the media query so it holds before any script runs */
+.ladder.rm *,.ladder.rm *:before,.ladder.rm *:after{transition:none!important;animation:none!important}
+.ladder.rm #ladder .angels:not(.lit){filter:none}
+.ladder.rm #ladder .angels.lit{display:none}
+.ladder.rm .rvi{clip-path:none!important}
+.ladder.rm .rv:after{display:none!important}
+@media (prefers-reduced-motion:reduce){
+ .ladder *,.ladder *:before,.ladder *:after{transition:none!important;animation:none!important}
+ .ladder #ladder .angels:not(.lit){filter:none}
+ .ladder #ladder .angels.lit{display:none}
+ .ladder .rvi{clip-path:none!important}
+ .ladder .rv:after{display:none!important}
+}

@@ -11,7 +11,7 @@ const read = (p) => fs.readFileSync(path.resolve(__dirname, p), 'utf8');
 describe('scheduled devotions wording', () => {
   const account = read('pages/Account.jsx');
   const sub = read('components/SubscriptionCard.jsx');
-  const home = read('pages/Home.jsx');
+  const home = read('pages/home/content.js'); // Home copy lives in the Ladder content module
 
   test('Account page uses the canonical labels', () => {
     expect(account).toContain('label="Scheduled devotions"');

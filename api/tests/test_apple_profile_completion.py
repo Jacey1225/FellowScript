@@ -107,6 +107,24 @@ def main():
               body5.get("needs_profile_completion") is True, str(body5))
         cleanup(body5["user_id"])
 
+        print("\n=== Client-supplied email must not link to an existing account ===")
+        fake_email6 = f"appletest_{uuid.uuid4().hex[:8]}@example.com"
+        main_module.jwt.decode = MagicMock(return_value={"sub": f"apple-sub-{uuid.uuid4().hex[:8]}",
+                                                         "email": fake_email6})
+        victim = client.post("/auth/apple", json={"identity_token": "fake-token", "terms_accepted": True}).json()
+
+        main_module.jwt.decode = MagicMock(return_value={"sub": f"apple-sub-{uuid.uuid4().hex[:8]}"})
+        r6 = client.post("/auth/apple", json={
+            "identity_token": "fake-token", "email": fake_email6, "terms_accepted": True,
+        })
+        body6 = r6.json()
+        check("token without email claim never signs into the account named in the body",
+              body6.get("user_id") != victim["user_id"], str(body6))
+        check("the claimed, already-used email is not stored on the new account",
+              body6.get("email", "") == "", str(body6.get("email")))
+        cleanup(body6["user_id"])
+        cleanup(victim["user_id"])
+
     print(f"\n{'='*60}")
     if FAILED:
         print(f"RESULT: {len(PASSED)} passed, {len(FAILED)} FAILED")

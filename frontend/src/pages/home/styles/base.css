@@ -1,0 +1,56 @@
+/* Home, "The Ladder": tokens, root, buttons, top bar, rail, footer. Every rule is scoped under .ladder. */
+@font-face{font-family:"FSL Inter";src:url(../../../assets/home/fonts/Inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"FSL Antonio";src:url(../../../assets/home/fonts/Antonio.woff2) format("woff2");font-weight:100 700;font-display:swap}
+@font-face{font-family:"FSL Playfair";src:url(../../../assets/home/fonts/PlayfairDisplay-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+.ladder{--bk:#080705;--rg:#2A2A2A;--wh:#F7F5F0;--mg:#9C9A96;--gd:#FFB000;--g4:#7A4400;--z:1;--t:.16s;
+ --f-body:"FSL Inter",Inter,system-ui,sans-serif;--f-disp:"FSL Antonio",Antonio,"Arial Narrow",sans-serif;--f-serif:"FSL Playfair","Playfair Display",Georgia,serif;
+ position:relative;min-height:100vh;background:var(--bk);color:var(--wh);font:400 17px/1.55 var(--f-body);overflow-x:clip}
+.ladder *{box-sizing:border-box}
+.ladder a{color:inherit;text-decoration:none}
+.ladder .eye{font:500 13px/1.4 var(--f-body);letter-spacing:.18em;text-transform:uppercase;color:var(--mg)}
+.ladder .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 26px;font:600 16px var(--f-body);border:1.5px solid var(--gd);white-space:nowrap;cursor:pointer;transition:background var(--t),color var(--t),box-shadow var(--t)}
+.ladder .btn.g{background:var(--gd);color:var(--bk)}
+.ladder .btn.o{color:var(--wh);background:none}
+.ladder .btn .ar{display:inline-block;transition:transform var(--t)}
+.ladder .btn:hover .ar,.ladder .btn:focus-visible .ar{transform:translateX(4px)}
+.ladder .btn.g:hover,.ladder .btn.g:focus-visible{box-shadow:0 0 0 3px #FFB00033}
+.ladder .btn.o:hover,.ladder .btn.o:focus-visible{background:#FFB0001a}
+.ladder .pill{display:inline-flex;align-items:center;height:36px;padding:0 17px;border:1px solid var(--gd);border-radius:99px;font:500 14px var(--f-body);white-space:nowrap;transition:background var(--t),box-shadow var(--t)}
+.ladder .pill:hover,.ladder .pill:focus-visible{background:#FFB0001f;box-shadow:0 0 0 3px #FFB00026}
+.ladder :focus-visible{outline:1.5px solid var(--gd);outline-offset:3px}
+.ladder #desk{zoom:var(--z)}
+.ladder #stage{position:relative;width:1440px;height:4578px;margin:0 auto;overflow:hidden}
+.ladder #stage>*{position:absolute}
+.ladder #grid,.ladder #axis{left:0;top:0}
+.ladder #axis{pointer-events:none}
+.ladder #grainov{left:0;top:0;width:1440px;height:4578px;background:url(../../../assets/home/img/grain.webp);background-size:256px 256px;pointer-events:none;z-index:9}
+/* top bar */
+.ladder #nav{position:fixed;left:0;right:0;top:0;height:72px;z-index:20;background:linear-gradient(#080705f2 70%,#08070500)}
+.ladder .nav-in{position:relative;width:1440px;height:72px;margin:0 auto}
+.ladder .logo{position:absolute;left:80px;top:21px;font:700 24px/1.2 var(--f-disp);text-transform:uppercase;letter-spacing:.05em}
+.ladder .links{position:absolute;left:290px;top:24px;font:500 15px var(--f-body);display:flex;gap:34px}
+.ladder .links a,.ladder .fk a{position:relative;padding:2px 0}
+.ladder .links a:after,.ladder .fk a:after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:1px;background:var(--gd);transform:scaleX(0);transform-origin:left;transition:transform var(--t) ease-out}
+.ladder .links a:hover:after,.ladder .links a:focus-visible:after,.ladder .fk a:hover:after,.ladder .fk a:focus-visible:after{transform:scaleX(1)}
+.ladder .cta{position:absolute;right:80px;top:12px;height:48px}
+/* left rail */
+.ladder #rail{position:fixed!important;left:0;top:50%;transform:translateY(-50%);width:80px;z-index:5}
+.ladder #rail ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;align-items:center;gap:34px}
+.ladder #rail li{writing-mode:vertical-rl;transform-origin:center;rotate:180deg;font:500 13px var(--f-body);letter-spacing:.18em;text-transform:uppercase;color:var(--mg)}
+.ladder #rail a{display:block;position:relative;padding:0 8px;transition:color var(--t)}
+.ladder #rail a:after{content:"";position:absolute;right:0;top:0;width:1px;height:0;background:var(--gd);transition:height var(--t)}
+.ladder #rail a:hover:after,.ladder #rail a:focus-visible:after{height:100%}
+.ladder #rail a:hover{color:var(--wh)}
+.ladder #rail li.on a,.ladder #rail li.on a:hover{color:var(--gd)}
+.ladder #rail li.flash a{color:#FFE3A6!important;text-shadow:0 0 8px #FFB000aa}
+/* footer */
+.ladder #foot{left:0;top:4440px;width:1440px;height:138px;z-index:3}
+.ladder #foot:before{content:"";position:absolute;left:80px;width:1280px;top:0;height:1px;background:var(--rg)}
+.ladder .fl{position:absolute;left:80px;top:28px;font:700 24px var(--f-disp);text-transform:uppercase;letter-spacing:.04em}
+.ladder .fk{position:absolute;left:460px;width:520px;top:31px;display:flex;gap:26px;justify-content:center;font-size:16px}
+.ladder .fr{position:absolute;right:80px;top:32px;font-size:16px;color:var(--mg);white-space:nowrap}
+.ladder .fm{position:absolute;left:696px;top:68px;transition:filter .2s}
+.ladder #foot .fm.flash{filter:brightness(1.8) drop-shadow(0 0 10px #FFB000)}
+/* axis bits that are not part of the stage grid */
+.ladder #axis-dot{transition:opacity var(--t)}
+.ladder #dock,.ladder #gutter,.ladder .cdots{display:none}

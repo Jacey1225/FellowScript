@@ -1,0 +1,90 @@
+/* 01 Family, 02 The problem, 03 Community, 04 Pricing, and the bracket frame. */
+.ladder #fam{left:0;top:1322px;width:1440px;height:200px;z-index:3}
+.ladder #fam h2{position:absolute;left:80px;top:0;margin:0;width:600px;font:700 48px/1.14 var(--f-disp);text-transform:uppercase}
+.ladder #fam p{position:absolute;left:840px;top:0;margin:0;width:520px;font-size:17px;text-align:justify}
+.ladder #prob{left:80px;top:1558px;width:1280px;height:650px;z-index:3}
+.ladder #prob .ph{margin:8px 0 0;font:700 48px/1.2 var(--f-disp);text-transform:uppercase}
+.ladder .cols{position:absolute;left:0;top:110px;width:1280px;height:540px}
+.ladder .col{position:absolute;top:0;width:390px;outline-offset:8px}
+.ladder .col:nth-child(1){left:0}
+.ladder .col:nth-child(2){left:440px}
+.ladder .col:nth-child(3){left:880px}
+.ladder .col:nth-child(n+2):before{content:"";position:absolute;left:-25px;top:10px;width:1px;height:520px;background:var(--rg)}
+.ladder .col .num{font:700 150px/1.1 var(--f-disp);margin:6px 0 19px;color:var(--wh);transition:color var(--t)}
+.ladder .col p{margin:0}
+.ladder .claim{font-size:18px;height:66px}
+.ladder .src{font-size:14px;color:var(--mg);height:44px;margin-top:10px!important}
+.ladder .src a{text-decoration:underline;text-decoration-color:var(--g4);text-underline-offset:3px;transition:color var(--t),text-decoration-color var(--t)}
+.ladder .src a:hover,.ladder .src a:focus-visible{color:var(--wh);text-decoration-color:var(--gd)}
+.ladder .hair{position:relative;height:1px;background:var(--g4);opacity:.55;margin:14px 0 18px;transition:opacity var(--t)}
+.ladder .hair i{position:absolute;left:0;top:0;height:1px;width:100%;background:var(--gd);transform:scaleX(0);transform-origin:left;transition:transform .2s ease-out}
+.ladder .ans{font-size:17px;color:#cfcdc8;transition:color var(--t)}
+.ladder .col,.ladder .col .claim,.ladder .col .src{transition:opacity var(--t),color var(--t)}
+.ladder .cols.has-on .col:not(.on){opacity:.6}
+.ladder .col.on .num{color:var(--gd)}
+.ladder .col.on .hair{opacity:1}
+.ladder .col.on .hair i{transform:scaleX(1)}
+.ladder .col.on .ans{color:var(--wh)}
+.ladder #comm{left:0;top:2290px;width:1440px;height:760px;z-index:3}
+.ladder #comm>*{position:absolute}
+.ladder #comm>.eye{left:80px;top:0}
+.ladder #comm h2,.ladder #price h2{margin:0;font:700 56px/1.08 var(--f-disp);text-transform:uppercase}
+.ladder #comm h2{left:80px;top:50px;width:620px}
+.ladder .perks{left:80px;top:250px;width:620px;margin:0;padding:0;list-style:none}
+.ladder .perks li{position:relative;display:flex;align-items:center;gap:16px;padding:15px 0;border-top:1px solid var(--rg);font-size:18px;color:#cfcdc8;outline-offset:2px;transition:color var(--t)}
+.ladder .perks li:last-child{border-bottom:1px solid var(--rg)}
+.ladder .perks li:after{content:"";position:absolute;left:0;top:-1px;height:1px;width:100%;background:var(--gd);transform:scaleX(0);transform-origin:left;transition:transform .2s ease-out}
+.ladder .perks svg{flex:none;transition:transform var(--t)}
+.ladder .perks li:hover,.ladder .perks li:focus-visible{color:var(--wh)}
+.ladder .perks li:hover:after,.ladder .perks li:focus-visible:after{transform:scaleX(1)}
+.ladder .perks li:hover svg,.ladder .perks li:focus-visible svg{transform:scale(1.35) rotate(45deg)}
+.ladder #comm>.btn{left:80px;top:540px;width:260px}
+.ladder #comm>.btn.browse{top:604px}
+.ladder .chat{left:840px;top:20px;margin:0;width:520px;height:720px}
+.ladder .chat img{display:block;width:520px;height:720px}
+.ladder #price{left:0;top:3130px;width:1440px;height:940px;z-index:3}
+.ladder #price>*{position:absolute}
+.ladder #price>.eye{left:80px;top:0}
+.ladder #price h2{left:80px;top:50px;width:700px}
+.ladder #price .lede{left:840px;top:62px;width:520px;margin:0;font-size:18px;color:#cfcdc8}
+.ladder .plans{left:0;top:300px;width:1440px;height:620px}
+.ladder .plan{position:absolute;top:0;width:550px;height:620px;padding:42px 44px;display:flex;flex-direction:column;outline-offset:6px}
+.ladder .plan.free{left:200px;--bk-corner:var(--g4)}
+.ladder .plan.group{left:810px;--bk-line:var(--g4);--bk-corner:var(--gd)}
+.ladder .plan>*{position:relative}
+.ladder .plan>.brk{position:absolute}
+.ladder .plan .pr{margin-top:10px;white-space:nowrap;display:flex;align-items:baseline;gap:10px;transition:color var(--t)}
+.ladder .plan .pr b{font:700 112px/1.05 var(--f-disp);transition:color var(--t)}
+.ladder .plan .pr small{font:500 13px var(--f-body);letter-spacing:.18em;text-transform:uppercase;color:var(--mg)}
+.ladder .plan .pr em{font:400 24px var(--f-disp);font-style:normal;letter-spacing:.08em;color:var(--mg)}
+.ladder .plan:hover .pr b,.ladder .plan:focus-visible .pr b,.ladder .plan.group .pr b{color:var(--gd)}
+.ladder .plan .psub{margin:10px 0 0;font-size:15px;color:var(--mg)}
+.ladder .plan .hair{margin:22px 0 20px}
+.ladder .plan:hover .hair,.ladder .plan:focus-visible .hair{opacity:1}
+.ladder .plan:hover .hair i,.ladder .plan:focus-visible .hair i{transform:scaleX(1)}
+.ladder .plan ul{margin:0;padding:0;list-style:none;font-size:17px;color:#cfcdc8}
+.ladder .plan li{position:relative;padding:5px 0 5px 24px}
+.ladder .plan li i{position:absolute;left:2px;top:15px;width:7px;height:7px;background:var(--gd);transform:rotate(45deg)}
+.ladder .plan .btn{margin-top:auto;width:100%}
+.ladder .plan>.badge{position:absolute;right:44px;top:44px;padding:5px 14px;background:var(--gd);color:var(--bk);font:600 12px var(--f-body);letter-spacing:.14em;text-transform:uppercase}
+/* bracket frame: hairline border plus four fixed-size corner arms (never stretched) */
+.ladder .brk{position:absolute;inset:0;pointer-events:none}
+.ladder .brk:before{content:"";position:absolute;inset:0;border:1px solid var(--bk-line,var(--rg));transition:border-color var(--t),background-color var(--t)}
+.ladder .brk i{position:absolute;width:18px;height:18px;border:0 solid var(--bk-corner,var(--gd));transition:transform .2s ease-out}
+.ladder .brk .c1{left:-1px;top:-1px;border-top-width:1.5px;border-left-width:1.5px;transform-origin:0 0}
+.ladder .brk .c2{right:-1px;top:-1px;border-top-width:1.5px;border-right-width:1.5px;transform-origin:100% 0}
+.ladder .brk .c3{right:-1px;bottom:-1px;border-bottom-width:1.5px;border-right-width:1.5px;transform-origin:100% 100%}
+.ladder .brk .c4{left:-1px;bottom:-1px;border-bottom-width:1.5px;border-left-width:1.5px;transform-origin:0 100%}
+.ladder .bf:hover .brk:before,.ladder .bf:focus-visible .brk:before{border-color:var(--g4);background:#FFB00010}
+.ladder .bf:hover .c1,.ladder .bf:focus-visible .c1{transform:translate(-4px,-4px)}
+.ladder .bf:hover .c2,.ladder .bf:focus-visible .c2{transform:translate(4px,-4px)}
+.ladder .bf:hover .c3,.ladder .bf:focus-visible .c3{transform:translate(4px,4px)}
+.ladder .bf:hover .c4,.ladder .bf:focus-visible .c4{transform:translate(-4px,4px)}
+/* closing call to action (after 04 Pricing, before the footer; not a rail or dock section) */
+.ladder #close{left:0;top:4160px;width:1440px;height:280px;z-index:3}
+.ladder #close>*{position:absolute}
+.ladder #close blockquote{left:80px;top:0;width:1000px;margin:0;font:400 56px/1.12 var(--f-serif)}
+.ladder #close .dim{color:#9C9A96}
+.ladder #close .cite{left:80px;top:172px;color:var(--gd)}
+.ladder #close .btn.g{left:900px;top:150px;width:220px}
+.ladder #close .btn.o{left:1140px;top:150px;width:220px}
