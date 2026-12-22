@@ -66,14 +66,14 @@ final class AgentChatBubbleRemovalSourceTests: XCTestCase {
         }
         let mineBlock = String(source[ifRange.upperBound..<elseRange.lowerBound])
 
-        XCTAssertTrue(mineBlock.contains(".background(Theme.gold.opacity(0.18))"),
-                      "the user's own outgoing bubble must keep its exact gold-tinted fill")
-        XCTAssertTrue(mineBlock.contains(".stroke(Theme.borderGoldDim, lineWidth: 1)"),
-                      "the user's own outgoing bubble must keep its exact stroke")
-        XCTAssertTrue(mineBlock.contains(".clipShape(RoundedRectangle(cornerRadius: Theme.radiusLG))"),
-                      "the user's own outgoing bubble must keep its exact corner-radius clip")
-        XCTAssertTrue(mineBlock.contains(".topEdgeHighlight(RoundedRectangle(cornerRadius: Theme.radiusLG))"),
-                      "the user's own outgoing bubble must keep its exact top-edge highlight")
+        // Ask AI redesign (task 20261221-askai-chat-redesign, spec section 3): the user's
+        // bubble is card2 with the strong border, radius 22, no edge highlight.
+        XCTAssertTrue(mineBlock.contains(".background(Ember.card2)"),
+                      "the user's own outgoing bubble must use the card2 fill")
+        XCTAssertTrue(mineBlock.contains(".stroke(Ember.borderStrong, lineWidth: 1)"),
+                      "the user's own outgoing bubble must use the strong border")
+        XCTAssertTrue(mineBlock.contains(".clipShape(RoundedRectangle(cornerRadius: 22))"),
+                      "the user's own outgoing bubble must keep its radius-22 clip")
     }
 
     func test_source_agentBranch_hasNoBubbleChrome() throws {
@@ -113,10 +113,10 @@ final class AgentChatBubbleRemovalSourceTests: XCTestCase {
 
         // Alignment-preserving padding must still be present so the text
         // still lines up with the sender-name/time row above it.
-        XCTAssertTrue(agentBlock.contains(".padding(.horizontal, Theme.spacingMD)"),
-                      "agent response text must keep its horizontal padding for row alignment")
-        XCTAssertTrue(agentBlock.contains(".padding(.vertical, Theme.spacingSM)"),
-                      "agent response text must keep its vertical padding for row alignment")
+        // Redesign: the list supplies the 20 pt side padding, so the reply carries none of its own;
+        // it is a label row, the body and the Sources slot.
+        XCTAssertTrue(agentBlock.contains("AskAiLabelRow(name: agentName)"), "reply must start with the label row")
+        XCTAssertTrue(agentBlock.contains("AgentSourcesDisclosure("), "reply must end with the Sources slot")
     }
 
     func test_source_maxWidthWrapping_isSharedAcrossBothBranches() throws {
@@ -140,9 +140,8 @@ final class AgentChatBubbleRemovalSourceTests: XCTestCase {
     func test_source_typingIndicator_backgroundUntouched() throws {
         let source = try readSource("FellowScript/Chat/AgentChatView.swift")
         XCTAssertTrue(
-            source.contains(".background(Color.white.opacity(0.05))"),
-            "TypingIndicator's own background is explicitly out of scope for this task (it isn't itself " +
-            "an agent response) and must remain untouched"
+            source.contains(".background(Ember.card)") && source.contains(".frame(height: 56)"),
+            "TypingIndicator is the 56 pt card capsule from the Ask AI redesign"
         )
     }
 
@@ -152,10 +151,10 @@ final class AgentChatBubbleRemovalSourceTests: XCTestCase {
     // needs updating alongside it.
     func test_source_ambientWashColors_matchContrastTestAssumptions() throws {
         let source = try readSource("FellowScript/Chat/AgentChatView.swift")
-        XCTAssertTrue(source.contains("Color(hex: \"#D4922A\").opacity(0.20)"),
-                      "expected the first ambient RadialGradient wash's exact color/opacity")
-        XCTAssertTrue(source.contains("Color(hex: \"#B8761D\").opacity(0.12)"),
-                      "expected the second ambient RadialGradient wash's exact color/opacity")
+        // Redesign: the two washes became the one Ember ground (radial #4A3516 -> #1A130D).
+        XCTAssertTrue(source.contains("Ember.ground"), "expected the Ember ground behind the thread")
+        let ember = try readSource("FellowScript/Theme/AskAiEmber.swift")
+        XCTAssertTrue(ember.contains("#4A3516") && ember.contains("#1A130D"), "expected the Ember ground colours")
     }
 }
 

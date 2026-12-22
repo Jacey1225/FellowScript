@@ -96,7 +96,7 @@ final class AgentChatHeaderRemovalSourceTests: XCTestCase {
         let source = try readAgentChatSource()
         XCTAssertTrue(source.contains("if message.mine { Spacer(minLength: Theme.spacingLG) }"),
                       "the 'mine' branch must keep a single leading Theme.spacingLG gutter")
-        XCTAssertTrue(source.contains("if !message.mine { Spacer(minLength: Theme.spacingLG) }"),
+        XCTAssertTrue(source.contains("if !message.mine { Spacer(minLength: 0) }"),
                       "the agent-response branch must keep a single trailing Theme.spacingLG gutter")
 
         // Old avatar-column construction (spacing 12/32pt Circle-based
@@ -111,7 +111,8 @@ final class AgentChatHeaderRemovalSourceTests: XCTestCase {
             return
         }
         let bubbleSource = String(source[structRange.lowerBound...])
-        XCTAssertFalse(bubbleSource.contains("HStack(spacing: 12) {"),
+        let bubbleOnly = bubbleSource.components(separatedBy: "/// 28 pt star avatar").first ?? bubbleSource
+        XCTAssertFalse(bubbleOnly.contains("HStack(spacing: 12) {"),
                        "AgentMessageBubble must no longer construct the old avatar+content HStack(spacing: 12) column layout")
     }
 
@@ -136,11 +137,11 @@ final class AgentChatHeaderRemovalSourceTests: XCTestCase {
         // Explicitly out of scope per intake spec: the screen-level header
         // (back button + agent avatar/name) and the composer.
         let source = try readAgentChatSource()
-        XCTAssertTrue(source.contains("RoundIconButton(systemIcon: \"chevron.left\") { dismiss() }"),
+        XCTAssertTrue(source.contains("EmberRingButton(systemIcon: \"chevron.left\") { dismiss() }"),
                       "the screen-level header's back button must be untouched")
         XCTAssertTrue(source.contains("Text(agent.displayLabel)"),
                       "the screen-level header's agent identity label must be untouched")
-        XCTAssertTrue(source.contains("\"Ask about Scripture…\""),
+        XCTAssertTrue(source.contains("Ask about Scripture\\u{2026}"),
                       "the composer's placeholder copy must be untouched")
         XCTAssertTrue(source.contains(".accessibilityLabel(\"Message to agent\")"),
                       "the composer's accessibility label must be untouched")
@@ -150,10 +151,10 @@ final class AgentChatHeaderRemovalSourceTests: XCTestCase {
         // Established in prior tasks as intentional — must not be reverted
         // as a side effect of removing the header row.
         let source = try readAgentChatSource()
-        XCTAssertTrue(source.contains(".background(Theme.gold.opacity(0.18))"),
-                      "the 'mine' bubble's gold-tinted fill must be untouched")
-        XCTAssertTrue(source.contains(".topEdgeHighlight(RoundedRectangle(cornerRadius: Theme.radiusLG))"),
-                      "the 'mine' bubble's top-edge highlight must be untouched")
+        XCTAssertTrue(source.contains(".background(Ember.card2)"),
+                      "the 'mine' bubble keeps its own card2 fill (Ask AI redesign)")
+        XCTAssertTrue(source.contains(".stroke(Ember.borderStrong, lineWidth: 1)"),
+                      "the 'mine' bubble keeps its strong border (Ask AI redesign)")
     }
 }
 
@@ -178,8 +179,9 @@ final class AgentChatHeaderRemovalRenderTests: XCTestCase {
         let message = makeMessage(mine: false, text: "The Logos in John 1 draws on both Greek philosophy and Hebrew wisdom tradition.")
         let sut = AgentMessageBubble(message: message, agentName: "Spiritual Guide", userInitial: "J")
 
-        XCTAssertThrowsError(try sut.inspect().find(text: "Spiritual Guide"),
-                             "the agent's sender name must no longer render as a standalone Text")
+        // Ask AI redesign: the reply starts with a label row (star avatar + name).
+        XCTAssertNoThrow(try sut.inspect().find(text: "Spiritual Guide"),
+                         "the reply label row shows the agent name once")
         XCTAssertThrowsError(try sut.inspect().find(text: message.formattedTime),
                              "the timestamp must no longer render as a standalone Text")
 

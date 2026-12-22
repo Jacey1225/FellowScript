@@ -1032,11 +1032,72 @@ struct FSAgentChat: Identifiable, Codable, Equatable {
     }
 }
 
+/// One source behind a grounded Ask AI reply (title, site, link, tradition).
+/// Every field is optional on the wire: a malformed entry degrades, never crashes.
+struct FSAgentSource: Identifiable, Codable, Equatable {
+    let n:         Int?
+    let title:     String
+    let domain:    String
+    let url:       String?
+    let tradition: String
+
+    var id: String { "\(n ?? 0)|\(title)|\(url ?? "")" }
+
+    init(n: Int? = nil, title: String, domain: String = "", url: String? = nil, tradition: String = "") {
+        self.n = n; self.title = title; self.domain = domain; self.url = url; self.tradition = tradition
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        n         = try? c.decode(Int.self, forKey: .n)
+        title     = ((try? c.decode(String.self, forKey: .title)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        domain    = (try? c.decode(String.self, forKey: .domain)) ?? ""
+        url       = try? c.decode(String.self, forKey: .url)
+        tradition = (try? c.decode(String.self, forKey: .tradition)) ?? ""
+    }
+
+    /// Only http(s) links open; anything else (javascript:, data:, empty) is plain text.
+    var safeURL: URL? {
+        guard let raw = url, let u = URL(string: raw), let scheme = u.scheme?.lowercased(),
+              scheme == "https" || scheme == "http", u.host != nil else { return nil }
+        return u
+    }
+
+    /// Domain for display: no scheme and no "www.".
+    var cleanDomain: String {
+        var d = domain
+        if d.isEmpty, let host = safeURL?.host { d = host }
+        d = d.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
+        return d.hasPrefix("www.") ? String(d.dropFirst(4)) : d
+    }
+
+    var traditionLabel: String {
+        switch tradition.lowercased() {
+        case "catholic": return "Catholic"
+        case "orthodox": return "Orthodox"
+        case "protestant": return "Protestant"
+        default: return ""
+        }
+    }
+
+    /// Parses the `sources` array of a websocket frame; anything malformed gives [].
+    static func decodeList(_ raw: Any?) -> [FSAgentSource] {
+        guard let arr = raw as? [Any], JSONSerialization.isValidJSONObject(arr),
+              let data = try? JSONSerialization.data(withJSONObject: arr) else { return [] }
+        return (try? JSONDecoder().decode([FSAgentSource].self, from: data)) ?? []
+    }
+
+    /// Drops entries with no title (nothing to show).
+    static func clean(_ list: [FSAgentSource]?) -> [FSAgentSource] { (list ?? []).filter { !$0.title.isEmpty } }
+}
+
 struct FSAgentMessage: Identifiable, Codable {
     let id:        String
     let text:      String
     let mine:      Bool
     let timestamp: String
+    /// Sources of a grounded Ask AI reply; empty for everything else.
+    var sources:   [FSAgentSource] = []
 
     var formattedTime: String {
         guard !timestamp.isEmpty else { return "" }

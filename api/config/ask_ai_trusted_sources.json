@@ -839,16 +839,6 @@
       "domain": "wts.edu",
       "name": "Westminster Theological Seminary",
       "tradition": "protestant"
-    },
-    {
-      "domain": "biblehub.com",
-      "name": "Bible Hub (reference)",
-      "tradition": "ecumenical"
-    },
-    {
-      "domain": "blueletterbible.org",
-      "name": "Blue Letter Bible (reference)",
-      "tradition": "ecumenical"
     }
   ],
   "denied_domains": [

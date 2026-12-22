@@ -67,6 +67,12 @@ from backend.interactions import ask_ai_trust_data as trust  # noqa: E402
 from backend.interactions import ask_ai_usage as au  # noqa: E402
 from backend.interactions import flags  # noqa: E402
 from backend.interactions import openrouter_client as orc  # noqa: E402
+from backend.interactions import ask_ai_web_trust as webtrust  # noqa: E402
+
+# Legacy fixtures use short snippets and zero search scores; the web-first page-quality
+# floors are covered by tests/test_ask_ai_web_first.py.
+webtrust.MIN_RESULT_CHARS = 0
+g.WEB_MIN_SCORE = 0.0
 from backend.interactions.agent import AgentManager  # noqa: E402
 
 API_DIR = Path(__file__).resolve().parents[1]
@@ -324,7 +330,7 @@ def test_trust_filter_web(uid):
     check("exactly one web citation, the allowlisted domain",
           len(web_cites) == 1 and web_cites[0]["domain"] == "ligonier.org"
           and web_cites[0]["url"].startswith("https://www.ligonier.org/"), str(web_cites))
-    check("web URL shown in the Sources block", "https://www.ligonier.org/learn/plinthwort" in res.content, res.content)
+    check("web URL carried in the structured sources list (not in the text)", any(c["url"] == "https://www.ligonier.org/learn/plinthwort" for c in res.citations) and "Sources:" not in res.content, str(res.citations))
 
     p = POSTS[0]["payload"]
     td = trust.get_trust_data()
@@ -530,11 +536,12 @@ def test_verify_gate(uid):
     ANS.append("Grace is free [1]. Faith receives it [2].")
     res = run(uid, "What is zorblat quillfeather?")
     check("passes: answer then verify", purposes() == ["ask_ai_answer", "ask_ai_verify"], str(purposes()))
-    check("delivered with Sources block and citations", res.verdict == "pass" and res.fallback is False
-          and "\n\nSources:\n[1] " in res.content and [c["n"] for c in res.citations] == [1, 2], res.content)
-    first = res.content.split("Sources:\n")[1].splitlines()[0]
-    check("Sources block lists cited sources in the plain format: [n] author, work, locator",
-          first in ("[1] Augustine of Hippo, Test Work A, Book I, ch. 1", "[1] Martin Luther, Test Work L, Part 2"), first)
+    check("delivered clean (no Sources block, no confidence line) with structured sources", res.verdict == "pass" and res.fallback is False
+          and "Sources:" not in res.content and "Confidence" not in res.content
+          and [c["n"] for c in res.citations] == [1, 2], res.content)
+    first = res.citations[0]["title"]
+    check("source title for a library work is: author, work, locator",
+          first in ("Augustine of Hippo, Test Work A, Book I, ch. 1", "Martin Luther, Test Work L, Part 2"), first)
     check("timeouts are bounded by config",
           all(c["timeout"] <= BASE_CFG.answer_timeout_seconds for c in CALLS if c["purpose"] == "ask_ai_answer")
           and all(c["timeout"] <= BASE_CFG.verify_timeout_seconds for c in CALLS if c["purpose"] == "ask_ai_verify"),
@@ -651,7 +658,7 @@ def test_fallback(uid):
     check("passage is cited as scripture with no URL (the vendored file is not a link)",
           res.citations and all(c["kind"] == "scripture" and c["url"] == "" for c in res.citations), str(res.citations))
     reset_model()
-    res = g.scripture_fallback(["vexillum"], [], BASE_CFG, "fallback_no_sources")
+    res = g.scripture_fallback(["vexillum"], [], BASE_CFG, "fallback_verify_failed")
     check("scripture_fallback makes no model call", not CALLS and res.fallback and "vexillum" in res.content.lower())
 
     print("== weak Scripture matches show nothing (a verse that does not answer would read like an answer)")
@@ -682,8 +689,11 @@ def test_tavily(uid):
     set_web([web("https://www.ligonier.org/x", "galliwasp")])
     reset_model()
     run(uid, "Tell me about galliwasp")
-    check("library has enough hits: no web request, no charge", not POSTS and not ledger_search(uid) and budget_used() == 0,
+    check("web-first: one web request is sent even when the library has enough hits",
+          len(POSTS) == 1 and len(ledger_search(uid)) == 1 and budget_used() == 1,
           f"{len(POSTS)} {ledger_search(uid)} {budget_used()}")
+    sql("DELETE FROM ask_ai_usage WHERE user_id=%s AND purpose=%s", (uid, orc.PURPOSE_SEARCH))
+    set_budget(0)
     # thin library -> one request
     reset_model()
     set_web([web("https://www.ligonier.org/p", "plinthwort web text", "P")])
@@ -693,7 +703,7 @@ def test_tavily(uid):
     check("charge_fixed once for the sent request at the configured search weight",
           ledger_search(uid) == [(1, au.SEARCH_WEIGHTED_TOKENS, True)], str(ledger_search(uid)))
     check("one monthly credit used", budget_used() == 1, str(budget_used()))
-    check("library result listed before web result", [c["kind"] for c in res.citations] == ["library", "web"],
+    check("web-first: web result listed before the library extra", [c["kind"] for c in res.citations] == ["web", "library"],
           str(res.citations))
     check("library text reached the prompt before any filter-failed web text",
           "humble teaching" in prompt_text(CALLS[0]) and "plinthwort web text" in prompt_text(CALLS[0]))
@@ -895,7 +905,7 @@ def ws_one(client, uid, hdr, frame):
 
 
 VERSE = {"reference": "John 3:16", "translation": "WEB", "text": "grace given freely quillfeather"}
-CITE_KEYS = {"n", "author", "work", "locator", "url", "domain", "kind"}
+CITE_KEYS = {"n", "title", "author", "work", "locator", "url", "domain", "kind", "tradition"}
 
 
 def test_ws(client, uid, hdr):
@@ -910,21 +920,22 @@ def test_ws(client, uid, hdr):
     fr = ws_one(client, uid, hdr, {"content": "What is zorblat quillfeather?"})
     check("assistant frame", fr.get("role") == "assistant", str(fr)[:200])
     check("frame keys are the legacy keys plus citations and fallback",
-          set(fr) == {"role", "content", "agent_id", "chat_id", "timestamp", "citations", "fallback"}, str(set(fr)))
+          set(fr) == {"role", "content", "agent_id", "chat_id", "timestamp", "sources", "fallback"}, str(set(fr)))
     check("citations are structured with the documented keys",
-          isinstance(fr["citations"], list) and fr["citations"] and all(set(c) == CITE_KEYS for c in fr["citations"]),
-          str(fr["citations"]))
-    check("citation kinds and numbering", [c["n"] for c in fr["citations"]] == [1, 2]
-          and {c["kind"] for c in fr["citations"]} == {"library"}, str(fr["citations"]))
+          isinstance(fr["sources"], list) and fr["sources"] and all(set(c) == CITE_KEYS for c in fr["sources"]),
+          str(fr["sources"]))
+    check("citation kinds and numbering", [c["n"] for c in fr["sources"]] == [1, 2]
+          and {c["kind"] for c in fr["sources"]} == {"library"}, str(fr["sources"]))
     check("fallback false on a grounded answer", fr["fallback"] is False)
-    check("content ends with the plain Sources block (clients with no citation UI still show it)",
-          re.search(r"\n\nSources:\n\[1\] .+\n\[2\] .+$", fr["content"]) is not None
-          and "Augustine of Hippo" in fr["content"] and "Martin Luther" in fr["content"], fr["content"])
+    check("content is clean text: no Sources block, no confidence line; the sources travel in the frame",
+          "Sources:" not in fr["content"] and "Confidence" not in fr["content"]
+          and {"Augustine of Hippo", "Martin Luther"} <= {c["author"] for c in fr["sources"]}, fr["content"])
     check("model was never reached through _call_api", not LEGACY, str(len(LEGACY)))
     check("purposes answer then verify", purposes() == ["ask_ai_answer", "ask_ai_verify"], str(purposes()))
     stored = sql("SELECT content FROM agent_messages WHERE user_id=%s AND title='assistant' ORDER BY timestamp DESC LIMIT 1", (uid,))
-    check("the Sources block is part of the SAVED message (history reload keeps citations)",
-          stored and stored[0][0] == fr["content"] and "Sources:" in stored[0][0], str(stored)[:200])
+    check("the clean text is the SAVED message and the sources are saved with it (history reload keeps them)",
+          stored and stored[0][0] == fr["content"] and "Sources:" not in stored[0][0]
+          and [c["n"] for c in (sql("SELECT sources FROM agent_messages WHERE user_id=%s AND title='assistant' ORDER BY timestamp DESC LIMIT 1", (uid,))[0][0] or [])] == [1, 2], str(stored)[:200])
     check("the user turn was saved too", sql("SELECT COUNT(*) FROM agent_messages WHERE user_id=%s AND title='user'", (uid,))[0][0] >= 1)
 
     print("== WS persisted turn: fallback frame")
@@ -943,9 +954,9 @@ def test_ws(client, uid, hdr):
     ANS.append("Grace [1].")
     fr = ws_one(client, uid, hdr, {"content": "What does zorblat mean here?", "verse_context": VERSE})
     check("verse frame keys", set(fr) == {"role", "content", "agent_id", "chat_id", "ephemeral", "timestamp",
-                                          "citations", "fallback"}, str(set(fr)))
+                                          "sources", "fallback"}, str(set(fr)))
     check("ephemeral, empty chat_id, citations present", fr["ephemeral"] is True and fr["chat_id"] == ""
-          and fr["citations"] and fr["fallback"] is False, str(fr)[:200])
+          and fr["sources"] and fr["fallback"] is False, str(fr)[:200])
     check("verse ask never reaches _call_api", not LEGACY)
     p0 = prompt_text(CALLS[0])
     check("the verse is quoted data in the answer prompt, the excerpts are the evidence",
@@ -966,7 +977,7 @@ def test_ws(client, uid, hdr):
         text = m.chat(aid, "What is zorblat quillfeather?")
     finally:
         m.close()
-    check("chat() returned the grounded text with Sources", "Sources:" in text and text.startswith("Grace [1]."), text)
+    check("chat() returned the clean grounded text", "Sources:" not in text and text.startswith("Grace [1]."), text)
     check("chat() never called _call_api", not LEGACY and purposes() == ["ask_ai_answer", "ask_ai_verify"], str(purposes()))
     check("chat() saved the grounded text", sql("SELECT COUNT(*) FROM agent_messages WHERE user_id=%s AND content=%s",
                                                 (uid, text))[0][0] == 1)

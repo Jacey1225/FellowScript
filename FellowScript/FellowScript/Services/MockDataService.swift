@@ -728,7 +728,7 @@ final class MockDataService: DataServiceProtocol {
     static let mockAgentMessages: [FSAgentMessage] = [
         FSAgentMessage(id: "am1", text: "Welcome! I'm here to help you explore Scripture. What are you studying today?", mine: false, timestamp: "2026-06-27T08:00:00"),
         FSAgentMessage(id: "am2", text: "I'm going through John chapter 1 and want to understand the concept of the Logos.", mine: true, timestamp: "2026-06-27T08:01:00"),
-        FSAgentMessage(id: "am3", text: "The Logos in John 1 draws on both Jewish Wisdom tradition and Greek philosophical thought. John brilliantly redeems this concept by declaring that this eternal Word became flesh (v.14).", mine: false, timestamp: "2026-06-27T08:02:00"),
+        FSAgentMessage(id: "am3", text: "The Logos in John 1 draws on both Jewish Wisdom tradition and Greek philosophical thought. John brilliantly redeems this concept by declaring that this eternal Word became flesh (v.14).", mine: false, timestamp: "2026-06-27T08:02:00", sources: [FSAgentSource(n: 1, title: "The Logos in John 1", domain: "ligonier.org", url: "https://www.ligonier.org/learn/articles/logos", tradition: "protestant"), FSAgentSource(n: 2, title: "Catholic Encyclopedia: Logos", domain: "newadvent.org", url: "https://www.newadvent.org/cathen/09328a.htm", tradition: "catholic"), FSAgentSource(n: 3, title: "John Calvin, Commentary on John, chapter 1")]),
     ]
 
     // Task 20260920-session-join-window-gating (testing step 4 fixup):
@@ -901,8 +901,29 @@ final class MockDataService: DataServiceProtocol {
         Self.mockAgentMessages
     }
 
-    static let mockAgentChats: [FSAgentChat] = [
-        FSAgentChat(id: "chat-001", title: "John chapter 1", createdAt: "2026-06-27T08:00:00", lastMessageAt: "2026-06-27T08:02:00")
+    /// UI-TESTING-ASKAI (test-only, task 20261221-askai-chat-redesign): the Ask AI
+    /// segment is on, with the three rows and the cited reply used by the screenshots.
+    static var isUITestingAskAi: Bool { ProcessInfo.processInfo.arguments.contains("UI-TESTING-ASKAI") }
+
+    static var mockAgentChats: [FSAgentChat] {
+        if isUITestingAskAi {
+            let now = ISO8601DateFormatter().string(from: Date())
+            return [
+                FSAgentChat(id: "chat-001", title: "Patience in James 1", createdAt: now, lastMessageAt: now),
+                FSAgentChat(id: "chat-002", title: "Who was Melchizedek?", createdAt: "2026-12-19T08:00:00", lastMessageAt: "2026-12-19T08:02:00"),
+                FSAgentChat(id: "chat-003", title: "New chat", createdAt: "2026-12-14T08:00:00", lastMessageAt: "2026-12-14T08:02:00"),
+            ]
+        }
+        return [FSAgentChat(id: "chat-001", title: "John chapter 1", createdAt: "2026-06-27T08:00:00", lastMessageAt: "2026-06-27T08:02:00")]
+    }
+
+    static let askAiRedesignMessages: [FSAgentMessage] = [
+        FSAgentMessage(id: "ra1", text: "What does James mean by letting patience have its perfect work?", mine: true, timestamp: "2026-12-22T08:00:00"),
+        FSAgentMessage(id: "ra2", text: "James 1:4 describes endurance as **still being built** in you while the trial lasts. [1][2]\n\n> Let steadfastness have its full effect, that you may be perfect and complete, lacking in nothing. \u{2014} James 1:4\n\nRomans 5:3 follows the same line: suffering produces endurance. [3]\n\nWhere are you being asked to stay put right now?", mine: false, timestamp: "2026-12-22T08:00:30", sources: [
+            FSAgentSource(n: 1, title: "What does \u{201C}perfect\u{201D} mean in James 1:4?", domain: "biblestudytools.com", url: "https://www.biblestudytools.com/james-1-4", tradition: "protestant"),
+            FSAgentSource(n: 2, title: "Catechism of the Catholic Church: Hope and endurance", domain: "vatican.va", url: "https://www.vatican.va/archive/ccc", tradition: "catholic"),
+            FSAgentSource(n: 3, title: "On Patience, Homily Series", domain: "oca.org", url: "https://www.oca.org/patience", tradition: "orthodox"),
+        ]),
     ]
 
     func fetchAgentChats(userId: String, agentId: String) async throws -> [FSAgentChat] { Self.mockAgentChats }
@@ -918,7 +939,8 @@ final class MockDataService: DataServiceProtocol {
     func deleteAgentChat(userId: String, chatId: String) async throws {}
 
     func fetchAgentMessages(userId: String, agentId: String, chatId: String) async throws -> [FSAgentMessage] {
-        chatId == Self.mockAgentChats[0].id ? Self.mockAgentMessages : []
+        if Self.isUITestingAskAi { return chatId == "chat-001" ? Self.askAiRedesignMessages : [] }
+        return chatId == Self.mockAgentChats[0].id ? Self.mockAgentMessages : []
     }
 
     func fetchHeartbeats(userId: String, agentId: String) async throws -> [FSHeartbeat] {
@@ -1084,6 +1106,9 @@ final class MockDataService: DataServiceProtocol {
         return ReactionSummary(emoji: emoji, count: 0, viewerReacted: false)
     }
     func fetchCapabilities() async throws -> FSCapabilities {
+        if Self.isUITestingAskAi {
+            return FSCapabilities(features: ["ask_ai_default_agent": true, "agent_chats": true], exploreLink: nil, termsCurrent: true)
+        }
         if Self.isUITestingPaging {
             return FSCapabilities(features: ["chat_pagination_dm": true], exploreLink: nil, termsCurrent: true)
         }

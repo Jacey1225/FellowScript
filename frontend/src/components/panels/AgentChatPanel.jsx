@@ -2,6 +2,8 @@ import React from 'react';
 import { Button, Typography } from 'antd';
 import { PlusOutlined, RobotOutlined } from '@ant-design/icons';
 import AgentChatThread from '../AgentChatThread.jsx';
+import { StarIcon } from '../askAiIcons.jsx';
+import '../../styles/askai-ember.css';
 import { useAgentChatPanel } from '../../context/ReaderPanelContexts.jsx';
 
 const { Text } = Typography;
@@ -100,6 +102,16 @@ export default function AgentChatPanel() {
             onNavigateVerse={onNavigateVerse}
           />
         ) : (
+          askAi ? (
+            <div className="ai-panel"><div className="ai-empty">
+              <span className="ai-avatar ai-avatar--hero"><StarIcon /></span>
+              <h3>Ask about Scripture</h3>
+              <p>Chat with Ask AI, your AI study companion.</p>
+              <button type="button" className="ai-btn ai-btn--primary ai-btn--tall" onClick={() => (onStartAskAi || onOpenAskAi)?.()}>
+                <PlusOutlined />Start a chat
+              </button>
+            </div></div>
+          ) : (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '1.2rem', textAlign: 'center', gap: '0.8rem' }}>
             <RobotOutlined style={{ fontSize: 22, color: 'rgba(255,198,26,0.35)' }} />
             <Text style={{ fontSize: '0.72rem', color: 'rgba(242,242,242,0.35)', lineHeight: 1.6 }}>
@@ -122,6 +134,7 @@ export default function AgentChatPanel() {
               </Button>
             )}
           </div>
+          )
         )}
       </div>
     </div>

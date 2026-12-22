@@ -3,6 +3,7 @@ import { Button, Popover, Spin, Tooltip, Typography } from 'antd';
 import { CheckCircleFilled, MessageOutlined, PlusOutlined, LoadingOutlined } from '@ant-design/icons';
 import { chatActivityIso, chatDateLabel, chatDisplayTitle } from '../lib/agentChats.js';
 import { AskAiChatMenu, DeleteChatModal, RenameChatModal } from './AskAiChatActions.jsx';
+import '../styles/askai-ember.css';
 
 const { Text } = Typography;
 
@@ -10,8 +11,16 @@ const SECONDARY = 'rgba(242,242,242,0.6)';
 const GOLD = 'rgba(255,198,26,0.65)';
 
 // `Tag` is span inside a button (Ask AI rows), div in the legacy option rows.
-function ChatRowText({ chat, as: Tag = 'div' }) {
+function ChatRowText({ chat, as: Tag = 'div', ember = false }) {
   const untitled = !(chat.title || '').trim();
+  if (ember) {
+    return (
+      <Tag style={{ display: 'block', flex: 1, minWidth: 0 }}>
+        <Tag className={`ai-row-title${untitled ? ' ai-row-title--untitled' : ''}`}>{chatDisplayTitle(chat)}</Tag>
+        <Tag className="ai-row-date">{chatDateLabel(chatActivityIso(chat))}</Tag>
+      </Tag>
+    );
+  }
   return (
     <Tag style={{ display: 'block', flex: 1, minWidth: 0 }}>
       <Tag style={{
@@ -57,24 +66,23 @@ function ChatRow({ chat, active, focused, onSelect, rowRef }) {
 
 // Ask AI chats: the open button and the options menu are siblings.
 function AskAiRow({ chat, active, onSelect, onFocus, rowRef, menuOpen, onMenuOpenChange, onAction, menuRef }) {
-  const [hover, setHover] = useState(false);
   return (
-    <div role="listitem" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ ...rowStyle(active, hover), flexShrink: 0 }}>
-      <button type="button" ref={rowRef} className="askai-row-btn" aria-current={active ? 'true' : undefined}
-        onClick={() => onSelect(chat.id)} onFocus={onFocus}
-        style={{
-          flex: 1, minWidth: 0, minHeight: 41, display: 'flex', alignItems: 'center', gap: '0.5rem',
-          padding: '0.35rem 0.6rem', cursor: 'pointer', background: 'transparent', border: 'none',
-          borderRadius: 8, textAlign: 'left', font: 'inherit', color: 'inherit',
-        }}>
-        <ChatRowText chat={chat} as="span" />
-        {active && <CheckCircleFilled aria-hidden style={{ color: 'var(--gold)' }} />}
+    <div role="listitem" className={`ai-chatrow${active ? ' ai-chatrow--on' : ''}`}>
+      <button type="button" ref={rowRef} className="ai-row-btn askai-row-btn" aria-current={active ? 'true' : undefined}
+        onClick={() => onSelect(chat.id)} onFocus={onFocus}>
+        <ChatRowText chat={chat} as="span" ember />
+        {active && <CheckCircleFilled aria-hidden className="ai-row-check" />}
       </button>
       <AskAiChatMenu chat={chat} open={menuOpen} onOpenChange={onMenuOpenChange} buttonRef={menuRef}
         onRename={c => onAction('rename', c)} onDelete={c => onAction('delete', c)} />
     </div>
   );
+}
+
+function isToday(iso) {
+  const d = new Date(iso);
+  const now = new Date();
+  return !Number.isNaN(d.getTime()) && d.toDateString() === now.toDateString();
 }
 
 function ChatList({ chatUi, agentName, onClose, menuId, onMenuChange, menuRefs, onAction }) {
@@ -98,11 +106,14 @@ function ChatList({ chatUi, agentName, onClose, menuId, onMenuChange, menuRefs, 
 
   const loadingFirst = chatsLoading && chats.length === 0 && !chatsError;
   return (
-    <div style={{ width: 280, maxHeight: 'min(320px, 60vh)', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+    <div className={askAi ? 'ai-chatlist' : undefined}
+      style={askAi ? undefined : { width: 280, maxHeight: 'min(320px, 60vh)', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+      {!askAi && (
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem', padding: '0 0.2rem' }}>
-        <Text strong style={{ fontSize: '0.8rem', color: 'var(--parchment)' }}>{askAi ? 'Your AI chats' : 'Chats'}</Text>
-        {!askAi && <Text style={{ fontSize: '0.7rem', color: SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agentName}</Text>}
+        <Text strong style={{ fontSize: '0.8rem', color: 'var(--parchment)' }}>Chats</Text>
+        <Text style={{ fontSize: '0.7rem', color: SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agentName}</Text>
       </div>
+      )}
 
       {chatsError && chats.length > 0 && (
         <div role="status" aria-live="polite" style={{ fontSize: '0.7rem', color: SECONDARY, padding: '0 0.2rem' }}>
@@ -114,7 +125,9 @@ function ChatList({ chatUi, agentName, onClose, menuId, onMenuChange, menuRefs, 
         style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4, minHeight: 0 }}>
         {loadingFirst && (
           <div aria-label="Loading chats" role="status" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {[0, 1, 2].map(i => <div key={i} style={{ height: 44, borderRadius: 8, background: 'rgba(255,255,255,0.05)' }} />)}
+            {[0, 1, 2].map(i => (askAi
+              ? <div key={i} className="ai-skel" />
+              : <div key={i} style={{ height: 44, borderRadius: 8, background: 'rgba(255,255,255,0.05)' }} />))}
           </div>
         )}
         {chatsError && chats.length === 0 && (
@@ -130,22 +143,29 @@ function ChatList({ chatUi, agentName, onClose, menuId, onMenuChange, menuRefs, 
           </div>
         )}
         {chats.map((c, i) => (canEdit ? (
-          <AskAiRow key={c.id} chat={c} active={c.id === activeChatId} onSelect={select} onFocus={() => setFocusIdx(i)}
+          <React.Fragment key={c.id}>
+          {(i === 0 || isToday(chatActivityIso(c)) !== isToday(chatActivityIso(chats[i - 1]))) && (
+            <div className="ai-chatlist-section">{isToday(chatActivityIso(c)) ? 'Today' : 'Earlier'}</div>
+          )}
+          <AskAiRow chat={c} active={c.id === activeChatId} onSelect={select} onFocus={() => setFocusIdx(i)}
             rowRef={el => { rowRefs.current[i] = el; }}
             menuOpen={menuId === c.id} onMenuOpenChange={next => onMenuChange(next ? c.id : null)}
             menuRef={el => { if (el) menuRefs.current.set(c.id, el); else menuRefs.current.delete(c.id); }}
             onAction={onAction} />
+          </React.Fragment>
         ) : (
           <ChatRow key={c.id} chat={c} active={c.id === activeChatId} focused={i === focusIdx}
             rowRef={el => { rowRefs.current[i] = el; }} onSelect={select} />
         )))}
       </div>
 
+      {!askAi && (
       <Button size="small" type="text" icon={creatingChat ? <LoadingOutlined /> : <PlusOutlined />}
         disabled={creatingChat} onClick={create}
         style={{ color: GOLD, alignSelf: 'flex-start', opacity: creatingChat ? 0.45 : 1 }}>
         New chat
       </Button>
+      )}
     </div>
   );
 }
@@ -171,7 +191,15 @@ export default function AgentChatSwitcher({ chatUi, agentName }) {
     if (next) onRefreshChats();
     else setMenuId(null);
   };
-  const onAction = (type, chat) => { close(); setDialog({ type, chat }); };
+  // The row menu closes first and finishes its leave animation before the popover
+  // unmounts and the dialog opens (otherwise the menu is left stranded behind the scrim).
+  const actionTimer = useRef(null);
+  useEffect(() => () => clearTimeout(actionTimer.current), []);
+  const onAction = (type, chat) => {
+    setMenuId(null);
+    clearTimeout(actionTimer.current);
+    actionTimer.current = setTimeout(() => { close(); setDialog({ type, chat }); }, 220);
+  };
   const closeDialog = () => {
     setDialog(null);
     focusTimer.current = setTimeout(() => btnRef.current?.focus(), 0);
@@ -189,7 +217,7 @@ export default function AgentChatSwitcher({ chatUi, agentName }) {
   };
 
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2, flexShrink: 0 }}
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: chatUi.askAi ? 8 : 2, flexShrink: 0 }}
       onKeyDown={dialog ? undefined : onKeyDown}>
       <Popover
         open={open}
@@ -197,21 +225,36 @@ export default function AgentChatSwitcher({ chatUi, agentName }) {
         trigger="click"
         placement="bottomRight"
         arrow={false}
+        rootClassName={chatUi.askAi ? 'ai-pop' : undefined}
         content={<ChatList chatUi={chatUi} agentName={agentName} onClose={close}
           menuId={menuId} onMenuChange={setMenuId} menuRefs={menuRefs} onAction={onAction} />}
       >
+        {chatUi.askAi ? (
+          <button type="button" ref={btnRef} className="ai-btn ai-btn--secondary" aria-label="Your AI chats"
+            aria-haspopup="dialog" aria-expanded={open}>
+            <MessageOutlined /><span className="agent-chats-label">Chats</span>
+          </button>
+        ) : (
         <Button ref={btnRef} type="text" icon={<MessageOutlined />}
-          aria-label={chatUi.askAi ? 'Your AI chats' : `Chats with ${agentName}`} aria-haspopup={chatUi.askAi ? 'dialog' : 'listbox'} aria-expanded={open}
+          aria-label={`Chats with ${agentName}`} aria-haspopup="listbox" aria-expanded={open}
           style={{ color: GOLD, minWidth: 32, minHeight: 32, fontSize: '0.74rem' }}>
           <span className="agent-chats-label">Chats</span>
         </Button>
+        )}
       </Popover>
-      <Tooltip title={chatUi.askAi ? 'New AI chat' : 'New chat'}>
+      {chatUi.askAi ? (
+        <button type="button" className="ai-btn ai-btn--primary" aria-label="New AI chat"
+          disabled={creatingChat} onClick={onCreateChat}>
+          {creatingChat ? <Spin size="small" /> : <PlusOutlined />}New
+        </button>
+      ) : (
+      <Tooltip title="New chat">
         <Button type="text" aria-label={chatUi.askAi ? 'New AI chat' : `New chat with ${agentName}`}
           icon={creatingChat ? <Spin size="small" /> : <PlusOutlined />}
           disabled={creatingChat} onClick={onCreateChat}
           style={{ color: GOLD, minWidth: 32, minHeight: 32, opacity: creatingChat ? 0.45 : 1 }} />
       </Tooltip>
+      )}
       {dialog?.type === 'rename' && (
         <RenameChatModal key={dialog.chat.id} chat={dialog.chat} onSubmit={chatUi.onRenameChat} onClose={closeDialog} />
       )}

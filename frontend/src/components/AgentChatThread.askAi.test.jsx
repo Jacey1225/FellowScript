@@ -18,7 +18,7 @@ const thread = (chatUi, onSend = vi.fn()) => (
   <AgentChatThread chatUi={chatUi} agent={{ id: 'ask-ai', name: 'Ask AI' }} messages={[]} user={{ user_id: 'u1' }}
     onBack={vi.fn()} onSend={onSend} agentThinking={false} allNotes={[]} />
 );
-const composer = () => screen.queryByPlaceholderText('Ask your spiritual guide…');
+const composer = () => screen.queryByPlaceholderText('Ask about Scripture…');
 const type = (value) => fireEvent.change(composer(), { target: { value } });
 const send = () => screen.getByRole('button', { name: 'Send' });
 

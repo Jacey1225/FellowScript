@@ -56,7 +56,7 @@ final class AgentChatVisualParityScreenshotUITests: XCTestCase {
     }
 
     @discardableResult
-    private func signInAndReachDashboard() -> XCUIApplication {
+    private func signInAndReachDashboard(extraArgs: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
 
         addUIInterruptionMonitor(withDescription: "System permission alerts") { alert in
@@ -67,7 +67,7 @@ final class AgentChatVisualParityScreenshotUITests: XCTestCase {
             return false
         }
 
-        app.launchArguments = ["UI-TESTING"]
+        app.launchArguments = ["UI-TESTING"] + extraArgs
         app.terminate()
         app.launch()
 
@@ -162,5 +162,77 @@ final class AgentChatVisualParityScreenshotUITests: XCTestCase {
             || app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Ask about Scripture")).firstMatch.exists,
             "expected the \"Ask about Scripture…\" composer placeholder to be preserved"
         )
+    }
+
+    /// Ask AI trusted sources: the "Sources (N)" capsule under a finished reply,
+    /// collapsed then expanded (mock data carries three sources on one reply).
+    func test_agentChat_sourcesDropdown_collapsedAndExpanded() {
+        let app = signInAndReachDashboard()
+        let chatTab = app.buttons["Chat"]
+        XCTAssertTrue(chatTab.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitHittableThenTap(chatTab, app: app, timeout: 20))
+        let agentsSegment = app.buttons["Agents"]
+        XCTAssertTrue(agentsSegment.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitHittableThenTap(agentsSegment, app: app))
+        let agentRow = app.cells.firstMatch
+        XCTAssertTrue(agentRow.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitHittableThenTap(agentRow, app: app))
+        XCTAssertTrue(app.buttons["Go back"].waitForExistence(timeout: 10))
+
+        let toggle = app.buttons["agent-sources-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "expected the Sources (3) button under the sourced reply.\n\(app.debugDescription)")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        attachScreenshot(app, name: "sources-collapsed")
+        XCTAssertTrue(waitHittableThenTap(toggle, app: app))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        XCTAssertTrue(app.otherElements["agent-sources-list"].waitForExistence(timeout: 5) || app.staticTexts["The Logos in John 1"].exists)
+        attachScreenshot(app, name: "sources-expanded")
+    }
+
+    /// Ask AI redesign (task 20261221-askai-chat-redesign): list, finished reply with
+    /// verse card and [n] markers, Sources collapsed, a marker tapped (list opens,
+    /// row highlighted), Chats sheet.
+    func test_askAi_redesign_listConversationSourcesHighlight() {
+        let app = signInAndReachDashboard(extraArgs: ["UI-TESTING-ASKAI"])
+        // Let the capabilities fetch (Ask AI flag) land before the Chat tab first loads.
+        RunLoop.current.run(until: Date().addingTimeInterval(4))
+        let chatTab = app.buttons["Chat"]
+        XCTAssertTrue(chatTab.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitHittableThenTap(chatTab, app: app, timeout: 20))
+        let seg = app.buttons["Ask AI"]
+        XCTAssertTrue(seg.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitHittableThenTap(seg, app: app))
+        // The chat list was loaded at startup before the flag landed in this mock run:
+        // open a new chat (empty state shot), come back, and the list refreshes.
+        let plus = app.buttons["New AI chat"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitHittableThenTap(plus, app: app))
+        XCTAssertTrue(app.buttons["Go back"].waitForExistence(timeout: 10))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        attachScreenshot(app, name: "r0-new-chat-empty")
+        XCTAssertTrue(waitHittableThenTap(app.buttons["Go back"], app: app))
+        let row = app.buttons["AI chat: Patience in James 1"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "expected the Ask AI list rows.\n\(app.debugDescription)")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        attachScreenshot(app, name: "r1-list")
+
+        XCTAssertTrue(waitHittableThenTap(row, app: app))
+        XCTAssertTrue(app.buttons["Go back"].waitForExistence(timeout: 10))
+        let toggle = app.buttons["agent-sources-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "expected Sources button.\n\(app.debugDescription)")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        attachScreenshot(app, name: "r2-conversation-collapsed")
+
+        let marker = app.buttons["ask-ai-marker-2"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 5), "expected marker pill 2.\n\(app.debugDescription)")
+        XCTAssertTrue(waitHittableThenTap(marker, app: app))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        XCTAssertTrue(app.otherElements["agent-sources-list"].waitForExistence(timeout: 5) || app.staticTexts["Catechism of the Catholic Church: Hope and endurance"].exists)
+        attachScreenshot(app, name: "r3-sources-open-highlight")
+
+        let chats = app.buttons["Your AI chats"]
+        XCTAssertTrue(waitHittableThenTap(chats, app: app))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        attachScreenshot(app, name: "r4-chats-sheet")
     }
 }

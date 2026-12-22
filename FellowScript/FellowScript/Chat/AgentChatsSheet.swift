@@ -63,13 +63,7 @@ struct AgentChatsSheet: View {
 
     var body: some View {
         ZStack {
-            Theme.bgPage.ignoresSafeArea()
-            RadialGradient(colors: [Color(hex: "#D4922A").opacity(0.20), .clear],
-                           center: UnitPoint(x: 0.12, y: 0.16), startRadius: 10, endRadius: 380)
-                .ignoresSafeArea()
-            RadialGradient(colors: [Color(hex: "#B8761D").opacity(0.12), .clear],
-                           center: UnitPoint(x: 0.92, y: 0.60), startRadius: 10, endRadius: 340)
-                .ignoresSafeArea()
+            Ember.panel.ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 0) {
                 titleRow
@@ -94,22 +88,24 @@ struct AgentChatsSheet: View {
     private var titleRow: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text("Chats")
-                    .font(.inter(Theme.fontHeading, weight: .bold))
-                    .foregroundColor(Theme.parchment)
+                Text(actions != nil ? agentName : "Chats")
+                    .font(.inter(22, weight: .semibold))
+                    .foregroundColor(Ember.parchment)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Done") { dismiss() }
-                    .font(.inter(Theme.fontBody))
-                    .foregroundColor(Theme.gold)
+                    .font(.inter(16, weight: .semibold))
+                    .foregroundColor(Ember.amberLight)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            Text(agentName)
-                .font(.inter(Theme.fontXS))
-                .foregroundColor(Theme.textSecondary)
+            if actions == nil {
+                Text(agentName)
+                    .font(.inter(Theme.fontXS))
+                    .foregroundColor(Ember.secondary)
+            }
         }
-        .padding(.horizontal, Theme.spacingMD)
+        .padding(.horizontal, 20)
         .padding(.top, Theme.spacingMD)
         .padding(.bottom, Theme.spacingSM)
     }
@@ -127,7 +123,7 @@ struct AgentChatsSheet: View {
             VStack(spacing: Theme.spacingSM) {
                 Text("Couldn't load chats")
                     .font(.inter(Theme.fontSM))
-                    .foregroundColor(Theme.textSecondary)
+                    .foregroundColor(Ember.secondary)
                 PillButton(title: "Try again", action: onRetry)
             }
             .frame(maxWidth: .infinity)
@@ -137,7 +133,7 @@ struct AgentChatsSheet: View {
             VStack(spacing: Theme.spacingSM) {
                 Text(actions == nil ? "No chats yet" : "No AI chats yet.")
                     .font(.inter(Theme.fontSM))
-                    .foregroundColor(Theme.textSecondary)
+                    .foregroundColor(Ember.secondary)
                 PillButton(title: "Start a chat", action: onNewChat)
             }
             .frame(maxWidth: .infinity)
@@ -152,7 +148,7 @@ struct AgentChatsSheet: View {
                 .askAiChatRowActions(chat, model: actions ?? noActions, enabled: actions != nil)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: Theme.spacingMD, bottom: 4, trailing: Theme.spacingMD))
+                .listRowInsets(EdgeInsets(top: 5, leading: 20, bottom: 5, trailing: 20))
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -173,34 +169,33 @@ private struct ChatRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(chat.displayTitle)
-                        .font(.inter(Theme.fontBody, weight: .semibold))
-                        .foregroundColor(chat.title.isEmpty ? Theme.textSecondary : Theme.parchment)
+                        .font(.inter(17, weight: .semibold))
+                        .foregroundColor(chat.title.isEmpty ? Ember.secondary : Ember.parchment)
                         .lineLimit(1)
                     Text(date)
-                        .font(.inter(Theme.fontXS))
-                        .foregroundColor(Theme.textSecondary)
+                        .font(.inter(15))
+                        .foregroundColor(Ember.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if isActive {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(Theme.gold)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(Ember.amberLight)
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
             .frame(minHeight: 56)
-            .background(Color.white.opacity(0.045))
+            .background(Ember.card)
             .overlay(
-                RoundedRectangle(cornerRadius: Theme.radiusLG)
-                    .stroke(isActive ? Theme.borderGold : Theme.borderGoldDim, lineWidth: isActive ? 1.5 : 1)
+                RoundedRectangle(cornerRadius: 20)
+                    .stroke(isActive ? Ember.amberLight : Ember.border, lineWidth: isActive ? 1.5 : 1)
             )
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radiusLG))
-            .topEdgeHighlight(RoundedRectangle(cornerRadius: Theme.radiusLG))
+            .clipShape(RoundedRectangle(cornerRadius: 20))
         }
         .buttonStyle(ChatRowPressStyle(reduceMotion: reduceMotion))
         .accessibilityElement(children: .combine)
@@ -228,7 +223,7 @@ private struct SkeletonRow: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.radiusLG)
-            .fill(Color.white.opacity(0.05))
+            .fill(Ember.card)
             .frame(height: 56)
             .opacity(dim ? 0.5 : 1)
             .onAppear {

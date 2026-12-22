@@ -2,6 +2,8 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from
 import { createPortal } from 'react-dom';
 import { Spin } from 'antd';
 import { ArrowUpOutlined, CloseOutlined, CheckOutlined, WarningOutlined } from '@ant-design/icons';
+import SourcesToggle, { normalizeSources } from './SourcesToggle.jsx';
+import { splitMarkers, validMarkerSet } from '../lib/askAiMarkers.js';
 import {
   askVerse, verseAskErrorCopy, placeVerseAskOverlay, placeVerseAskColumn,
   MAX_QUESTION_CHARS, COUNTER_FROM,
@@ -20,6 +22,31 @@ const MENU_MARGIN = 8;
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && !!window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// The reply is plain text; [n] becomes a marker pill (dropped when no source n
+// exists). A tap opens the Sources list and highlights row n.
+function AnswerWithMarkers({ answer, sources }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(null);
+  const list = normalizeSources(sources);
+  const parts = splitMarkers(answer, validMarkerSet(list));
+  const pick = (n) => { if (active === n) { setActive(null); return; } setActive(n); setOpen(true); };
+  return (
+    <>
+      <div className="va-answer">
+        {parts.map((p, i) => (p.type === 'text' ? <span key={i}>{p.value}</span> : (
+          <span key={i} className="ai-marker-group">
+            {p.ns.map(n => (
+              <button key={n} type="button" aria-label={`Source ${n}`} aria-pressed={active === n}
+                className={`ai-marker${active === n ? ' ai-marker--on' : ''}`} onClick={() => pick(n)}>{n}</button>
+            ))}
+          </span>
+        )))}
+      </div>
+      <SourcesToggle sources={sources} open={open} onOpenChange={(o) => { setOpen(o); if (!o) setActive(null); }} highlight={active} />
+    </>
+  );
 }
 
 const SparkleIcon = () => (
@@ -95,6 +122,7 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
   const [status, setStatus] = useState('idle'); // idle | loading | done | error
   const [asked, setAsked] = useState('');
   const [answer, setAnswer] = useState('');
+  const [sources, setSources] = useState([]);
   const [errorCopy, setErrorCopy] = useState('');
   const [limited, setLimited] = useState(false); // error is the Ask AI allowance (no Try again)
   const [copied, setCopied] = useState(false);
@@ -172,6 +200,7 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
     abortRef.current = ctl;
     setAsked(q);
     setAnswer('');
+    setSources([]);
     setErrorCopy('');
     setLimited(false);
     setCopied(false);
@@ -179,6 +208,7 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
     try {
       const reply = await askVerse({
         userId, question: q, verseContext: { reference, text: verseText }, signal: ctl.signal,
+        onSources: (list) => { if (!ctl.signal.aborted) setSources(list); },
       });
       if (ctl.signal.aborted) return;
       setAnswer(reply);
@@ -283,7 +313,7 @@ export function VerseAskOverlay({ userId, reference, verseText, verseNum, anchor
           )}
           {status === 'done' && (
             <div className="va-answer-wrap" aria-live="polite">
-              <div className={`va-answer${reduced ? ' va-answer-reduced' : ''}`}>{answer}</div>
+              <div className={reduced ? 'va-answer-reduced' : undefined}><AnswerWithMarkers answer={answer} sources={sources} /></div>
             </div>
           )}
           {status === 'error' && (

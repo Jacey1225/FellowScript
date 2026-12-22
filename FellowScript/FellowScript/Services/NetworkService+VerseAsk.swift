@@ -32,10 +32,19 @@ enum VerseAskError: Error, Equatable {
     case askAiLimit(content: String, used: Int, limit: Int, resetsAt: String?, period: String?)
 }
 
+/// The answer plus the sources behind it (empty for older servers and for
+/// ungrounded replies).
+struct VerseAskReply: Equatable {
+    let text: String
+    var sources: [FSAgentSource] = []
+}
+
 enum VerseAskFrame {
     /// Parses the single reply frame. Throws on error frames, empty content or
     /// anything that is not a JSON object.
-    nonisolated static func parse(_ text: String) throws -> String {
+    nonisolated static func parse(_ text: String) throws -> String { try parseReply(text).text }
+
+    nonisolated static func parseReply(_ text: String) throws -> VerseAskReply {
         guard let data = text.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw VerseAskError.network
@@ -53,7 +62,8 @@ enum VerseAskFrame {
         guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw VerseAskError.network
         }
-        return content
+        let obj2 = obj["sources"] ?? obj["citations"]
+        return VerseAskReply(text: content, sources: FSAgentSource.clean(FSAgentSource.decodeList(obj2)))
     }
 
     /// Request frame sent on the socket.
@@ -67,26 +77,38 @@ enum VerseAskFrame {
 
 protocol VerseAskTransport {
     func askVerse(userId: String, question: String, context: VerseAskContext) async throws -> String
+    /// Answer plus sources. Transports that only know the text get no sources.
+    func askVerseReply(userId: String, question: String, context: VerseAskContext) async throws -> VerseAskReply
+}
+
+extension VerseAskTransport {
+    func askVerseReply(userId: String, question: String, context: VerseAskContext) async throws -> VerseAskReply {
+        VerseAskReply(text: try await askVerse(userId: userId, question: question, context: context))
+    }
 }
 
 extension NetworkService: VerseAskTransport {
     static let verseAskTimeout: TimeInterval = 60
 
     func askVerse(userId: String, question: String, context: VerseAskContext) async throws -> String {
+        try await askVerseReply(userId: userId, question: question, context: context).text
+    }
+
+    func askVerseReply(userId: String, question: String, context: VerseAskContext) async throws -> VerseAskReply {
         let frame = try VerseAskFrame.request(question: question, context: context)
         guard let url = URL(string: "\(wsBase)/ask-ai/ws/\(userId)") else { throw VerseAskError.network }
         let task = URLSession.shared.webSocketTask(with: url)
         task.resume()
         defer { task.cancel(with: .normalClosure, reason: nil) }
         do {
-            return try await withThrowingTaskGroup(of: String.self) { group in
+            return try await withThrowingTaskGroup(of: VerseAskReply.self) { group in
                 group.addTask {
                     try await task.send(.string(frame))
                     switch try await task.receive() {
-                    case .string(let s): return try VerseAskFrame.parse(s)
+                    case .string(let s): return try VerseAskFrame.parseReply(s)
                     case .data(let d):
                         guard let s = String(data: d, encoding: .utf8) else { throw VerseAskError.network }
-                        return try VerseAskFrame.parse(s)
+                        return try VerseAskFrame.parseReply(s)
                     @unknown default: throw VerseAskError.network
                     }
                 }

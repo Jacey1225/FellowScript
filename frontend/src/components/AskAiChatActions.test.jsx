@@ -149,6 +149,7 @@ describe('header popover', { timeout: 20_000 }, () => {
     render(<AgentChatSwitcher chatUi={chatUi} agentName="Ask AI" />);
     openList();
     await chooseAction('Psalm 23', 'Rename');
+    await screen.findByLabelText('Chat name'); // dialog opens after the row menu has finished closing
     const trigger = screen.getByRole('button', { name: 'Your AI chats', hidden: true });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     fireEvent.change(field(), { target: { value: 'Shepherd' } });

@@ -16,6 +16,17 @@ struct RawAgentMsg: Decodable {
     let content:   String
     let title:     String?   // "user" or "assistant"
     let timestamp: String?
+    let sources:   [FSAgentSource]?
+
+    private enum CodingKeys: String, CodingKey { case content, title, timestamp, sources }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        content   = try c.decode(String.self, forKey: .content)
+        title     = try? c.decode(String.self, forKey: .title)
+        timestamp = try? c.decode(String.self, forKey: .timestamp)
+        // A bad sources value must never cost the user the message itself.
+        sources   = try? c.decode([FSAgentSource].self, forKey: .sources)
+    }
 }
 
 struct RawMsg: Decodable {

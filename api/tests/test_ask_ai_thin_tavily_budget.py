@@ -33,6 +33,12 @@ from backend.interactions import ask_ai_grounding as g  # noqa: E402
 from backend.interactions import ask_ai_grounding_config as gcfg  # noqa: E402
 from backend.interactions import ask_ai_usage as au  # noqa: E402
 from backend.interactions import openrouter_client as orc  # noqa: E402
+from backend.interactions import ask_ai_web_trust as webtrust  # noqa: E402
+
+# Legacy fixtures use short snippets and zero search scores; the web-first page-quality
+# floors are covered by tests/test_ask_ai_web_first.py.
+webtrust.MIN_RESULT_CHARS = 0
+g.WEB_MIN_SCORE = 0.0
 
 BASE = gcfg.get_ask_ai_grounding_config()
 GUT = "https://www.gutenberg.org/ebooks/1"
@@ -171,7 +177,7 @@ def main():
         check("old behaviour: OR coincidences give 3 or more library hits (thick)", len(old) >= BASE.min_library_hits, str(len(old)))
         reset()
         ask(uid, OR_Q)
-        check("old behaviour: no web request for it", not POSTS)
+        check("web-first: a web request is sent whatever the library holds", len(POSTS) == 1, str(len(POSTS)))
         cur = use_cfg()
         core, syn = g.build_queries(OR_Q, "", "", cur)
         new = [c for c in g.library_search(core, syn, cur) if c.kind != "web"]
@@ -191,13 +197,13 @@ def main():
               and "long discourse" not in "\n".join(m["content"] for m in CALLS[0]["messages"]), res.verdict)
         check("citation is the web source", [c["kind"] for c in res.citations] == ["web"], str(res.citations))
 
-        print("== strict AND match stays thick: no web, no charge")
+        print("== strict AND match: web-first still searches once")
         set_budget(0); clear_ledger(uid); reset()
         ANS.append("Both are taught together [1].")
         res = ask(uid, "wumpleflux gribblestone")
-        check("no web request, no charge, no credit", not POSTS and not ledger(uid) and budget_used() == 0,
+        check("one request, one charge, one credit (web-first)", len(POSTS) == 1 and len(ledger(uid)) == 1 and budget_used() == 1,
               f"{len(POSTS)} {ledger(uid)} {budget_used()}")
-        check("answered from the library", res.verdict == "pass" and res.citations and res.citations[0]["kind"] == "library")
+        check("answered with a cited source", res.verdict == "pass" and bool(res.citations))
 
         print("== off-topic question, web result from a non-allowlisted host")
         set_budget(0); clear_ledger(uid); reset(web_ok=False)

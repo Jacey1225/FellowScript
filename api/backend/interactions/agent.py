@@ -1407,6 +1407,8 @@ class AgentManager(DBManager):
         # caller via AgentChatStore.
         if msg.chat_id:
             row["chat_id"] = msg.chat_id
+        if msg.sources:
+            row["sources"] = json.dumps(msg.sources)
         if not self.insertion(self.msg_table, row):
             raise SaveFailedError()
 
@@ -1744,7 +1746,7 @@ class AgentManager(DBManager):
                         "timestamp": str(datetime.now()),
                     }
                     if verse_grounded is not None:
-                        verse_frame["citations"] = verse_grounded.citations
+                        verse_frame["sources"] = verse_grounded.citations
                         verse_frame["fallback"] = verse_grounded.fallback
                     await ws.send_json(verse_frame)
                     continue
@@ -1821,7 +1823,8 @@ class AgentManager(DBManager):
                 assistant_ts = datetime.now()
                 if not self._save_chat_turn(store, AgentMessages(
                     chat_id=msg_chat, agent_id=agent_id, user_id=self.user_id,
-                    content=response_text, title="assistant", timestamp=assistant_ts
+                    content=response_text, title="assistant", timestamp=assistant_ts,
+                    sources=(grounded.citations if grounded is not None else None),
                 )):
                     # Deleted while the model was replying: drop the reply.
                     await ws.send_json(_chat_gone_frame(agent_id, frame_chat))
@@ -1839,7 +1842,7 @@ class AgentManager(DBManager):
                     "timestamp": str(assistant_ts),
                 }
                 if grounded is not None:
-                    frame["citations"] = grounded.citations
+                    frame["sources"] = grounded.citations
                     frame["fallback"] = grounded.fallback
                 await ws.send_json(frame)
 

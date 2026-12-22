@@ -10,7 +10,7 @@ import {
 // Rename and delete for one Ask AI chat, shared by the contacts list and the
 // thread-header popover. Titles are only ever rendered as plain text.
 
-const MODAL_WIDTH = 'min(420px, calc(100vw - 32px))';
+const MODAL_WIDTH = 'min(400px, calc(100vw - 32px))';
 
 export function AskAiChatMenu({ chat, open, onOpenChange, onRename, onDelete, buttonRef }) {
   const items = [
@@ -24,12 +24,12 @@ export function AskAiChatMenu({ chat, open, onOpenChange, onRename, onDelete, bu
     else onDelete(chat);
   };
   return (
-    <Dropdown menu={{ items, onClick }} trigger={['click']} placement="bottomRight"
+    <Dropdown menu={{ items, onClick }} trigger={['click']} placement="bottomRight" overlayClassName="ai-menu"
       {...(open === undefined ? {} : { open, onOpenChange })}>
       <Button ref={buttonRef} type="text" icon={<MoreOutlined />} className="askai-chat-menu-btn"
         aria-label={`Options for ${chatDisplayTitle(chat)}`} aria-haspopup="menu"
         onClick={e => e.stopPropagation()}
-        style={{ minWidth: 44, width: 44, height: 44, flexShrink: 0, color: 'rgba(255,198,26,0.65)' }} />
+        style={{ minWidth: 32, width: 32, height: 32, margin: '0 8px 0 0', flexShrink: 0, color: 'var(--ai-gold-light)' }} />
     </Dropdown>
   );
 }
@@ -92,7 +92,7 @@ export function RenameChatModal({ chat, onSubmit, onClose }) {
 
   return (
     <ConfigProvider theme={formTheme}>
-      <Modal open centered destroyOnHidden width={MODAL_WIDTH} title="Rename chat"
+      <Modal open centered destroyOnHidden width={MODAL_WIDTH} title="Rename chat" rootClassName="ai-modal"
         okText="Save" cancelText="Cancel" onOk={save} onCancel={cancel} focusTriggerAfterClose={false}
         okButtonProps={{ loading: busy, disabled: invalid }} cancelButtonProps={{ disabled: busy }}
         closable={!busy} keyboard={!busy} maskClosable={!busy}>
@@ -135,7 +135,7 @@ export function DeleteChatModal({ chat, onSubmit, onClose }) {
 
   return (
     <ConfigProvider theme={formTheme}>
-      <Modal open centered destroyOnHidden width={MODAL_WIDTH} title="Delete this chat?"
+      <Modal open centered destroyOnHidden width={MODAL_WIDTH} title="Delete this chat?" rootClassName="ai-modal"
         onCancel={cancel} focusTriggerAfterClose={false} closable={!busy} keyboard={!busy} maskClosable={!busy}
         footer={[
           <Button key="cancel" ref={cancelRef} onClick={cancel} disabled={busy}>Cancel</Button>,

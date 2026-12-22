@@ -56,6 +56,8 @@ final class VerseAskViewModel: ObservableObject {
     @Published var draft = ""
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var copied = false
+    /// Sources behind the current answer (empty when ungrounded).
+    @Published private(set) var sources: [FSAgentSource] = []
     /// The last failure was the free Ask AI allowance: Try again would only
     /// fail again, so the overlay hides it (the upgrade prompt opens instead).
     @Published private(set) var blockedByAllowance = false
@@ -104,13 +106,15 @@ final class VerseAskViewModel: ObservableObject {
         generation += 1
         let gen = generation
         phase = .loading(question: question)
+        sources = []
         blockedByAllowance = false
         task = Task { [weak self] in
             guard let self else { return }
             do {
-                let reply = try await self.transport.askVerse(userId: self.userId, question: question, context: self.context)
+                let reply = try await self.transport.askVerseReply(userId: self.userId, question: question, context: self.context)
                 guard gen == self.generation, !Task.isCancelled else { return }
-                self.phase = .answer(question: question, text: reply)
+                self.sources = reply.sources
+                self.phase = .answer(question: question, text: reply.text)
             } catch is CancellationError {
                 return
             } catch {

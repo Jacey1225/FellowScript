@@ -708,7 +708,7 @@ struct MarkdownBodyView: View {
 
 // ── Markdown parser ────────────────────────────────────────────────────────────
 
-private enum MDBlock {
+enum MDBlock {
     case paragraph([MDSpan])
     case heading(Int, [MDSpan])
     case bullet([MDSpan])
@@ -718,7 +718,7 @@ private enum MDBlock {
     case rule
 }
 
-private enum MDSpan {
+enum MDSpan {
     case plain(String)
     case bold(String)
     case italic(String)
@@ -726,7 +726,7 @@ private enum MDSpan {
     case code(String)
 }
 
-private func parseBlocks(_ text: String) -> [MDBlock] {
+func parseBlocks(_ text: String) -> [MDBlock] {
     var blocks: [MDBlock] = []
     var codeBuffer: [String] = []
     var inCode = false
@@ -796,7 +796,7 @@ private func parseBlocks(_ text: String) -> [MDBlock] {
 }
 
 /// Tokenise inline Markdown: ***bold italic***, **bold**, *italic*, `code`
-private func parseInline(_ text: String) -> [MDSpan] {
+func parseInline(_ text: String) -> [MDSpan] {
     var spans: [MDSpan] = []
     var rest = text[text.startIndex...]
 

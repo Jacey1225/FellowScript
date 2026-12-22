@@ -179,7 +179,7 @@ struct ChatRootView: View {
         // (ContentView); the sheet would otherwise stay up over the Chat tab and
         // hide the result, so close it when a Bible navigation is requested.
         .onChange(of: appState.pendingBibleNav) { _, target in
-            if target != nil { activeContact = nil }
+            if target != nil { activeContact = nil; activeAgent = nil }
         }
         .sheet(item: $activeAgent) { agent in
             AgentChatView(agent: agent)
@@ -941,32 +941,33 @@ struct ChatRootView: View {
     private var askAiList: some View {
         VStack(spacing: 0) {
             if vm.askAiRefreshFailed {
-                HStack {
-                    Text(vm.askAiChats.isEmpty ? "Couldn't load your chats." : "Couldn't refresh. Showing saved chats.")
-                        .font(.inter(Theme.fontSM))
-                        .foregroundColor(Theme.textSecondary)
-                    Spacer()
-                    Button("Retry") {
-                        Task { await vm.refresh(service: appState.service, userId: appState.currentUser?.user_id ?? "") }
-                    }
-                    .font(.inter(Theme.fontSM))
-                    .foregroundColor(Theme.gold)
-                    .frame(minWidth: 44, minHeight: 44)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, Theme.spacingSM)
+                EmberBanner(text: vm.askAiChats.isEmpty ? "Couldn\u{2019}t load your chats." : "Couldn\u{2019}t refresh this chat list. Showing the saved copy.",
+                            kind: .error, actionTitle: "Retry",
+                            action: { let uid = appState.currentUser?.user_id ?? ""; Task { await vm.refresh(service: appState.service, userId: uid) } })
+                    .padding(.horizontal, 20)
+                    .padding(.top, Theme.spacingSM)
             }
             if vm.askAiChats.isEmpty {
                 if vm.askAiRefreshFailed {
                     Spacer()
                 } else {
-                    VStack(spacing: Theme.spacingMD) {
-                        emptyState(icon: "brain", message: "No AI chats yet.", hint: "")
+                    VStack(spacing: 12) {
+                        Spacer()
+                        ZStack {
+                            RadialGradient(colors: [Ember.amberLight.opacity(0.28), .clear],
+                                           center: .center, startRadius: 0, endRadius: 85)
+                                .frame(width: 170, height: 170)
+                            AskAiAvatar(size: 96)
+                        }
+                        Text("No chats yet").font(.inter(26, weight: .semibold)).foregroundColor(Ember.parchment)
+                        Text("Start one and it will show up here.").font(.inter(16)).foregroundColor(Ember.secondary)
                         Button("Start a chat") { startNewAskAiChat() }
-                            .font(.inter(Theme.fontBody, weight: .bold))
-                            .foregroundColor(Theme.gold)
-                            .frame(minHeight: 44)
+                            .buttonStyle(EmberPrimaryButtonStyle())
+                            .padding(.top, 8)
+                        Spacer()
+                        Spacer(minLength: 90)
                     }
+                    .frame(maxWidth: .infinity)
                 }
             } else if filteredAskAiChats.isEmpty {
                 noMatchesState
@@ -1763,33 +1764,26 @@ struct AskAiChatRow: View {
     let chat: FSAgentChat
 
     var body: some View {
-        HStack(spacing: 13) {
-            Circle()
-                .fill(LinearGradient(colors: [Color(hex: "#EDAB3C").opacity(0.28), Color(hex: "#B8761D").opacity(0.16)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 48, height: 48)
-                .overlay(Circle().stroke(Theme.gold.opacity(0.5), lineWidth: 1))
-                .overlay(Image(systemName: "brain").foregroundColor(Theme.goldLight))
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(chat.displayTitle)
-                    .font(.system(size: 15.5, weight: .heavy))
-                    .foregroundColor(Theme.parchment)
-                    .lineLimit(1)
-                let when = AgentChatDateLabel.label(chat.lastMessageAt ?? chat.createdAt)
-                if !when.isEmpty {
-                    Text(when)
-                        .font(.system(size: 12))
-                        .foregroundColor(Theme.textSecondary)
-                }
+        // Redesign: title and date only, no leading icon, opaque card.
+        VStack(alignment: .leading, spacing: 2) {
+            Text(chat.displayTitle)
+                .font(.inter(17, weight: .semibold))
+                .foregroundColor(Ember.parchment)
+                .lineLimit(1)
+            let when = AgentChatDateLabel.label(chat.lastMessageAt ?? chat.createdAt)
+            if !when.isEmpty {
+                Text(when)
+                    .font(.inter(15))
+                    .foregroundColor(Ember.secondary)
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
         .frame(minHeight: 44)
-        .glassCard(cornerRadius: 20)
+        .background(Ember.card)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Ember.border, lineWidth: 1))
     }
 }
 

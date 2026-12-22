@@ -42,7 +42,8 @@ final class SharedVerseNavTargetTests: XCTestCase {
 
     func test_source_chatRoot_dismissesThreadSheetOnBibleNav() throws {
         let s = try readSource("FellowScript/Chat/ChatRootView.swift")
-        XCTAssertTrue(s.contains("if target != nil { activeContact = nil }"),
+        // Ask AI redesign: an open Ask AI chat sheet closes too, so the Bible tab is visible.
+        XCTAssertTrue(s.contains("if target != nil { activeContact = nil; activeAgent = nil }"),
                       "regression: thread sheet stayed over Chat tab, hiding the Bible tab switch")
     }
 

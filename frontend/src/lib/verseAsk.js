@@ -94,7 +94,7 @@ export function verseAskErrorCopy(err) {
 // One-shot ask. Resolves with the reply text; rejects VerseAskError (or an
 // AbortError when `signal` aborts). The reply is plain text: render it as a
 // text node only, never HTML.
-export function askVerse({ userId, question, verseContext, signal }) {
+export function askVerse({ userId, question, verseContext, signal, onSources }) {
   return new Promise((resolve, reject) => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       reject(new VerseAskError('offline'));
@@ -127,7 +127,10 @@ export function askVerse({ userId, question, verseContext, signal }) {
       const limit = askAiLimitFromFrame(data);
       if (limit) finish(reject, new VerseAskError('limit', data.content, limit));
       else if (data.role === 'error') finish(reject, new VerseAskError('server', data.content));
-      else if (typeof data.content === 'string' && data.content.trim()) finish(resolve, data.content);
+      else if (typeof data.content === 'string' && data.content.trim()) {
+        if (typeof onSources === 'function' && Array.isArray(data.sources)) onSources(data.sources);
+        finish(resolve, data.content);
+      }
       else finish(reject, new VerseAskError('network'));
     };
     ws.onerror = () => finish(reject, new VerseAskError('network'));

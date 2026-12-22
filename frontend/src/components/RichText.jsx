@@ -16,6 +16,9 @@ import React, { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import LinkifiedText from './LinkifiedText.jsx';
 import { isSafeHttpUrl } from '../lib/linkify.js';
+import { splitMarkers } from '../lib/askAiMarkers.js';
+import { BookIcon, ChevronRight } from './askAiIcons.jsx';
+import '../styles/askai-ember.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -177,7 +180,15 @@ export function parseScriptureRefs(text) {
 
 // ── Scripture chip ────────────────────────────────────────────────────────────
 
-function ScriptureChip({ value, book, chapter, verse, onNavigate }) {
+function ScriptureChip({ value, book, chapter, verse, onNavigate, ember }) {
+  if (ember) {
+    return (
+      <button type="button" className="ai-verse-chip" aria-label={`Open ${value} in the Bible`}
+        onClick={() => onNavigate && onNavigate(book, chapter, parseInt(verse, 10))}>
+        <BookIcon />{value}
+      </button>
+    );
+  }
   return (
     <button
       onClick={() => onNavigate && onNavigate(book, chapter, parseInt(verse, 10))}
@@ -376,7 +387,54 @@ function headingStyle(size) {
  *  - AI responses  → themed ReactMarkdown with scripture-reference chips
  *  - User messages → pre-wrap plain text
  */
-export function AgentMessage({ text, isMine, onNavigate }) {
+// Plain text of a hast node (react-markdown passes `node` to overrides).
+function hastText(node) {
+  if (!node) return '';
+  if (node.type === 'text') return node.value || '';
+  return (node.children || []).map(hastText).join('');
+}
+
+const BLOCK_REF_RE = new RegExp(`^\\s*[*_"\u201C]*(${SCRIPTURE_RE.source})[*_]*\\s*`);
+
+/**
+ * Scripture block, layout B (build spec §4): reference header with "Open", then
+ * the verse in Source Serif 4. A blockquote that opens with a reference becomes
+ * a block; any other blockquote stays a plain quote. Plain text only.
+ */
+export function ScriptureBlock({ refText, book, chapter, verse, body, onNavigate }) {
+  const open = () => onNavigate && onNavigate(book, chapter, parseInt(verse, 10));
+  return (
+    <div className="ai-scripture" data-testid="ai-scripture">
+      <button type="button" className="ai-scripture-head" aria-label={`Open ${refText} in the Bible`} onClick={open}>
+        <BookIcon />
+        <span className="ai-scripture-ref">{refText}</span>
+        <span className="ai-scripture-open">Open<ChevronRight /></span>
+      </button>
+      <blockquote className="ai-scripture-body"><p>{body}</p></blockquote>
+    </div>
+  );
+}
+
+function parseBlockquote(node) {
+  const text = hastText(node).replace(/\s+/g, ' ').trim();
+  const m = BLOCK_REF_RE.exec(text);
+  if (!m) return null;
+  SCRIPTURE_RE.lastIndex = 0;
+  const ref = SCRIPTURE_RE.exec(m[1]);
+  if (!ref) return null;
+  const body = text.slice(m[0].length).replace(/^[\u2014\u2013\-:\s]+/, '').trim();
+  if (!body) return null;
+  return { refText: ref[0], book: ref[1], chapter: parseInt(ref[2], 10), verse: ref[3], body };
+}
+
+/**
+ * Render an agent chat message.
+ *  - AI responses  -> themed ReactMarkdown with scripture-reference chips
+ *  - User messages -> pre-wrap plain text
+ * `ember` (Ask AI redesign) turns on verse chips, scripture blocks and, with
+ * `markers` ({ valid:Set, ready, active, onPick }), the [n] citation pills.
+ */
+export function AgentMessage({ text, isMine, onNavigate, ember = false, markers }) {
   if (isMine) {
     return (
       <span style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7 }}>
@@ -385,22 +443,26 @@ export function AgentMessage({ text, isMine, onNavigate }) {
     );
   }
 
+  const inline = (children) => injectInline(children, onNavigate, ember, markers);
   return (
     <div className="fs-agent-markdown">
       <ReactMarkdown
         components={{
           ...MD_COMPONENTS,
-          // Override paragraph to scan for scripture refs
           p: ({ children }) => (
-            <p style={{ margin: '0 0 0.6em', lineHeight: 1.75 }}>
-              {injectScripture(children, onNavigate)}
-            </p>
+            <p style={{ margin: '0 0 0.6em', lineHeight: ember ? '26px' : 1.75 }}>{inline(children)}</p>
           ),
           li: ({ children }) => (
-            <li style={{ marginBottom: '0.25em', lineHeight: 1.65 }}>
-              {injectScripture(children, onNavigate)}
-            </li>
+            <li style={{ marginBottom: '0.25em', lineHeight: ember ? '26px' : 1.65 }}>{inline(children)}</li>
           ),
+          ...(ember ? {
+            blockquote: ({ node, children }) => {
+              const parsed = parseBlockquote(node);
+              return parsed
+                ? <ScriptureBlock {...parsed} onNavigate={onNavigate} />
+                : <blockquote className="ai-scripture-body" style={{ margin: '0.5em 0', fontStyle: 'normal' }}>{children}</blockquote>;
+            },
+          } : {}),
         }}
       >
         {text}
@@ -409,21 +471,44 @@ export function AgentMessage({ text, isMine, onNavigate }) {
   );
 }
 
-/**
- * Walk ReactMarkdown's children tree and replace scripture references in any
- * plain string leaf with <ScriptureChip>s.
- */
-function injectScripture(children, onNavigate) {
-  if (!onNavigate) return children;
+function MarkerGroup({ ns, markers }) {
+  const { ready = true, active = null, onPick } = markers;
+  return (
+    <span className="ai-marker-group">
+      {ns.map(n => (
+        <button key={n} type="button" disabled={!ready}
+          className={`ai-marker${!ready ? ' ai-marker--dim' : ''}${active === n ? ' ai-marker--on' : ''}`}
+          aria-label={`Source ${n}`} aria-pressed={active === n}
+          onClick={() => onPick?.(n)}>
+          {n}
+        </button>
+      ))}
+    </span>
+  );
+}
 
+/**
+ * Walk ReactMarkdown's children tree and, in every plain string leaf, replace
+ * [n] markers (Ask AI only) and scripture references with their components.
+ */
+function injectInline(children, onNavigate, ember, markers) {
+  if (!onNavigate && !markers) return children;
   return React.Children.map(children, child => {
     if (typeof child !== 'string') return child;
-    const segs = parseScriptureRefs(child);
-    if (segs.length === 1 && segs[0].type === 'text') return child;
-    return segs.map((seg, i) =>
-      seg.type === 'scripture'
-        ? <ScriptureChip key={i} {...seg} onNavigate={onNavigate} />
-        : <span key={i}>{seg.value}</span>
-    );
+    const parts = markers ? splitMarkers(child, markers.valid) : [{ type: 'text', value: child }];
+    const out = [];
+    parts.forEach((part, pi) => {
+      if (part.type === 'markers') {
+        out.push(<MarkerGroup key={`m${pi}`} ns={part.ns} markers={markers} />);
+        return;
+      }
+      const segs = onNavigate ? parseScriptureRefs(part.value) : [{ type: 'text', value: part.value }];
+      segs.forEach((seg, i) => out.push(
+        seg.type === 'scripture'
+          ? <ScriptureChip key={`${pi}-${i}`} {...seg} ember={ember} onNavigate={onNavigate} />
+          : <span key={`${pi}-${i}`}>{seg.value}</span>
+      ));
+    });
+    return out;
   });
 }

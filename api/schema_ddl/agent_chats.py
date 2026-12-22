@@ -27,6 +27,9 @@ def apply(cur) -> None:
         "ALTER TABLE agent_messages ADD COLUMN IF NOT EXISTS "
         "chat_id UUID REFERENCES agent_chats(_id) ON DELETE CASCADE"
     )
+    # Ask AI trusted sources: the structured source list of a grounded answer
+    # (title, domain, url, tradition). NULL for every other message.
+    cur.execute("ALTER TABLE agent_messages ADD COLUMN IF NOT EXISTS sources JSONB")
     cur.execute(
         "CREATE INDEX IF NOT EXISTS idx_agent_messages_chat "
         "ON agent_messages (chat_id, timestamp)"

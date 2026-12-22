@@ -70,6 +70,8 @@ struct VerseAskOverlay: View {
     @State private var pillHeight: CGFloat = 44
     @State private var panelHeight: CGFloat = 0
     @State private var baselineHost: CGRect?
+    @State private var sourcesOpen = false
+    @State private var sourceHighlight: Int?
 
     private var fade: Animation { reduceMotion ? .linear(duration: 0.12) : .easeOut(duration: 0.18) }
 
@@ -267,13 +269,29 @@ struct VerseAskOverlay: View {
                 HStack(alignment: .top, spacing: Theme.spacingSM) {
                     Rectangle().fill(Theme.goldDim).frame(width: 2)
                         .accessibilityHidden(true)
-                    // Plain text only: the reply is never parsed as markup.
-                    Text(verbatim: text)
-                        .font(.interScaled(Theme.fontBody))
-                        .lineSpacing(4)
-                        .foregroundColor(Theme.textPrimary)
-                        .textSelection(.enabled)
+                    if vm.sources.isEmpty {
+                        // Plain text only: an ungrounded reply is never parsed as markup.
+                        Text(verbatim: text)
+                            .font(.interScaled(Theme.fontBody))
+                            .lineSpacing(4)
+                            .foregroundColor(Theme.textPrimary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        // Grounded reply: [n] marker pills and a Sources button.
+                        VStack(alignment: .leading, spacing: 6) {
+                            AskAiReplyBody(text: text, sources: vm.sources, isFinal: true,
+                                           selected: sourceHighlight,
+                                           onMarker: { n in
+                                               sourceHighlight = AskAiReply.nextHighlight(current: sourceHighlight, tapped: n)
+                                               if sourceHighlight != nil { sourcesOpen = true }
+                                           },
+                                           detectChips: false)
+                            AgentSourcesDisclosure(sources: vm.sources, expanded: $sourcesOpen, highlighted: $sourceHighlight)
+                                .padding(.top, 4)
+                        }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .transition(.opacity)

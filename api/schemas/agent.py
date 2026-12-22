@@ -45,3 +45,4 @@ class AgentMessages(BaseModel):
     timestamp: datetime = Field(default=datetime.now())
     user_id: str
     content: str = Field(default="")
+    sources: Optional[list] = None

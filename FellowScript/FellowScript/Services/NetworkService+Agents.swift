@@ -73,7 +73,7 @@ extension NetworkService {
         guard let dict = decode([String: RawAgentMsg].self, from: data) else { return [] }
         return dict.map { key, m in
             FSAgentMessage(id: key, text: m.content, mine: m.title == "user",
-                           timestamp: m.timestamp ?? "")
+                           timestamp: m.timestamp ?? "", sources: FSAgentSource.clean(m.sources))
         }.sorted { $0.timestamp < $1.timestamp }
     }
 
@@ -119,7 +119,8 @@ extension NetworkService {
             throw AppError.networkError("Could not read this chat.")
         }
         return dict.map { key, m in
-            FSAgentMessage(id: key, text: m.content, mine: m.title == "user", timestamp: m.timestamp ?? "")
+            FSAgentMessage(id: key, text: m.content, mine: m.title == "user", timestamp: m.timestamp ?? "",
+                           sources: FSAgentSource.clean(m.sources))
         }.sorted { $0.timestamp < $1.timestamp }
     }
 

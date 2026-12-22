@@ -530,7 +530,8 @@ final class AgentChatViewModel: ObservableObject {
             id:        UUID().uuidString,
             text:      content,
             mine:      false,
-            timestamp: (json["timestamp"] as? String) ?? ISO8601DateFormatter().string(from: Date())
+            timestamp: (json["timestamp"] as? String) ?? ISO8601DateFormatter().string(from: Date()),
+            sources:   FSAgentSource.clean(FSAgentSource.decodeList(json["sources"]))
         )
         handleReply(reply, frameChat: frameChat)
     }
@@ -780,57 +781,11 @@ struct AgentChatView: View {
     private var content: some View {
         ZStack {
             if !embedded {
-                Theme.bgPage.ignoresSafeArea()
-
-                // Warm bloom ground — identical values to ChatThreadView.swift/
-                // ChatRootView.swift/NotesListView.swift/NoteEditorView.swift, so
-                // this screen shares the same ambient background treatment.
-                RadialGradient(colors: [Color(hex: "#D4922A").opacity(0.20), .clear],
-                               center: UnitPoint(x: 0.12, y: 0.16), startRadius: 10, endRadius: 380)
-                    .ignoresSafeArea()
-                RadialGradient(colors: [Color(hex: "#B8761D").opacity(0.12), .clear],
-                               center: UnitPoint(x: 0.92, y: 0.60), startRadius: 10, endRadius: 340)
-                    .ignoresSafeArea()
+                Ember.ground
             }
 
             VStack(spacing: 0) {
                 header
-
-                // ── Reconnecting banner (dropped-socket lifecycle state) ───
-                if vm.sessionEnded {
-                    sessionEndedBanner
-                } else if !vm.isConnected {
-                    HStack(spacing: 6) {
-                        ProgressView().tint(Theme.gold).scaleEffect(0.75)
-                        Text("Reconnecting…")
-                            .font(.system(size: Theme.fontXS))
-                            .foregroundColor(Theme.textGoldMuted)
-                    }
-                    .padding(.horizontal, Theme.spacingSM)
-                    .padding(.vertical, 6)
-                    .background(Color.white.opacity(0.045))
-                    .overlay(Capsule().stroke(Theme.borderGoldFaint, lineWidth: 1))
-                    .clipShape(Capsule())
-                    .topEdgeHighlight(Capsule())
-                    .padding(.horizontal, Theme.spacingSM)
-                    .padding(.top, Theme.spacingXS)
-                    .accessibilityLabel("Reconnecting to agent")
-                }
-
-                // The open chat is gone and the list could not be refreshed.
-                if vm.isSendBlocked && vm.chatsError != nil {
-                    HStack {
-                        Text("Couldn't refresh. Showing saved chats.")
-                            .font(.inter(Theme.fontSM))
-                            .foregroundColor(Theme.textSecondary)
-                        Spacer()
-                        Button("Retry") { Task { await vm.loadChats() } }
-                            .font(.inter(Theme.fontSM))
-                            .foregroundColor(Theme.gold)
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
-                    .padding(.horizontal, Theme.spacingMD)
-                }
 
                 // ── Message list ──────────────────────────────────────────
                 ScrollViewReader { proxy in
@@ -853,18 +808,17 @@ struct AgentChatView: View {
                             }
 
                             if vm.isThinking {
-                                HStack(spacing: Theme.spacingSM) {
-                                    TypingIndicator()
-                                    Spacer()
-                                }
-                                .padding(.leading, Theme.spacingMD)
-                                .id("thinking")
+                                TypingIndicator()
+                                    .id("thinking")
                             }
                             Color.clear.frame(height: 1).id(Self.bottomSentinelId)
                         }
-                        .padding(.horizontal, Theme.spacingMD)
+                        .padding(.horizontal, 20)
                         .padding(.vertical, Theme.spacingSM)
                     }
+                    .environment(\.askAiScrollTo, { id in
+                        withMotionAwareAnimation(.easeInOut(duration: 0.2), reduceMotion: reduceMotion) { proxy.scrollTo(id, anchor: .center) }
+                    })
                     .onScrollPhaseChange { _, phase in
                         userScrolling = (phase == .tracking || phase == .interacting || phase == .decelerating)
                     }
@@ -934,7 +888,7 @@ struct AgentChatView: View {
             .dismissesKeyboardOnScrollAndTap()
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // No chat, no composer: "Start a chat" is the way in.
-                if !vm.hasNoChats { composer }
+                if !vm.hasNoChats { VStack(spacing: 8) { noticeBanner; composer } }
             }
         }
         .preferredColorScheme(.dark)
@@ -992,6 +946,8 @@ struct AgentChatView: View {
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .presentationBackground(Ember.panel)
+            .presentationCornerRadius(32)
         }
     }
 
@@ -1000,29 +956,22 @@ struct AgentChatView: View {
     // header rather than the regular chat's three-element one. Mirrors
     // ChatThreadView.header's exact visual language otherwise. ──────────────
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             if let onBack {
                 // iPad workspace: hosted inline, so back returns to the agent picker.
-                RoundIconButton(systemIcon: "chevron.left") { onBack() }
+                EmberRingButton(systemIcon: "chevron.left") { onBack() }
                     .accessibilityLabel("Go back")
             } else {
-                RoundIconButton(systemIcon: "chevron.left") { dismiss() }
+                EmberRingButton(systemIcon: "chevron.left") { dismiss() }
                     .accessibilityLabel("Go back")
             }
 
             HStack(spacing: 12) {
-                ZStack {
-                    Circle().fill(Theme.gold.opacity(0.18))
-                    Circle().stroke(Theme.borderGoldDim, lineWidth: 1)
-                    Text(String(agent.displayLabel.prefix(1)).uppercased())
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(Theme.gold)
-                }
-                .frame(width: 38, height: 38)
+                AskAiAvatar(size: 44)
 
                 Text(agent.displayLabel)
-                    .font(.system(size: Theme.fontHeading, weight: .bold))
-                    .foregroundColor(Theme.parchment)
+                    .font(.inter(22, weight: .semibold))
+                    .foregroundColor(Ember.parchment)
                     .lineLimit(1)
                     .layoutPriority(-1)
             }
@@ -1031,92 +980,114 @@ struct AgentChatView: View {
 
             Spacer(minLength: 8)
 
-            // Multi-chat controls (flag `agent_chats`): Chats list, then New
-            // chat on the thumb-reachable trailing edge.
+            // Multi-chat controls (flag `agent_chats`): Chats list, then New chat.
             if vm.chatsEnabled {
                 HStack(spacing: 8) {
-                    RoundIconButton(systemIcon: "bubble.left.and.bubble.right") {
+                    EmberRingButton(systemIcon: "bubble.left.and.bubble.right") {
                         if embedded, let onShowChats { onShowChats(); return }
                         showChatsSheet = true
                         if vm.chatsError != nil { Task { await vm.loadChats() } }
                     }
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
                     .accessibilityLabel(agent.isAskAi ? "Your AI chats" : "Chats with \(agent.displayLabel)")
                     .accessibilityHint("Opens list of your chats")
 
-                    RoundIconButton(systemIcon: "square.and.pencil") {
+                    EmberRingButton(systemIcon: "square.and.pencil") {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         Task { await vm.createChat() }
                     }
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
                     .opacity(vm.isCreatingChat ? 0.45 : 1)
                     .disabled(vm.isCreatingChat)
                     .accessibilityLabel(agent.isAskAi ? "New AI chat" : "New chat with \(agent.displayLabel)")
                 }
             }
         }
-        .padding(.horizontal, Theme.spacingMD)
+        .padding(.horizontal, 20)
         .padding(.top, Theme.spacingSM)
         .padding(.bottom, Theme.spacingSM)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Theme.borderGoldFaint).frame(height: 1)
+            Rectangle().fill(Ember.border).frame(height: 1)
+        }
+    }
+
+    /// One banner component for every notice, directly above the composer.
+    @ViewBuilder
+    private var noticeBanner: some View {
+        if vm.sessionEnded {
+            EmberBanner(text: "Your session ended. Sign in again to keep chatting.", kind: .error,
+                        actionTitle: "Sign in", action: { appState.signOut() })
+                .padding(.horizontal, 20)
+        } else if vm.isSendBlocked && vm.chatsError != nil {
+            EmberBanner(text: "Couldn\u{2019}t refresh this chat. Showing the saved copy.", kind: .error,
+                        actionTitle: "Retry", action: { Task { await vm.loadChats() } })
+                .padding(.horizontal, 20)
+        } else if !vm.isConnected {
+            EmberBanner(text: "Reconnecting\u{2026}", showsSpinner: true)
+                .padding(.horizontal, 20)
+                .accessibilityLabel("Reconnecting to agent")
         }
     }
 
     // Ask AI with no chats at all (new user, or the last one deleted).
     private var noChatsState: some View {
-        VStack(spacing: Theme.spacingMD) {
-            Image(systemName: "brain")
-                .font(.system(size: 40, weight: .light))
-                .foregroundColor(Theme.gold.opacity(0.30))
-                .accessibilityHidden(true)
-            Text("No AI chats yet.")
-                .font(.inter(Theme.fontSM))
-                .foregroundColor(Theme.textSecondary)
+        VStack(spacing: 12) {
+            emberHero(size: 96)
+            Text("No chats yet")
+                .font(.inter(26, weight: .semibold))
+                .foregroundColor(Ember.parchment)
+            Text("Start one and it will show up here.")
+                .font(.inter(16))
+                .foregroundColor(Ember.secondary)
+                .multilineTextAlignment(.center)
             Button("Start a chat") { Task { await vm.createChat() } }
-                .font(.inter(Theme.fontBody, weight: .bold))
-                .foregroundColor(Theme.gold)
-                .frame(minWidth: 44, minHeight: 44)
+                .buttonStyle(EmberPrimaryButtonStyle())
+                .padding(.top, 8)
                 .disabled(vm.isCreatingChat)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, Theme.spacingXL)
     }
 
-    // Quiet empty state for a brand-new chat; disappears on the first message.
-    private var newChatEmptyState: some View {
-        VStack(spacing: Theme.spacingSM) {
-            ZStack {
-                Circle().fill(Theme.gold.opacity(0.18))
-                Circle().stroke(Theme.borderGoldDim, lineWidth: 1)
-                Text(String(agent.displayLabel.prefix(1)).uppercased())
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(Theme.gold)
-            }
-            .frame(width: 56, height: 56)
-            .accessibilityHidden(true)
-            Text(agent.isAskAi ? "Ask AI is ready. Ask anything." : "Ask \(agent.displayLabel) anything")
-                .font(.system(size: Theme.fontSM))
-                .foregroundColor(Theme.textSecondary)
+    /// Avatar with a soft ember glow behind it.
+    private func emberHero(size: CGFloat) -> some View {
+        ZStack {
+            RadialGradient(colors: [Ember.amberLight.opacity(0.28), .clear],
+                           center: .center, startRadius: 0, endRadius: 85)
+                .frame(width: 170, height: 170)
+            AskAiAvatar(size: size)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, Theme.spacingXL)
+        .frame(height: 170)
+        .accessibilityHidden(true)
     }
 
-    // ── Composer (mirrors ChatThreadView.composer) ─────────────────────────
+    // Quiet empty state for a brand-new chat; disappears on the first message.
+    private var newChatEmptyState: some View {
+        VStack(spacing: 8) {
+            emberHero(size: 96)
+            Text(agent.isAskAi ? "Ask about Scripture" : "Ask \(agent.displayLabel) anything")
+                .font(.inter(26, weight: .semibold))
+                .foregroundColor(Ember.parchment)
+            Text(agent.isAskAi ? "Questions, passages, or something you are working through." : "")
+                .font(.inter(16))
+                .foregroundColor(Ember.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Theme.spacingLG)
+    }
+
+    // ── Composer: 52 pt capsule field and 52 pt send circle ────────────────
     private var composer: some View {
         HStack(spacing: 10) {
             TextField("", text: $inputText,
-                      prompt: Text("Ask about Scripture…").foregroundColor(Theme.textSecondary), axis: .vertical)
-                .font(.system(size: Theme.fontBody))
-                .foregroundColor(Theme.parchment)
-                .lineLimit(1...5)
-                .padding(.horizontal, Theme.spacingMD)
-                .padding(.vertical, Theme.spacingSM)
-                .background(Color.white.opacity(0.05))
-                .overlay(Capsule().stroke(Theme.borderGoldDim, lineWidth: 1))
+                      prompt: Text("Ask about Scripture\u{2026}").foregroundColor(Ember.secondary), axis: .vertical)
+                .font(.inter(17))
+                .foregroundColor(Ember.parchment)
+                .tint(Ember.amberLight)
+                .lineLimit(1...4)
+                .padding(.horizontal, 20)
+                .frame(minHeight: 52)
+                .background(Ember.card)
+                .overlay(Capsule().stroke(Ember.borderStrong, lineWidth: 1))
                 .clipShape(Capsule())
                 .submitLabel(.send)
                 .onSubmit(sendMessage)
@@ -1124,28 +1095,24 @@ struct AgentChatView: View {
                 .accessibilityLabel("Message to agent")
 
             Button(action: sendMessage) {
+                let empty = inputText.isEmpty || vm.isThinking
                 ZStack {
-                    Circle()
-                        .fill(
-                            inputText.isEmpty || vm.isThinking
-                                ? AnyShapeStyle(Theme.gold.opacity(0.35))
-                                : AnyShapeStyle(Theme.goldGradient)
-                        )
+                    Circle().fill(empty ? AnyShapeStyle(Ember.card2) : AnyShapeStyle(Ember.primaryGradient))
                     Image(systemName: vm.isThinking ? "circle.dotted" : "arrow.up")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(Theme.ink)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(empty ? Ember.secondary : Ember.ink)
                         .rotationEffect(vm.isThinking ? .degrees(360) : .zero)
                         .motionAwareAnimation(vm.isThinking ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: vm.isThinking, reduceMotion: reduceMotion)
                 }
-                .frame(width: 38, height: 38)
+                .frame(width: 52, height: 52)
+                .overlay(Circle().stroke(empty ? Ember.borderStrong : .clear, lineWidth: 1))
             }
             .disabled(inputText.isEmpty || vm.isThinking)
             .accessibilityLabel(vm.isThinking ? "Waiting for agent response" : "Send message")
         }
-        .padding(.horizontal, Theme.spacingMD)
+        .padding(.horizontal, 20)
         .padding(.top, Theme.spacingSM)
         .padding(.bottom, Theme.spacingMD)
-        .background(embedded ? Color.clear : Theme.bgPage.opacity(0.55))
     }
 
     private func sendMessage() {
@@ -1207,93 +1174,276 @@ struct AgentMessageBubble: View {
     let message: FSAgentMessage
     let agentName: String
     let userInitial: String
+    /// The reply has finished arriving (always true today: replies arrive as one
+    /// finished frame). Markers are dimmed and inert until then.
+    var isFinal: Bool = true
+
+    @State private var sourcesOpen = false
+    @State private var highlighted: Int?
 
     private var senderName: String { message.mine ? "You" : agentName }
 
     var body: some View {
-        // Task 20260831-agent-chat-header-removal: the per-message avatar-
-        // icon + sender-name(+time) header row/column that used to sit here
-        // is gone. That row and its avatar(32)+HStack-spacing(12)=44pt
-        // column were the real binding constraint on text width — not the
-        // `maxWidth` cap the prior round (20260831-agent-chat-width-
-        // separator) raised, which is why that change alone produced no
-        // visible difference. Sender identity is no longer shown visually;
-        // it remains available to VoiceOver via the accessibility label
-        // below. A single Theme.spacingLG gutter on the non-sender side is
-        // kept so messages still read as offset toward their sender's edge
-        // (mine → right, agent → left) rather than centered, preserving the
-        // only remaining directional cue alongside the bubble fill/border
-        // asymmetry.
+        // Redesign 20261221-askai-chat-redesign: the user's message is a right-aligned
+        // card2 bubble (max 78%); the reply has no bubble: a label row (star avatar +
+        // name), the answer with inline verse chips and [n] markers, scripture cards,
+        // then the Sources button 12 pt below the last text.
         HStack(alignment: .top, spacing: 0) {
             if message.mine { Spacer(minLength: Theme.spacingLG) }
 
             Group {
                 if message.mine {
-                    MarkdownBodyView(text: message.text, isMine: true, baseFontSize: Theme.fontBody)
+                    MarkdownBodyView(text: message.text, isMine: true, baseFontSize: 17)
                         .messageLinkOpener()
-                        .padding(.horizontal, Theme.spacingMD)
-                        .padding(.vertical, Theme.spacingSM)
-                        .background(Theme.gold.opacity(0.18))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(Ember.card2)
                         .overlay(
-                            RoundedRectangle(cornerRadius: Theme.radiusLG)
-                                .stroke(Theme.borderGoldDim, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 22)
+                                .stroke(Ember.borderStrong, lineWidth: 1)
                         )
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.radiusLG))
-                        .topEdgeHighlight(RoundedRectangle(cornerRadius: Theme.radiusLG))
+                        .clipShape(RoundedRectangle(cornerRadius: 22))
+                        .frame(maxWidth: UIScreen.main.bounds.width * 0.78, alignment: .trailing)
                 } else {
-                    // No fill/border/corner-radius/topEdgeHighlight — agent
-                    // responses sit directly on the chat's ambient bgPage +
-                    // radial-gradient background.
-                    MarkdownBodyView(text: message.text, isMine: false, baseFontSize: Theme.fontBody)
-                        .messageLinkOpener()
-                        .padding(.horizontal, Theme.spacingMD)
-                        .padding(.vertical, Theme.spacingSM)
+                    VStack(alignment: .leading, spacing: 6) {
+                        AskAiLabelRow(name: agentName)
+                        replyBody
+                        AgentSourcesDisclosure(sources: message.sources, expanded: $sourcesOpen,
+                                               highlighted: $highlighted, idPrefix: "src-\(message.id)")
+                            .padding(.top, message.sources.isEmpty ? 0 : 4)   // 12 pt below the text (6 stack + 2 + 4)
+                    }
                 }
             }
-            // Comfortably above the true available width (screen width minus
-            // the message list's own Theme.spacingMD horizontal padding on
-            // each side minus the single Theme.spacingLG gutter above), so
-            // the *layout*, not this cap, is what now bounds the text — the
-            // freed avatar column is what actually reaches the text.
-            // Screen-relative rather than a fixed point value, consistent
-            // with the mobile-first scaling already used here.
             .frame(maxWidth: UIScreen.main.bounds.width * 0.95, alignment: message.mine ? .trailing : .leading)
 
-            if !message.mine { Spacer(minLength: Theme.spacingLG) }
+            if !message.mine { Spacer(minLength: 0) }   // replies, scripture cards and Sources use the full column
         }
-        .accessibilityElement(children: .combine)
+        // A reply with sources keeps its Sources button separately reachable.
+        .accessibilityElement(children: message.sources.isEmpty ? .combine : .contain)
         .accessibilityLabel("\(senderName): \(message.text)")
+    }
+
+    /// Plain replies keep the selectable Markdown renderer; a reply with markers,
+    /// verse references or scripture quotes uses the flow renderer.
+    @ViewBuilder
+    private var replyBody: some View {
+        if AskAiReplyBody.needsFlow(text: message.text, sources: message.sources) {
+            AskAiReplyBody(text: message.text, sources: message.sources, isFinal: isFinal,
+                           selected: highlighted, onMarker: tapMarker)
+                .messageLinkOpener()
+        } else {
+            MarkdownBodyView(text: AskAiReply.stripUnknownMarkers(message.text, valid: AskAiReply.validNumbers(message.sources)), isMine: false, baseFontSize: 17)
+                .messageLinkOpener()
+        }
+    }
+
+    private func tapMarker(_ n: Int) {
+        let next = AskAiReply.nextHighlight(current: highlighted, tapped: n)
+        highlighted = next
+        if next != nil { withAnimation(.easeInOut(duration: 0.2)) { sourcesOpen = true } }
     }
 }
 
-// ── Typing indicator (three animated dots) ────────────────────────────────────
+/// 28 pt star avatar plus the agent name, 13/600 secondary.
+struct AskAiLabelRow: View {
+    let name: String
+    var body: some View {
+        HStack(spacing: 8) {
+            AskAiAvatar(size: 28)
+            Text(name).font(.inter(13, weight: .semibold)).foregroundColor(Ember.secondary)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// ── Sources dropdown under a grounded Ask AI reply ────────────────────────────
+/// Spec: a 30 pt "Sources (N)" capsule with a 44 pt tap area under a finished
+/// reply; tapping opens an opaque card of whole-row links (Safari View
+/// Controller). A web source has a link; a library or Scripture source is plain.
+/// `highlighted` is the source number a tapped [n] marker points at.
+struct AgentSourcesDisclosure: View {
+    let sources: [FSAgentSource]
+    @Binding var expanded: Bool
+    @Binding var highlighted: Int?
+    @State private var destination: ExploreDestination?
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.askAiScrollTo) private var scrollTo
+    /// Unique per message so row ids never collide in the thread.
+    var idPrefix: String = "src"
+
+    init(sources: [FSAgentSource], expanded: Binding<Bool>? = nil, highlighted: Binding<Int?>? = nil,
+         idPrefix: String = "src") {
+        self.sources = sources
+        self.idPrefix = idPrefix
+        self._expanded = expanded ?? .constant(false)
+        self._highlighted = highlighted ?? .constant(nil)
+    }
+
+    private static let ink     = Ember.parchment
+    private static let muted   = Ember.secondary
+    private static let icon    = Ember.amberLight
+    private static let amber   = Ember.amber
+    private static let card    = Ember.card
+
+    var body: some View {
+        if !sources.isEmpty {
+            Group {
+                VStack(alignment: .leading, spacing: 8) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+                        if !expanded { highlighted = nil }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "link").font(.system(size: 14, weight: .semibold)).foregroundColor(Self.icon)
+                            Text("Sources (\(sources.count))")
+                                .font(.inter(14, weight: .semibold)).foregroundColor(Self.ink)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 12, weight: .semibold)).foregroundColor(Self.icon)
+                                .rotationEffect(.degrees(expanded ? 180 : 0))
+                        }
+                        .padding(.leading, 11).padding(.trailing, 10)
+                        .frame(height: 30)
+                        .background(Capsule().fill(Self.amber.opacity(0.08)))
+                        .overlay(Capsule().stroke(Ember.borderStrong, lineWidth: 1))
+                        // The visible capsule is 30 pt; the tap area is 44 pt tall.
+                        .padding(.vertical, 7)
+                        .padding(.horizontal, 4)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SourcesButtonStyle())
+                    .padding(.vertical, -7)       // the 7 pt extension must not add layout height
+                    .padding(.horizontal, -4)
+                    .accessibilityIdentifier("agent-sources-toggle")
+                    .accessibilityLabel("Sources, \(sources.count)")
+                    .accessibilityValue(expanded ? "expanded" : "collapsed")
+                    .accessibilityAddTraits(.isButton)
+
+                    if expanded {
+                        VStack(spacing: 0) {
+                            ForEach(Array(sources.enumerated()), id: \.offset) { idx, s in
+                                if idx > 0 { Rectangle().fill(Ember.divider).frame(height: 1) }
+                                row(s, idx: idx).id("\(idPrefix)-\(idx)")
+                            }
+                        }
+                        .background(Self.card)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Ember.border, lineWidth: 1))
+                        .accessibilityIdentifier("agent-sources-list")
+                    }
+                }
+                // Fades in (150 ms, opacity only) when the reply finishes; Reduce Motion swaps instantly.
+                .opacity(shown || reduceMotion ? 1 : 0)
+                .onAppear { withAnimation(.easeIn(duration: 0.15)) { shown = true } }
+                .onChange(of: highlighted) { _, n in
+                    guard let n, let idx = AskAiReply.rowIndex(forMarker: n, in: sources) else { return }
+                    // After the list has expanded and laid out.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { scrollTo("\(idPrefix)-\(idx)") }
+                }
+            }
+            .fullScreenCover(item: $destination) { dest in
+                SafariSheet(url: dest.url).ignoresSafeArea()
+            }
+        }
+    }
+
+    private func isHighlighted(_ s: FSAgentSource, _ idx: Int) -> Bool {
+        guard let h = highlighted else { return false }
+        return AskAiReply.rowIndex(forMarker: h, in: sources) == idx
+    }
+
+    @ViewBuilder
+    private func row(_ s: FSAgentSource, idx: Int) -> some View {
+        let on = isHighlighted(s, idx)
+        let content = HStack(alignment: .top, spacing: 12) {
+            Text("\(s.n ?? idx + 1)")
+                .font(.inter(12, weight: .semibold)).foregroundColor(on ? Ember.ink : Self.icon)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(on ? Self.amber : Self.amber.opacity(0.2)))
+                .overlay(Circle().stroke(Self.icon.opacity(0.55), lineWidth: on ? 0 : 1))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(s.title)
+                    .font(.inter(15, weight: .semibold)).foregroundColor(Self.ink)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                let domain = s.safeURL != nil ? s.cleanDomain : ""
+                if !domain.isEmpty || !s.traditionLabel.isEmpty {
+                    HStack(spacing: 8) {
+                        if !domain.isEmpty {
+                            Text(domain).font(.inter(14)).foregroundColor(Self.muted).lineLimit(1)
+                                .frame(maxWidth: 170, alignment: .leading)
+                        }
+                        if !s.traditionLabel.isEmpty {
+                            Text(s.traditionLabel)
+                                .font(.inter(12, weight: .semibold)).foregroundColor(Self.muted)
+                                .padding(.horizontal, 9).frame(height: 22)
+                                .background(Capsule().fill(Ember.parchment.opacity(0.05)))
+                                .overlay(Capsule().stroke(Self.muted.opacity(0.35), lineWidth: 1))
+                        }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            if s.safeURL != nil {
+                Image(systemName: "arrow.up.right.square").font(.system(size: 18)).foregroundColor(Self.icon)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .frame(minHeight: 64)
+        .background(on ? Self.amber.opacity(0.12) : .clear)
+        .overlay(alignment: .leading) { if on { Rectangle().fill(Self.amber).frame(width: 3) } }
+        .contentShape(Rectangle())
+
+        if let url = s.safeURL {
+            Button { destination = ExploreDestination(url: url) } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(s.title), \(s.cleanDomain)")
+                .accessibilityHint("Opens the source")
+        } else {
+            content.accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Pressed state: fill rgba(212,146,42,.22) over the capsule.
+private struct SourcesButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.overlay(
+            Capsule().fill(Ember.amber.opacity(configuration.isPressed ? 0.22 : 0)).frame(height: 30).padding(.horizontal, 4)
+        )
+    }
+}
+
+// ── Thinking: 56 pt capsule, avatar, "Thinking", three goldLight dots ─────────
 struct TypingIndicator: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase = 0
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<3) { i in
-                Circle()
-                    .fill(Theme.gold.opacity(0.40))
-                    .frame(width: 7, height: 7)
-                    // Reduce Motion: skip the repeating pulse-wave outright
-                    // rather than shortening it (ios-guidelines #1,
-                    // 20260904-frontend-arch-sweep) -- three static dots
-                    // still convey "agent is typing" without the indefinite
-                    // repeatForever motion.
-                    .scaleEffect(!reduceMotion && phase == i ? 1.4 : 1.0)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.4).repeatForever().delay(Double(i) * 0.13), value: phase)
+        HStack(spacing: 12) {
+            AskAiAvatar(size: 30)
+            Text("Thinking").font(.inter(16)).foregroundColor(Ember.secondary)
+            HStack(spacing: 5) {
+                ForEach(0..<3) { i in
+                    Circle()
+                        .fill(Ember.amberLight)
+                        .frame(width: 7, height: 7)
+                        // Reduce Motion: three static dots, no repeating pulse.
+                        .scaleEffect(!reduceMotion && phase == i ? 1.4 : 1.0)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.4).repeatForever().delay(Double(i) * 0.13), value: phase)
+                }
             }
         }
-        .padding(.horizontal, Theme.spacingMD)
-        .padding(.vertical, Theme.spacingSM)
-        .background(Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radiusLG))
+        .padding(.horizontal, 16)
+        .frame(height: 56)
+        .background(Ember.card)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Ember.border, lineWidth: 1))
         .onAppear {
             guard !reduceMotion else { return }
             phase = 0; withAnimation { phase = 2 }
         }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Agent is typing")
     }
 }

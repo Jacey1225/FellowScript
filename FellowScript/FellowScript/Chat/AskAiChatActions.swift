@@ -168,26 +168,29 @@ private struct AskAiChatActionsHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $model.renameTarget, onDismiss: { model.flushNoticeAfterRename() }) { chat in
-                RenameChatSheet(chat: chat, rename: rename) { gone in
-                    if gone { model.noticeAfterRename = AskAiChatCopy.gone }
-                    model.renameTarget = nil
-                }
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.visible)
-            }
-            // Each alert hangs off its own view so they never displace each other.
-            .background(
-                Color.clear.alert("Delete this chat?", isPresented: presented($model.deleteTarget),
-                                  presenting: model.deleteTarget) { chat in
-                    Button("Delete", role: .destructive) {
-                        Task { await model.performDelete(chat, delete: delete) }
+            // Redesign: opaque dialogs over a 90% scrim (no blur, no glass).
+            .overlay {
+                if let chat = model.renameTarget {
+                    EmberDialogScrim {
+                        EmberRenameDialog(chat: chat, rename: rename) { gone in
+                            if gone { model.noticeAfterRename = AskAiChatCopy.gone }
+                            model.renameTarget = nil
+                            model.flushNoticeAfterRename()
+                        }
                     }
-                    Button("Cancel", role: .cancel) {}
-                } message: { chat in
-                    Text(AskAiChatCopy.deleteMessage(chat))
+                    .transition(.opacity)
+                } else if let chat = model.deleteTarget {
+                    EmberDialogScrim {
+                        EmberDeleteDialog(chat: chat,
+                                          onCancel: { model.deleteTarget = nil },
+                                          onDelete: {
+                                              model.deleteTarget = nil
+                                              Task { await model.performDelete(chat, delete: delete) }
+                                          })
+                    }
+                    .transition(.opacity)
                 }
-            )
+            }
             .background(
                 Color.clear.alert("Couldn't Delete Chat", isPresented: presented($model.failure)) {
                     Button("OK", role: .cancel) {}
@@ -302,6 +305,144 @@ struct RenameChatSheet: View {
                 return
             } catch let error as AgentChatMutationError {
                 show(error.errorDescription ?? AskAiChatCopy.renameFailed)
+            } catch {
+                show(AskAiChatCopy.renameFailed)
+            }
+        }
+    }
+
+    private func show(_ message: String) {
+        serverError = message
+        AccessibilityNotification.Announcement(message).post()
+    }
+}
+
+
+// ── Ember dialogs (spec section 7.4) ─────────────────────────────────────────
+struct EmberDialogScrim<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        ZStack {
+            Ember.scrim.ignoresSafeArea()
+            content
+                .padding(24)
+                .frame(maxWidth: 360)
+                .background(Ember.card)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .overlay(RoundedRectangle(cornerRadius: 24).stroke(Ember.borderStrong, lineWidth: 1))
+                .padding(.horizontal, 24)
+                .accessibilityAddTraits(.isModal)
+        }
+    }
+}
+
+struct EmberDeleteDialog: View {
+    let chat: FSAgentChat
+    let onCancel: () -> Void
+    let onDelete: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Delete this chat?").font(.inter(22, weight: .semibold)).foregroundColor(Ember.parchment)
+                .accessibilityAddTraits(.isHeader)
+            Text(AskAiChatCopy.deleteMessage(chat)).font(.inter(16)).foregroundColor(Ember.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                Button("Cancel", action: onCancel)
+                    .buttonStyle(EmberSecondaryButtonStyle(fill: true))
+                Button(action: onDelete) {
+                    Text("Delete").foregroundColor(.white)
+                }
+                .font(.inter(16, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Capsule().fill(Ember.destructive))
+                .accessibilityIdentifier("ask-ai-delete-confirm")
+            }
+            .padding(.top, 8)
+        }
+    }
+}
+
+struct EmberRenameDialog: View {
+    let chat: FSAgentChat
+    let rename: (String, String) async throws -> Void
+    let onClose: (_ gone: Bool) -> Void
+
+    @State private var text: String
+    @State private var edited = false
+    @State private var saving = false
+    @State private var serverError: String?
+    @FocusState private var focused: Bool
+
+    init(chat: FSAgentChat, rename: @escaping (String, String) async throws -> Void,
+         onClose: @escaping (_ gone: Bool) -> Void) {
+        self.chat = chat; self.rename = rename; self.onClose = onClose
+        _text = State(initialValue: chat.title)
+    }
+
+    private var normalized: String { AskAiChatTitle.normalize(text) }
+    private var length: Int { AskAiChatTitle.length(normalized) }
+    private var isEmpty: Bool { AskAiChatTitle.isEmpty(normalized) }
+    private var tooLong: Bool { length > AskAiChatTitle.maxLength }
+    private var error: String? {
+        if let serverError { return serverError }
+        if tooLong { return AskAiChatCopy.titleError(code: "title_too_long") }
+        if edited && isEmpty { return AskAiChatCopy.titleError(code: "title_empty") }
+        return nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("CHAT TITLE").font(.inter(12, weight: .semibold)).tracking(1.7).foregroundColor(Ember.secondary)
+            TextField("", text: $text, prompt: Text("New chat").foregroundColor(Ember.secondary))
+                .font(.inter(17)).foregroundColor(Ember.parchment).tint(Ember.amberLight)
+                .focused($focused)
+                .padding(.horizontal, 14).frame(height: 48)
+                .background(Ember.strip)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14)
+                    .stroke(error != nil ? Ember.errorRule : (focused ? Ember.amberLight : Ember.border), lineWidth: 1))
+                .submitLabel(.done)
+                .onSubmit(save)
+                .disabled(saving)
+                .onChange(of: text) { _, _ in edited = true; serverError = nil }
+                .accessibilityLabel("Chat title")
+            HStack {
+                if let error { Text(error).font(.inter(13)).foregroundColor(Ember.errorText) }
+                Spacer()
+                Text("\(length) / \(AskAiChatTitle.maxLength)").font(.inter(13)).foregroundColor(Ember.secondary)
+            }
+            HStack(spacing: 12) {
+                Button("Cancel") { if !saving { onClose(false) } }
+                    .buttonStyle(EmberSecondaryButtonStyle(fill: true))
+                Button(action: save) {
+                    if saving { ProgressView().tint(Ember.ink) } else { Text("Save") }
+                }
+                .buttonStyle(EmberPrimaryButtonStyle(fill: true))
+                .opacity(isEmpty || tooLong ? 0.5 : 1)
+                .accessibilityIdentifier("ask-ai-rename-save")
+            }
+            .padding(.top, 4)
+        }
+        .onAppear { focused = true }
+    }
+
+    private func save() {
+        guard !saving else { return }
+        guard !isEmpty, !tooLong else { edited = true; return }
+        let title = normalized
+        guard title != chat.title else { onClose(false); return }
+        saving = true; serverError = nil
+        Task { @MainActor in
+            defer { saving = false }
+            do {
+                try await rename(chat.id, title)
+                onClose(false)
+            } catch AgentChatMutationError.notFound {
+                onClose(true)
+            } catch AgentChatMutationError.busy {
+                return
+            } catch let e as AgentChatMutationError {
+                show(e.errorDescription ?? AskAiChatCopy.renameFailed)
             } catch {
                 show(AskAiChatCopy.renameFailed)
             }

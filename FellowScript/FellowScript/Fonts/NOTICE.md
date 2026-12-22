@@ -89,3 +89,15 @@ and each family's `OFL.txt` was fetched from the same `google/fonts` commit
 that serves the font files themselves, not assumed from general knowledge of
 Google Fonts' typical licensing. This satisfies the intake spec's requirement
 for "a documented license check ... recorded somewhere durable" (open question 6).
+
+## Source Serif 4
+
+- Files: `SourceSerif4-Regular.ttf`, `SourceSerif4-It.ttf` (static instances)
+- Source: Adobe Fonts, `adobe-fonts/source-serif` release 4.005R (Desktop TTF).
+- License: **SIL Open Font License, Version 1.1** (full text and the Adobe
+  copyright line: `OFL-SourceSerif4.txt` in this directory). Copyright
+  2014 - 2023 Adobe, with Reserved Font Name "Source".
+- Used for Scripture text and references inside Ask AI only (`Theme.scripture()`
+  and `Theme.scriptureRef()`); `Font.verseRef()` (Playfair) is unchanged for the
+  Bible tab. The font name is not used to imply endorsement.
+- PostScript names used: `SourceSerif4-Regular`, `SourceSerif4-It`.

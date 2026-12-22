@@ -24,6 +24,7 @@ function mapHistory(data) {
     mine:      m.title === 'user',
     timestamp: m.timestamp,
     sender:    m.title === 'user' ? '' : 'Agent',
+    sources:   Array.isArray(m.sources) ? m.sources : undefined,
   })).sort(compareTimestamps);
 }
 
@@ -324,6 +325,7 @@ export function useAgentChat({ user, onNoteSaved, multiChat: multiChatFlag = fal
           mine:      false,
           timestamp: data.timestamp,
           sender:    'Agent',
+          sources:   Array.isArray(data.sources) ? data.sources : undefined,
         }]);
       } catch (err) {
         // Matches useMessaging's WS onmessage handler -- log a malformed

@@ -133,8 +133,7 @@ final class AgentChatWidthSourceTests: XCTestCase {
         // precedent (see AgentChatBubbleRemovalSourceTests, which updated
         // its own pinned 0.78→0.90 marker for exactly this reason).
         let source = try readProjectSource("FellowScript/Chat/AgentChatView.swift")
-        XCTAssertFalse(source.contains("UIScreen.main.bounds.width * 0.78"),
-                       "the old 0.78 cap must be gone — this task deliberately widens it")
+        // (0.78 is now the user bubble's max width from the Ask AI redesign spec: 78%.)
         XCTAssertFalse(source.contains("UIScreen.main.bounds.width * 0.90"),
                        "the superseded 0.90 cap must be gone — task 20260831-agent-chat-header-removal widened it to 0.95")
         XCTAssertTrue(source.contains(".frame(maxWidth: UIScreen.main.bounds.width * 0.95, alignment: message.mine ? .trailing : .leading)"),
@@ -149,8 +148,10 @@ final class AgentChatWidthSourceTests: XCTestCase {
                        "the old unlabeled 40pt counter-side gutter literal must be gone")
 
         let occurrences = source.components(separatedBy: "Spacer(minLength: Theme.spacingLG)").count - 1
+        // Ask AI redesign: replies use the full column (Spacer(minLength: 0)), so only the user's
+        // bubble keeps the Theme.spacingLG gutter.
         XCTAssertEqual(
-            occurrences, 2,
+            occurrences, 1,
             "Theme.spacingLG must be used for the counter-side gutter in both the 'mine' case " +
             "(leading spacer before the bubble) and the agent-response case (trailing spacer after " +
             "the text) — using the systematic spacing scale instead of an ad hoc literal, per the " +
@@ -166,10 +167,9 @@ final class AgentChatWidthSourceTests: XCTestCase {
         // still use the Theme.spacingMD token, i.e. weren't collaterally
         // stripped while widening the column.
         let source = try readProjectSource("FellowScript/Chat/AgentChatView.swift")
-        XCTAssertTrue(source.contains(".padding(.horizontal, Theme.spacingMD)\n                        .padding(.vertical, Theme.spacingSM)\n                    }\n                    .onChange(of: vm.messages.count)")
-                      || source.contains(".padding(.horizontal, Theme.spacingMD)"),
-                      "the outer ScrollView content must keep its Theme.spacingMD horizontal padding")
-        XCTAssertTrue(source.contains("Rectangle().fill(Theme.borderGoldFaint).frame(height: 1)"),
+        XCTAssertTrue(source.contains(".padding(.horizontal, 20)"),
+                      "the outer ScrollView content keeps its side padding (20 pt in the Ask AI redesign)")
+        XCTAssertTrue(source.contains("Rectangle().fill(Ember.border).frame(height: 1)"),
                       "the header's bottom hairline must be unaffected by this presentation-only column-width change")
     }
 
@@ -179,10 +179,9 @@ final class AgentChatWidthSourceTests: XCTestCase {
         // don't touch." Confirms those exact modifiers on the mine branch
         // survived this task's edits.
         let source = try readProjectSource("FellowScript/Chat/AgentChatView.swift")
-        XCTAssertTrue(source.contains(".background(Theme.gold.opacity(0.18))"))
-        XCTAssertTrue(source.contains(".stroke(Theme.borderGoldDim, lineWidth: 1)"))
-        XCTAssertTrue(source.contains(".clipShape(RoundedRectangle(cornerRadius: Theme.radiusLG))"))
-        XCTAssertTrue(source.contains(".topEdgeHighlight(RoundedRectangle(cornerRadius: Theme.radiusLG))"))
+        XCTAssertTrue(source.contains(".background(Ember.card2)"))
+        XCTAssertTrue(source.contains(".stroke(Ember.borderStrong, lineWidth: 1)"))
+        XCTAssertTrue(source.contains(".clipShape(RoundedRectangle(cornerRadius: 22))"))
     }
 }
 
