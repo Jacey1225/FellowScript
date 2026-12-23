@@ -30,7 +30,7 @@ final class NoteDetailInlineReplyComposerRegressionTests: XCTestCase {
 
     func test_inlineComposer_rendersBelowNoteBody_aboveRepliesList() throws {
         let code = codeOnly(try readSource("FellowScript/Notes/NoteDetailView.swift"))
-        guard let body = code.range(of: "NoteHTMLView(html: note.text)"),
+        guard let body = code.range(of: "pageBody(pages[index])"),
               let composer = code.range(of: "ReplyComposerInline(onPost: postReplyDraft"),
               let replies = code.range(of: "repliesSectionLabel(replies.count)") else {
             XCTFail("could not locate note body, inline composer and replies list")

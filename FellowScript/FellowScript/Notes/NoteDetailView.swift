@@ -1,22 +1,12 @@
-// NoteDetailView.swift — the note-detail read sheet (Direction B restyle:
-// warm-bloom background, gradient Edit / ghost Close pills), including its
-// group-note-only replies section (load, post, edit, card rendering).
-// Already an independent view struct inside the former NotesListView.swift
-// monolith -- split out into its own file (readability #6, 20260904-
-// frontend-arch-sweep) -- same type, same behavior, no interface change.
-// See NotesListView.swift's header comment for the full split rationale and
-// the list of sibling files.
+// NoteDetailView.swift — the note-detail read sheet, design F "One Passage"
+// (task 20261223-note-viewer-one-passage): large serif, one section per page,
+// bottom Listen bar; plus the group-note-only replies section on the last page.
+// The page model is NotePages.swift, the presentational pieces NotePageViews.swift.
+// Split out of NotesListView.swift (readability #6, 20260904-frontend-arch-sweep).
 
 import SwiftUI
 
 // ── Note detail sheet ─────────────────────────────────────────────────────────
-// Direction B ("Elevated CTA, lighter chrome") of the approved restyle —
-// see .claude/pipeline/20260813-note-viewer-mockups/design-notes.md. Adopts
-// the warm-bloom background for family resemblance with NoteEditorView/
-// ChatRootView/Dashboard, but intentionally skips the glass-card body
-// wrapper (this is read-only content — a long note's reading column stays
-// full width) and promotes Edit to a solid gradient CTA pill against a
-// secondary ghost-outline Close, mirroring AccountView's pill hierarchy.
 struct NoteDetailView: View {
     let note:   FSNote
 
@@ -191,6 +181,24 @@ struct NoteDetailView: View {
     // free instead of needing a second bool kept in sync by hand.
     @State private var editingReply:       FSNote?  = nil
 
+    // ── Paging state ("One Passage") ──────────────────────────────────────
+    // Built on appear, not in body: the HTML importer must not run during a
+    // view update. Starts as one empty page so title/replies always render.
+    @State private var pages: [NotePage] = [NotePage()]
+    @State private var pageID: Int? = 0
+
+    private var currentPage: Int { min(max(pageID ?? 0, 0), pages.count - 1) }
+
+    private func rebuildPages() {
+        pages = NotePaging.pages(html: note.text, title: note.title)
+        if (pageID ?? 0) >= pages.count { pageID = pages.count - 1 }
+    }
+
+    private func goToPage(_ index: Int) {
+        guard pages.indices.contains(index) else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { pageID = index }
+    }
+
     private var displayedReplies: [FSNote] {
         showAllReplies ? replies : Array(replies.prefix(5))
     }
@@ -224,7 +232,15 @@ struct NoteDetailView: View {
             if inline { inlineBody } else { sheetBody }
         }
         .preferredColorScheme(.dark)
-        .onAppear { didAppear?(self) }
+        .onAppear {
+            rebuildPages()
+            didAppear?(self)
+        }
+        .onChange(of: note.text) { _, _ in rebuildPages() }
+        .onChange(of: note.id) { _, _ in
+            pageID = 0
+            rebuildPages()
+        }
         // Task 20260914-dictation-tts: stops playback when this sheet is
         // dismissed (Close, swipe-to-dismiss, or programmatic dismiss()) —
         // this view is always presented via `.sheet`, so onDisappear fires
@@ -252,148 +268,49 @@ struct NoteDetailView: View {
             ZStack {
                 Theme.bgPage.ignoresSafeArea()
 
-                // Warm bloom ground (shared visual language with Dashboard/
-                // Chat/Notes/NoteEditorView) — identical hex/opacity/anchor/
-                // radius to ChatRootView.swift:41-46 / NoteEditorView.swift:82-87.
-                RadialGradient(colors: [Color(hex: "#D4922A").opacity(0.20), .clear],
-                               center: UnitPoint(x: 0.12, y: 0.16), startRadius: 10, endRadius: 380)
-                    .ignoresSafeArea()
-                RadialGradient(colors: [Color(hex: "#B8761D").opacity(0.12), .clear],
-                               center: UnitPoint(x: 0.92, y: 0.60), startRadius: 10, endRadius: 340)
+                // Warm glow from bottom centre, behind the Listen bar.
+                RadialGradient(stops: [.init(color: Color(hex: "#3A2912"), location: 0),
+                                       .init(color: Color(hex: "#17110B"), location: 0.7)],
+                               center: .bottom, startRadius: 0, endRadius: 520)
                     .ignoresSafeArea()
 
                 detailScroll
-                // Content-edge feather (task
-                // 20260830-note-detail-scroll-fade-toolbar-bg): the user's
-                // actual ask, corrected from the prior
-                // 20260829-note-detail-toolbar-edge-blur task, which feathered
-                // the TOOLBAR's own background instead -- the real hard,
-                // ruler-straight cutoff (IMG_3048.png, attached to this
-                // request) is the note title/body's own scrolling content
-                // disappearing abruptly as it passes under the nav bar.
-                // `.mask` is applied to the ScrollView itself (not to content
-                // inside it), so the gradient is anchored to the ScrollView's
-                // fixed on-screen frame rather than scrolling with the
-                // content -- that's what makes text sliding toward the top
-                // fade out smoothly instead of hitting a hard clip edge.
-                // Fixed 120pt height (nav bar ~44pt + top safe-area/Dynamic
-                // Island inset, generously covering both across device
-                // sizes) rather than a GeometryReader-derived
-                // `safeAreaInsets.top` -- mask content isn't reliably in the
-                // same safe-area context as the view it masks, so a
-                // hand-picked constant is the more predictable, purpose-fit
-                // choice here (Q12 component philosophy: custom over
-                // reaching for a generic/derived mechanism whose behavior
-                // isn't verified). Fades to fully transparent well before the
-                // Close/Edit pills' row, which is also what makes the toolbar
-                // background removal below safe: there's no legible text
-                // left to visually collide with the pills by the time
-                // content is that close to the top, replacing the old
-                // toolbar-tint gradient's collision-guard duty without
-                // needing a separate non-visible guard.
-                .mask(
-                    VStack(spacing: 0) {
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0),
-                                .init(color: .black.opacity(0.55), location: 0.55),
-                                .init(color: .black, location: 1)
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                        .frame(height: 120)
-                        Color.black
-                    }
-                )
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // .sharedBackgroundVisibility(.hidden) (task
-                // 20260829-note-detail-toolbar-visual-fix): confirmed live
-                // (Simulator screenshot) that iOS 26 wraps each ToolbarItem's
-                // content in its own automatic Liquid Glass capsule chrome
-                // -- including its own border -- layered on top of whatever
-                // the item draws, regardless of `.buttonStyle(.plain)`
-                // (already applied below). That produced a visibly doubled
-                // outline on both pills: the system's automatic glass
-                // capsule stroke plus ghostPill/gradientPill's own deliberate
-                // stroke. Per this app's established "build custom, don't
-                // skin a system primitive" component philosophy, this hides
-                // the automatic glass background instead of stripping the
-                // app's own pill stroke -- same technique NoteEditorView's
-                // analogous cancelChip/doneChip sidestep by simply never
-                // living inside a ToolbarItem at all.
+                // `.suppressAutomaticGlassChrome()` stops iOS 26 wrapping each
+                // item in its own glass capsule over the button's own ring.
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button(action: closeAction) {
-                        ghostPill("Close", compact: true)
+                        NoteRoundIcon(symbol: "xmark")
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
                 }
                 .suppressAutomaticGlassChrome()
-                // Dictation / read-aloud (task 20260914-dictation-tts),
-                // grouped with Edit into one ToolbarItemGroup (rather than
-                // two separate ToolbarItems, matching the leading group's
-                // own reasoning above about `.suppressAutomaticGlassChrome()`
-                // needing to apply to the group as a whole) so both sit in
-                // the same trailing cluster. Always visible regardless of
-                // `canEdit` — per the intake spec's resolved open question,
-                // reading aloud isn't an ownership-sensitive action the way
-                // editing is — and placed to Edit's *left* so Edit stays the
-                // rightmost/primary CTA per this screen's existing
-                // gradient-outermost pill hierarchy.
+                // Read aloud lives in the bottom bar (`listenButton`).
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
-                    Button(action: toggleDictation) {
-                        dictationIconPill
-                    }
-                    .buttonStyle(.plain)
                     if let onSendInChat, !readOnly {
                         Button(action: onSendInChat) {
-                            sendInChatIconPill
+                            NoteRoundIcon(symbol: "paperplane")
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Send in chat")
                     }
                     if canEdit {
                         Button(action: editAction) {
-                            gradientPill("Edit", compact: true)
+                            NoteRoundIcon(symbol: "pencil", solid: true)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Edit")
                     }
                 }
                 .suppressAutomaticGlassChrome()
             }
-            // R1 (critique polish, task 20260828-note-reply-continuation-ios),
-            // corrected by task 20260829-note-detail-toolbar-visual-fix,
-            // feathered by task 20260829-note-detail-toolbar-edge-blur,
-            // removed outright by task
-            // 20260830-note-detail-scroll-fade-toolbar-bg: NoteDetailView had
-            // no scroll-edge treatment at all before R1, so long-note body
-            // text could visibly scroll under/collide with the Close/Edit
-            // toolbar pills. Through R1 and the two 08-29 tasks, the fix was
-            // always some flavor of a visible tint/gradient painted behind
-            // the toolbar via `.toolbarBackground` -- first plain
-            // `.ultraThinMaterial` (rejected live for compositing as a flat
-            // neutral-gray band against this screen's warm amber-bloom
-            // background), then a flat warm tint, then a top-opaque/
-            // bottom-clear gradient version of that same tint. All three
-            // versions produced a visible, distinct band behind the
-            // Close/Edit pills, which is exactly what this task's request
-            // asked to remove entirely -- "no distinct visible background
-            // band at all," pills reading as sitting directly on the bloom.
-            //
-            // That's safe now because the anti-scroll-collision duty this
-            // background always also carried has moved to a different
-            // mechanism: the `.mask` feather on the ScrollView above (see
-            // its comment) fades note content to fully transparent well
-            // before it reaches the pills' row, so there's no legible text
-            // left for the pills to visually collide with by the time
-            // content is that close to the top -- no separate non-visible
-            // guard (inset, reduced-opacity scrim, etc.) is needed alongside
-            // it. Confirmed by direct source read that `.toolbarBackground`
-            // and `.sharedBackgroundVisibility(.hidden)` (on both
-            // `ToolbarItem`s below) are unrelated, independent modifiers --
-            // hiding this background has no bearing on the doubled-outline
-            // fix; that fix stays exactly as `20260829-note-detail-toolbar-visual-fix`
-            // left it.
+            // No visible band behind the toolbar buttons (task
+            // 20260830-note-detail-scroll-fade-toolbar-bg). Page text scrolls
+            // below the progress bar and feathers out there (`.mask` in
+            // `pageScroll`).
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             // Editor sheet lives here — note is a guaranteed let constant,
@@ -499,18 +416,15 @@ struct NoteDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
 
-                Button(action: toggleDictation) { dictationIconPill }
-                    .buttonStyle(.plain)
-                    .frame(minWidth: 44, minHeight: 44)
                 if let onSendInChat, !readOnly {
-                    Button(action: onSendInChat) { sendInChatIconPill }
+                    Button(action: onSendInChat) { NoteRoundIcon(symbol: "paperplane") }
                         .buttonStyle(.plain)
-                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel("Send in chat")
                 }
                 if canEdit {
-                    Button(action: editAction) { gradientPill("Edit", compact: true) }
+                    Button(action: editAction) { NoteRoundIcon(symbol: "pencil", solid: true) }
                         .buttonStyle(.plain)
-                        .frame(minHeight: 44)
+                        .accessibilityLabel("Edit")
                 }
             }
             .padding(.horizontal, Theme.spacingSM)
@@ -532,146 +446,173 @@ struct NoteDetailView: View {
         }
     }
 
-    /// The scrolling note content, shared by the sheet and the inline (iPad panel) layouts.
+    /// Progress bar, pager and bottom bar, shared by the sheet and the inline
+    /// (iPad panel) layouts.
     private var detailScroll: some View {
+        VStack(spacing: 0) {
+            if pages.count > 1 {
+                NoteProgressBar(page: currentPage + 1, pageCount: pages.count)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+            }
+            pager
+            // Hidden while replying: the keyboard needs the room.
+            if !showReplyComposer {
+                bottomBar
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Non-lazy on purpose: a typed reply draft survives paging away and back.
+    private var pager: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(pages.indices, id: \.self) { index in
+                    pageScroll(index)
+                        .containerRelativeFrame(.horizontal)
+                        .id(index)
+                        .accessibilityHidden(index != currentPage)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $pageID)
+        .scrollIndicators(.hidden)
+        .scrollDisabled(pages.count == 1)
+        .accessibilityIdentifier("notePager")
+        .accessibilityScrollAction { edge in
+            if edge == .trailing { goToPage(currentPage + 1) }
+            if edge == .leading { goToPage(currentPage - 1) }
+        }
+        .onChange(of: currentPage) { _, page in
+            AccessibilityNotification.Announcement("Page \(page + 1) of \(pages.count)").post()
+        }
+    }
+
+    /// One page. Page 1 carries the note header; the last carries replies.
+    private func pageScroll(_ index: Int) -> some View {
                 ScrollView {
                     // ScrollViewReader scrolls the inline reply composer into
                     // view when it opens (task 20260909-reply-inline-editor).
                     ScrollViewReader { proxy in
-                    // No glassCard wrapper (per Direction B) — body flows
-                    // directly on the bloom background, full width, same
-                    // structure as before, just re-themed.
                     VStack(alignment: .leading, spacing: Theme.spacingMD) {
-                        Text(note.title.isEmpty ? "Untitled" : note.title)
-                            .font(.playfair(Theme.fontDisplayMD))
-                            .foregroundColor(Theme.parchment)
+                        if index == 0 {
+                            noteHeader
+                        }
 
-                        // Task 20260905-profile-photo: author indicator for
-                        // a note opened that wasn't authored by the viewer
-                        // (today, only reachable via the Friend Activity
-                        // note-preview flow -- DashboardView.openFriendNote
-                        // -> GET /notes/{user_id}/note/{note_id}, the one
-                        // note-fetch path that resolves both `username` and
-                        // `profile_photo_url` server-side). A viewer's own
-                        // note (the far more common case) never shows this --
-                        // same "no chip for yourself" convention as NoteRow's
-                        // showsAuthorChip.
-                        if showsParentAuthorChip {
-                            HStack(spacing: 8) {
-                                replyMonogram(note.username, photoURL: note.profile_photo_url)
-                                Text(note.username)
-                                    .font(.interScaled(Theme.fontSM, weight: .semibold))
-                                    .foregroundColor(Theme.textPrimary)
+                        let verseTag = NotePaging.verseTag(note.verses)
+                        if verseTag != nil || pages.count > 1 {
+                            NoteMetaRow(verseTag: verseTag, page: index + 1,
+                                        pageCount: pages.count, wraps: index == 0)
+                                .padding(.bottom, Theme.spacingSM)
+                        }
+
+                        if pages.indices.contains(index) {
+                            pageBody(pages[index])
+                        }
+
+                        if index == pages.count - 1 {
+                            // Inline reply composer (task 20260909-reply-inline-editor):
+                            // directly below the note body, replacing the former
+                            // ReplyComposerSheet sheet. Same postReplyDraft path.
+                            if isGroupNote && repliesLoaded && showReplyComposer {
+                                ReplyComposerInline(onPost: postReplyDraft, onClose: closeReplyComposer)
+                                    .id(Self.replyComposerScrollID)
+                                    .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
                             }
-                        }
 
-                        if readOnly {
-                            readOnlyBanner
-                        }
+                            // ── Replies (Option A "Continuation" — task
+                            // 20260828-note-reply-continuation-ios). Group notes
+                            // only, per mid-task product-intent correction: a
+                            // personal note (group_id empty) renders exactly as
+                            // it did before this task, no fetch, no section.
+                            // Also gated on repliesLoaded so a still-in-flight
+                            // fetch never flashes "REPLIES · 0" -- an
+                            // unresolved/absent state behaves like the empty
+                            // state, and neither branch below renders before
+                            // repliesLoaded is true. Reply UI is earned by
+                            // content, never rendered speculatively.
+                            //
+                            // Zero-replies empty state (task
+                            // 20260829-notes-first-reply-empty-state): the prior
+                            // task's own gating made a zero-reply group note
+                            // render nothing at all below the note body -- no
+                            // way to start the first reply, despite the backend
+                            // write path already handling that case fine. The
+                            // hairline/label/card-list/"See all" machinery below
+                            // stays gated on !replies.isEmpty exactly as before
+                            // (still correctly earned-by-content), but the
+                            // composer entry point itself is no longer inside
+                            // that same gate -- it now always renders once a
+                            // group note's replies have loaded, with a minimal
+                            // muted line standing in for the earned content when
+                            // there isn't any yet. Per the UI/UX preference
+                            // profile's empty-state guidance (minimal, not
+                            // illustrated), this reuses ghostPill/
+                            // showReplyComposer/postReplyDraft verbatim rather
+                            // than introducing anything new.
+                            if isGroupNote && repliesLoaded {
+                                if !replies.isEmpty {
+                                    Rectangle()
+                                        .fill(Theme.goldGradient)
+                                        .frame(height: 1)
 
-                        if !note.formattedTimestamp.isEmpty {
-                            sectionLabel(note.formattedTimestamp)
-                        }
+                                    repliesSectionLabel(replies.count)
 
-                        Rectangle()
-                            .fill(Theme.goldGradient)
-                            .frame(height: 1)
-
-                        NoteHTMLView(html: note.text)
-
-                        // Inline reply composer (task 20260909-reply-inline-editor):
-                        // directly below the note body, replacing the former
-                        // ReplyComposerSheet sheet. Same postReplyDraft path.
-                        if isGroupNote && repliesLoaded && showReplyComposer {
-                            ReplyComposerInline(onPost: postReplyDraft, onClose: closeReplyComposer)
-                                .id(Self.replyComposerScrollID)
-                                .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
-                        }
-
-                        // ── Replies (Option A "Continuation" — task
-                        // 20260828-note-reply-continuation-ios). Group notes
-                        // only, per mid-task product-intent correction: a
-                        // personal note (group_id empty) renders exactly as
-                        // it did before this task, no fetch, no section.
-                        // Also gated on repliesLoaded so a still-in-flight
-                        // fetch never flashes "REPLIES · 0" -- an
-                        // unresolved/absent state behaves like the empty
-                        // state, and neither branch below renders before
-                        // repliesLoaded is true. Reply UI is earned by
-                        // content, never rendered speculatively.
-                        //
-                        // Zero-replies empty state (task
-                        // 20260829-notes-first-reply-empty-state): the prior
-                        // task's own gating made a zero-reply group note
-                        // render nothing at all below the note body -- no
-                        // way to start the first reply, despite the backend
-                        // write path already handling that case fine. The
-                        // hairline/label/card-list/"See all" machinery below
-                        // stays gated on !replies.isEmpty exactly as before
-                        // (still correctly earned-by-content), but the
-                        // composer entry point itself is no longer inside
-                        // that same gate -- it now always renders once a
-                        // group note's replies have loaded, with a minimal
-                        // muted line standing in for the earned content when
-                        // there isn't any yet. Per the UI/UX preference
-                        // profile's empty-state guidance (minimal, not
-                        // illustrated), this reuses ghostPill/
-                        // showReplyComposer/postReplyDraft verbatim rather
-                        // than introducing anything new.
-                        if isGroupNote && repliesLoaded {
-                            if !replies.isEmpty {
-                                Rectangle()
-                                    .fill(Theme.goldGradient)
-                                    .frame(height: 1)
-
-                                repliesSectionLabel(replies.count)
-
-                                VStack(alignment: .leading, spacing: Theme.spacingMD) {
-                                    ForEach(displayedReplies) { reply in
-                                        replyCard(reply)
+                                    VStack(alignment: .leading, spacing: Theme.spacingMD) {
+                                        ForEach(displayedReplies) { reply in
+                                            replyCard(reply)
+                                        }
                                     }
+
+                                    if replies.count > 5 && !showAllReplies {
+                                        Button { showAllReplies = true } label: {
+                                            ghostPill("See all \(replies.count)")
+                                                .frame(minHeight: 44)
+                                                .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                } else {
+                                    Text("No replies yet.")
+                                        .font(.inter(Theme.fontSM))
+                                        .foregroundColor(Theme.textMuted)
                                 }
 
-                                if replies.count > 5 && !showAllReplies {
-                                    Button { showAllReplies = true } label: {
-                                        ghostPill("See all \(replies.count)")
+                                // Composer affordance is likewise group-notes-only
+                                // -- POST /notes/reply/{note_id} technically
+                                // already accepts replies to personal notes
+                                // (pre-existing backend behavior, unrelated to
+                                // this task), but this UI never newly exposes
+                                // that path. Reachable in both the populated and
+                                // zero-reply branches above.
+                                if !showReplyComposer {
+                                    Button {
+                                        withMotionAwareAnimation(.spring(response: 0.35, dampingFraction: 0.85), reduceMotion: reduceMotion) {
+                                            showReplyComposer = true
+                                        }
+                                    } label: {
+                                        ghostPill("Add a reply")
                                             .frame(minHeight: 44)
                                             .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityLabel("Add a reply")
+                                    .accessibilityFocused($replyTriggerFocused)
                                 }
-                            } else {
-                                Text("No replies yet.")
-                                    .font(.inter(Theme.fontSM))
-                                    .foregroundColor(Theme.textMuted)
-                            }
-
-                            // Composer affordance is likewise group-notes-only
-                            // -- POST /notes/reply/{note_id} technically
-                            // already accepts replies to personal notes
-                            // (pre-existing backend behavior, unrelated to
-                            // this task), but this UI never newly exposes
-                            // that path. Reachable in both the populated and
-                            // zero-reply branches above.
-                            if !showReplyComposer {
-                                Button {
-                                    withMotionAwareAnimation(.spring(response: 0.35, dampingFraction: 0.85), reduceMotion: reduceMotion) {
-                                        showReplyComposer = true
-                                    }
-                                } label: {
-                                    ghostPill("Add a reply")
-                                        .frame(minHeight: 44)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Add a reply")
-                                .accessibilityFocused($replyTriggerFocused)
                             }
                         }
                     }
-                    .padding(Theme.spacingLG)
+                    .padding(.horizontal, 24)
+                    .padding(.top, Theme.spacingMD)
+                    .padding(.bottom, 16)
                     .onChange(of: showReplyComposer) { _, open in
-                        guard open else { return }
+                        guard open, index == pages.count - 1 else { return }
                         // Wait for layout and the keyboard (editor focuses
                         // itself shortly after appearing), then centre it.
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
@@ -687,6 +628,106 @@ struct NoteDetailView: View {
                     }
                 }
                 .dismissesKeyboardOnScrollAndTap()
+                .accessibilityIdentifier("notePage-\(index)")
+                // Short top feather so scrolled text does not hard-cut under
+                // the progress bar. On the ScrollView, so it does not scroll.
+                .mask(
+                    VStack(spacing: 0) {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0),
+                                .init(color: .black, location: 1)
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                        .frame(height: 16)
+                        Color.black
+                    }
+                )
+    }
+
+    private func pageBody(_ page: NotePage) -> some View {
+        NotePageBody(page: page)
+    }
+
+    @ViewBuilder private var noteHeader: some View {
+        Text(note.title.isEmpty ? "Untitled" : note.title)
+            .font(.custom("PlayfairDisplay-SemiBold", size: 25, relativeTo: .title))
+            .foregroundColor(Theme.parchment)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+
+        // Task 20260905-profile-photo: author indicator for a note the viewer
+        // did not write; same "no chip for yourself" rule as NoteRow.
+        if showsParentAuthorChip {
+            HStack(spacing: 8) {
+                replyMonogram(note.username, photoURL: note.profile_photo_url)
+                Text(note.username)
+                    .font(.interScaled(Theme.fontSM, weight: .semibold))
+                    .foregroundColor(Theme.textPrimary)
+            }
+        }
+
+        if readOnly {
+            readOnlyBanner
+        }
+
+        if !note.formattedTimestamp.isEmpty {
+            sectionLabel(note.formattedTimestamp)
+        }
+    }
+
+    // ── Bottom bar: previous / Listen / next ───────────────────────────────
+    private var bottomBar: some View {
+        HStack(spacing: 8) {
+            if pages.count > 1 {
+                pageArrow("chevron.left", "Previous page", to: currentPage - 1)
+            }
+            listenButton
+            if pages.count > 1 {
+                pageArrow("chevron.right", "Next page", to: currentPage + 1)
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 64)
+        .background(Capsule().fill(Color(hex: "#2A2016")))
+        .overlay(Capsule().stroke(Theme.gold.opacity(0.32), lineWidth: 1))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func pageArrow(_ symbol: String, _ label: String, to index: Int) -> some View {
+        let enabled = pages.indices.contains(index)
+        return Button { goToPage(index) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(Theme.goldLight)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(label)
+    }
+
+    /// Reads the whole note from any page; paging does not stop it.
+    private var listenButton: some View {
+        Button(action: toggleDictation) {
+            HStack(spacing: 8) {
+                Image(systemName: isSpeakingNote ? "speaker.wave.2.fill" : "speaker.wave.2")
+                    .symbolEffect(.variableColor.iterative, isActive: isSpeakingNote && !reduceMotion)
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                    .foregroundColor(Theme.goldLight)
+                Text(isSpeakingNote ? "Stop" : "Listen")
+                    .foregroundColor(Theme.parchment)
+            }
+            .font(.interScaled(15, weight: .semibold))
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Capsule().fill(Theme.gold.opacity(0.12)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isSpeakingNote ? "Stop reading" : "Read note aloud")
     }
 
 
@@ -919,23 +960,6 @@ struct NoteDetailView: View {
             .overlay(Capsule().stroke(strokeColor, lineWidth: 1))
     }
 
-    // Task 20260914-dictation-tts (design step 1 spec): compact icon-only
-    // variant of ghostPill above — same capsule stroke/fill treatment and
-    // 32pt compact height, single centered icon instead of a text label.
-    // Deliberately not gradientPill's solid-gold CTA treatment: dictation is
-    // a secondary, non-destructive, always-available action (closer to
-    // Close than to the primary Edit CTA), and using Edit's own gradient
-    // here would read as a second primary action competing with it.
-    private var sendInChatIconPill: some View {
-        Image(systemName: "paperplane")
-            .font(.inter(Theme.fontSM))
-            .foregroundColor(Theme.textSecondary)
-            .frame(width: 32, height: 32)
-            .background(Capsule().fill(Theme.parchment.opacity(0.04)))
-            .overlay(Capsule().stroke(Theme.parchment.opacity(0.14), lineWidth: 1))
-            .accessibilityLabel("Send in chat")
-    }
-
     /// "Read only" capsule plus who shared it (shared-note view only).
     private var readOnlyBanner: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -956,17 +980,5 @@ struct NoteDetailView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Read only. \(sharedBanner ?? "")")
-    }
-
-    private var dictationIconPill: some View {
-        Image(systemName: isSpeakingNote ? "speaker.wave.2.fill" : "speaker.wave.2")
-            .symbolEffect(.variableColor.iterative, isActive: isSpeakingNote && !reduceMotion)
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-            .font(.inter(Theme.fontSM))
-            .foregroundColor(isSpeakingNote ? Theme.gold : Theme.textSecondary)
-            .frame(width: 32, height: 32)
-            .background(Capsule().fill(Theme.parchment.opacity(0.04)))
-            .overlay(Capsule().stroke(Theme.parchment.opacity(0.14), lineWidth: 1))
-            .accessibilityLabel(isSpeakingNote ? "Stop reading" : "Read note aloud")
     }
 }

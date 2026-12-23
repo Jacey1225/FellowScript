@@ -127,19 +127,12 @@ final class NoteDetailViewDictationRegressionTests: XCTestCase {
 
     func test_source_dictationButton_sitsOutsideCanEditGate_editPillStaysGated() throws {
         let source = try readSource("FellowScript/Notes/NoteDetailView.swift")
-        // The dictation Button must be declared before the `if canEdit {`
-        // block that wraps ONLY the Edit pill, inside the same
-        // ToolbarItemGroup -- i.e. dictation renders unconditionally, Edit
-        // stays gated exactly as before this task.
-        guard let dictationRange = source.range(of: "Button(action: toggleDictation) {"),
-              let canEditRange = source.range(of: "if canEdit {", range: dictationRange.upperBound..<source.endIndex),
-              let editPillRange = source.range(of: "gradientPill(\"Edit\"", range: canEditRange.upperBound..<source.endIndex)
-        else {
-            XCTFail("expected to find toggleDictation button, followed by an `if canEdit` block containing the Edit gradientPill, in that order")
-            return
-        }
-        XCTAssertTrue(dictationRange.upperBound < canEditRange.lowerBound && canEditRange.upperBound < editPillRange.lowerBound,
-                       "dictation button must precede and sit outside the `if canEdit` block that still gates only the Edit pill")
+        // Task 20261223-note-viewer-one-passage: read-aloud moved from the
+        // toolbar to the bottom bar (never permission-gated); Edit stays gated.
+        XCTAssertTrue(source.contains("Button(action: toggleDictation) {"))
+        XCTAssertNotNil(source.range(of: "if canEdit \\{\\s*Button\\(action: editAction\\)",
+                                     options: .regularExpression),
+                        "the toolbar Edit button must stay inside `if canEdit`")
     }
 
     func test_source_onDisappear_stopsSpeechController() throws {

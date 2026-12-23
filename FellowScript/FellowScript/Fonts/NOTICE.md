@@ -92,12 +92,16 @@ for "a documented license check ... recorded somewhere durable" (open question 6
 
 ## Source Serif 4
 
-- Files: `SourceSerif4-Regular.ttf`, `SourceSerif4-It.ttf` (static instances)
+- Files: `SourceSerif4-Regular.ttf`, `SourceSerif4-It.ttf`, `SourceSerif4-Bold.ttf`,
+  `SourceSerif4-BoldIt.ttf` (static instances; Bold and BoldIt added by task
+  `20261223-note-viewer-one-passage` from the same release)
 - Source: Adobe Fonts, `adobe-fonts/source-serif` release 4.005R (Desktop TTF).
 - License: **SIL Open Font License, Version 1.1** (full text and the Adobe
   copyright line: `OFL-SourceSerif4.txt` in this directory). Copyright
   2014 - 2023 Adobe, with Reserved Font Name "Source".
 - Used for Scripture text and references inside Ask AI only (`Theme.scripture()`
   and `Theme.scriptureRef()`); `Font.verseRef()` (Playfair) is unchanged for the
-  Bible tab. The font name is not used to imply endorsement.
-- PostScript names used: `SourceSerif4-Regular`, `SourceSerif4-It`.
+  Bible tab. The note viewer (`NotePageViews.swift`) uses all four faces for
+  note body text. The font name is not used to imply endorsement.
+- PostScript names used: `SourceSerif4-Regular`, `SourceSerif4-It`,
+  `SourceSerif4-Bold`, `SourceSerif4-BoldIt`.
