@@ -187,6 +187,9 @@ struct NoteDetailView: View {
     @State private var pages: [NotePage] = [NotePage()]
     @State private var pageID: Int? = 0
 
+    /// Geist's own line height is 1.3 x size; this brings title lines to 35pt.
+    @ScaledMetric(relativeTo: .title) private var titleLeading: CGFloat = 2.75
+
     private var currentPage: Int { min(max(pageID ?? 0, 0), pages.count - 1) }
 
     private func rebuildPages() {
@@ -408,13 +411,16 @@ struct NoteDetailView: View {
                 .accessibilityLabel("Back to notes")
                 .accessibilityFocused($backFocused)
 
-                Text(note.title.isEmpty ? "Untitled" : note.title)
+                // Page 1 already shows the title, so it is left out here; the
+                // empty text keeps the header from moving between pages.
+                Text(currentPage == 0 ? "" : (note.title.isEmpty ? "Untitled" : note.title))
                     .font(.inter(Theme.fontBody, weight: .semibold))
                     .foregroundColor(Theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityHidden(currentPage == 0)
 
                 if let onSendInChat, !readOnly {
                     Button(action: onSendInChat) { NoteRoundIcon(symbol: "paperplane") }
@@ -501,19 +507,23 @@ struct NoteDetailView: View {
                     // view when it opens (task 20260909-reply-inline-editor).
                     ScrollViewReader { proxy in
                     VStack(alignment: .leading, spacing: Theme.spacingMD) {
-                        if index == 0 {
-                            noteHeader
-                        }
+                        // Title, verse row and body carry their own spacing.
+                        VStack(alignment: .leading, spacing: 0) {
+                            if index == 0 {
+                                noteHeader
+                            }
 
-                        let verseTag = NotePaging.verseTag(note.verses)
-                        if verseTag != nil || pages.count > 1 {
-                            NoteMetaRow(verseTag: verseTag, page: index + 1,
-                                        pageCount: pages.count, wraps: index == 0)
-                                .padding(.bottom, Theme.spacingSM)
-                        }
+                            let verseTag = NotePaging.verseTag(note.verses)
+                            if verseTag != nil || pages.count > 1 {
+                                NoteMetaRow(verseTag: verseTag, page: index + 1,
+                                            pageCount: pages.count, wraps: index == 0)
+                                    .padding(.top, index == 0 ? 10 : 0)
+                            }
 
-                        if pages.indices.contains(index) {
-                            pageBody(pages[index])
+                            if pages.indices.contains(index) {
+                                pageBody(pages[index])
+                                    .padding(.top, 22)
+                            }
                         }
 
                         if index == pages.count - 1 {
@@ -609,7 +619,7 @@ struct NoteDetailView: View {
                         }
                     }
                     .padding(.horizontal, 24)
-                    .padding(.top, Theme.spacingMD)
+                    .padding(.top, 12)
                     .padding(.bottom, 16)
                     .onChange(of: showReplyComposer) { _, open in
                         guard open, index == pages.count - 1 else { return }
@@ -650,30 +660,39 @@ struct NoteDetailView: View {
         NotePageBody(page: page)
     }
 
-    @ViewBuilder private var noteHeader: some View {
-        Text(note.title.isEmpty ? "Untitled" : note.title)
-            .font(.custom("PlayfairDisplay-SemiBold", size: 25, relativeTo: .title))
-            .foregroundColor(Theme.parchment)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
+    private var noteHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(note.title.isEmpty ? "Untitled" : note.title)
+                .font(.custom("Geist-Bold", size: 24.5, relativeTo: .title))
+                .lineSpacing(titleLeading)
+                .foregroundColor(Theme.parchment)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, titleLeading / 2)
+                .accessibilityAddTraits(.isHeader)
 
-        // Task 20260905-profile-photo: author indicator for a note the viewer
-        // did not write; same "no chip for yourself" rule as NoteRow.
-        if showsParentAuthorChip {
-            HStack(spacing: 8) {
-                replyMonogram(note.username, photoURL: note.profile_photo_url)
-                Text(note.username)
-                    .font(.interScaled(Theme.fontSM, weight: .semibold))
-                    .foregroundColor(Theme.textPrimary)
+            // Task 20260905-profile-photo: author indicator for a note the viewer
+            // did not write; same "no chip for yourself" rule as NoteRow.
+            if showsParentAuthorChip {
+                HStack(spacing: 8) {
+                    replyMonogram(note.username, photoURL: note.profile_photo_url)
+                    Text(note.username)
+                        .font(.interScaled(Theme.fontSM, weight: .semibold))
+                        .foregroundColor(Theme.textPrimary)
+                }
             }
-        }
 
-        if readOnly {
-            readOnlyBanner
-        }
+            if readOnly {
+                readOnlyBanner
+            }
 
-        if !note.formattedTimestamp.isEmpty {
-            sectionLabel(note.formattedTimestamp)
+            if !note.formattedTimestamp.isEmpty {
+                Text(note.formattedTimestamp)
+                    .font(.interScaled(12.5, weight: .semibold, relativeTo: .caption))
+                    .tracking(1)
+                    .textCase(.uppercase)
+                    .foregroundColor(Color(hex: "#D9CCAF"))
+                    .frame(minHeight: 18)
+            }
         }
     }
 
@@ -779,7 +798,7 @@ struct NoteDetailView: View {
 
     // ── Replies: section label ─────────────────────────────────────────────
     // Distinct from the shared top-level `sectionLabel(_:)` (DashboardView.swift)
-    // used for the date eyebrow above -- the design spec calls for a heavier
+    // -- the design spec calls for a heavier
     // weight/larger size/brighter color for this one (SemiBold 12pt, tracking
     // ~1.2, full-opacity textGold) rather than reusing that helper's XXS/
     // tracking-5/textGoldMuted styling verbatim.

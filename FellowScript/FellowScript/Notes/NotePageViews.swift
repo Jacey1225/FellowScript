@@ -9,11 +9,12 @@ private extension Color {
     static let passageText = Color(hex: "#EFE3C6")
 }
 
-/// One page of the note body: heading lines in italic Playfair, the lines
-/// between them as one selectable serif block.
+/// One page of the note body: heading lines in Geist SemiBold, the lines
+/// between them as one selectable Geist block.
 struct NotePageBody: View {
     let page: NotePage
-    @ScaledMetric(relativeTo: .body) private var bodyLeading: CGFloat = 4.3
+    /// Geist's own line height is 1.3 x size; this brings body lines to 30pt.
+    @ScaledMetric(relativeTo: .body) private var bodyLeading: CGFloat = 6.5
 
     private struct Block: Identifiable {
         let id: Int
@@ -46,7 +47,8 @@ struct NotePageBody: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, index > 0 && !blocks[index - 1].heading ? 22 : 0)
-                        .padding(.bottom, 14)
+                        // 8pt to the body, plus half the body's line leading.
+                        .padding(.bottom, 8 + bodyLeading / 2)
                         .accessibilityAddTraits(.isHeader)
                 } else {
                     Text(Self.attributed(block.lines, heading: false))
@@ -85,16 +87,16 @@ struct NotePageBody: View {
     }
 
     private static func font(_ run: NoteRun, heading: Bool) -> Font {
-        // The heading style itself stands for bold.
-        if heading { return .custom("PlayfairDisplay-Italic", size: 30, relativeTo: .title) }
+        // The heading style itself stands for bold; headings stay upright.
+        if heading { return .custom("Geist-SemiBold", size: 29, relativeTo: .title) }
         let face: String
         switch (run.bold, run.italic) {
-        case (true, true):   face = "SourceSerif4-BoldIt"
-        case (true, false):  face = "SourceSerif4-Bold"
-        case (false, true):  face = "SourceSerif4-It"
-        case (false, false): face = "SourceSerif4-Regular"
+        case (true, true):   face = "Geist-BoldItalic"
+        case (true, false):  face = "Geist-Bold"
+        case (false, true):  face = "Geist-Italic"
+        case (false, false): face = "Geist-Regular"
         }
-        return .custom(face, size: 19.5, relativeTo: .body)
+        return .custom(face, size: 17.5, relativeTo: .body)
     }
 }
 

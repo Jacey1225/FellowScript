@@ -3,6 +3,7 @@
 // formatting survives, heading rule and fallback, paging, verse tag grouping.
 
 import XCTest
+import SwiftUI
 import UIKit
 @testable import FellowScript
 
@@ -175,11 +176,44 @@ final class NotePagingTests: XCTestCase {
         XCTAssertEqual(words(pages), words("See Psalm 45:3-5 and John 3:16 today"))
     }
 
-    func test_bundledSerifFaces_areRegistered() {
-        for face in ["SourceSerif4-Regular", "SourceSerif4-It", "SourceSerif4-Bold", "SourceSerif4-BoldIt",
-                     "PlayfairDisplay-Italic", "PlayfairDisplay-SemiBold"] {
-            XCTAssertNotNil(UIFont(name: face, size: 19), face)
+    func test_bundledViewerFaces_areRegistered() {
+        for face in ["Geist-Regular", "Geist-SemiBold", "Geist-Bold", "Geist-Italic", "Geist-BoldItalic"] {
+            XCTAssertEqual(UIFont(name: face, size: 19)?.fontName, face, face)
         }
+    }
+
+    func test_eachRunStyle_usesItsRealGeistFace() {
+        let cases: [(bold: Bool, italic: Bool, face: String, traits: UIFontDescriptor.SymbolicTraits)] = [
+            (false, false, "Geist-Regular", []),
+            (true, false, "Geist-Bold", .traitBold),
+            (false, true, "Geist-Italic", .traitItalic),
+            (true, true, "Geist-BoldItalic", [.traitBold, .traitItalic]),
+        ]
+        for c in cases {
+            let line = NoteLine(runs: [NoteRun(text: "w", bold: c.bold, italic: c.italic)])
+            let body = NotePageBody.attributed([line], heading: false)
+            XCTAssertEqual(body.runs.first?.font, Font.custom(c.face, size: 17.5, relativeTo: .body), c.face)
+            // Headings stay upright SemiBold whatever the stored run says.
+            let heading = NotePageBody.attributed([line], heading: true)
+            XCTAssertEqual(heading.runs.first?.font,
+                           Font.custom("Geist-SemiBold", size: 29, relativeTo: .title), c.face)
+            // The file itself carries the style, so nothing is synthesised.
+            let traits = UIFont(name: c.face, size: 17.5)?.fontDescriptor.symbolicTraits ?? []
+            XCTAssertEqual(traits.intersection([.traitBold, .traitItalic]), c.traits, c.face)
+        }
+    }
+
+    func test_geist_isUsedByTheNoteViewerOnly() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("FellowScript")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+        var users: Set<String> = []
+        for case let file as URL in files where file.pathExtension == "swift" {
+            if try String(contentsOf: file, encoding: .utf8).contains("\"Geist-") {
+                users.insert(file.lastPathComponent)
+            }
+        }
+        XCTAssertEqual(users, ["NoteDetailView.swift", "NotePageViews.swift"])
     }
 
     // ── Verse tag ────────────────────────────────────────────────────────────

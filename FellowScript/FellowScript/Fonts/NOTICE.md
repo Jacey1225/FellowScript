@@ -101,7 +101,20 @@ for "a documented license check ... recorded somewhere durable" (open question 6
   2014 - 2023 Adobe, with Reserved Font Name "Source".
 - Used for Scripture text and references inside Ask AI only (`Theme.scripture()`
   and `Theme.scriptureRef()`); `Font.verseRef()` (Playfair) is unchanged for the
-  Bible tab. The note viewer (`NotePageViews.swift`) uses all four faces for
-  note body text. The font name is not used to imply endorsement.
+  Bible tab. The font name is not used to imply endorsement.
 - PostScript names used: `SourceSerif4-Regular`, `SourceSerif4-It`,
   `SourceSerif4-Bold`, `SourceSerif4-BoldIt`.
+
+## Geist
+
+- Files: `Geist-Regular.ttf`, `Geist-SemiBold.ttf`, `Geist-Bold.ttf`,
+  `Geist-Italic.ttf`, `Geist-BoldItalic.ttf` (task `20261224-note-viewer-geist`)
+- Source: `vercel/geist-font` official release v1.10.0 (font version 1.900),
+  the published static TTFs, unmodified.
+- License: **SIL Open Font License, Version 1.1** (full text: `OFL-Geist.txt`,
+  from the same release archive). Copyright The Geist Project Authors. No
+  Reserved Font Name is declared. No endorsement is implied.
+- Used by the note viewer only (title, section headings, body).
+- PostScript names (verified from each file's `name` table):
+  `Geist-Regular`, `Geist-SemiBold`, `Geist-Bold`, `Geist-Italic`,
+  `Geist-BoldItalic`.

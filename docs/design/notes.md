@@ -219,6 +219,13 @@ Tapping a note card opens a detail view showing the full rich-text body (`NoteBo
 
 ### iOS presentation (`NoteDetailView` in `NotesListView.swift`)
 
+**Current layout ("One Passage", `Notes/NoteDetailView.swift`):** the note is
+read in swipeable pages with a progress bar and a previous / Listen / next
+bottom bar. The title, section headings and body use bundled Geist; the date
+and other controls use Inter. In the iPad inline panel the header shows the
+title only from page 2 on, since page 1 already carries it. The notes below
+describe the earlier Direction B restyle and are kept for history.
+
 The iOS read-only note viewer (`FellowScript/FellowScript/Notes/NotesListView.swift`,
 `NoteDetailView`) ships **Direction B — "Elevated CTA, lighter chrome"** of the
 restyle explored in `.claude/pipeline/20260813-note-viewer-mockups/design-notes.md`.

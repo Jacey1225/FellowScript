@@ -104,6 +104,11 @@
 		<string>SourceSerif4-It.ttf</string>
 		<string>SourceSerif4-Bold.ttf</string>
 		<string>SourceSerif4-BoldIt.ttf</string>
+		<string>Geist-Regular.ttf</string>
+		<string>Geist-SemiBold.ttf</string>
+		<string>Geist-Bold.ttf</string>
+		<string>Geist-Italic.ttf</string>
+		<string>Geist-BoldItalic.ttf</string>
 		<string>Inter-Regular.ttf</string>
 		<string>Inter-SemiBold.ttf</string>
 		<string>Inter-Bold.ttf</string>
