@@ -15,6 +15,9 @@ struct NotePageBody: View {
     let page: NotePage
     /// Geist's own line height is 1.3 x size; this brings body lines to 30pt.
     @ScaledMetric(relativeTo: .body) private var bodyLeading: CGFloat = 6.5
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Line width, to know whether a verse reference can fit on one line.
+    @State private var width: CGFloat = 0
 
     private struct Block: Identifiable {
         let id: Int
@@ -43,7 +46,7 @@ struct NotePageBody: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
                 if block.heading {
-                    Text(Self.attributed(block.lines, heading: true))
+                    Text(Self.attributed(block.lines, heading: true, width: width, typeSize: typeSize))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, index > 0 && !blocks[index - 1].heading ? 22 : 0)
@@ -51,7 +54,7 @@ struct NotePageBody: View {
                         .padding(.bottom, 8 + bodyLeading / 2)
                         .accessibilityAddTraits(.isHeader)
                 } else {
-                    Text(Self.attributed(block.lines, heading: false))
+                    Text(Self.attributed(block.lines, heading: false, width: width, typeSize: typeSize))
                         .lineSpacing(bodyLeading)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,9 +62,26 @@ struct NotePageBody: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
-    static func attributed(_ lines: [NoteLine], heading: Bool) -> AttributedString {
+    /// Whether `text` fits one line of `width` at the reader's text size.
+    /// An unknown width (0, before layout) counts as fitting.
+    static func fits(_ text: String, bold: Bool, heading: Bool, width: CGFloat,
+                     typeSize: DynamicTypeSize) -> Bool {
+        guard width > 0 else { return true }
+        let face = heading ? "Geist-SemiBold" : bold ? "Geist-Bold" : "Geist-Regular"
+        let size: CGFloat = heading ? 29 : 17.5
+        guard let base = UIFont(name: face, size: size) else { return true }
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let font = UIFontMetrics(forTextStyle: heading ? .title1 : .body)
+            .scaledFont(for: base, compatibleWith: traits)
+        return (text as NSString).size(withAttributes: [.font: font]).width <= width - 1
+    }
+
+    static func attributed(_ lines: [NoteLine], heading: Bool, width: CGFloat = 0,
+                           typeSize: DynamicTypeSize = .large) -> AttributedString {
         var out = AttributedString()
         for (i, line) in lines.enumerated() {
             if i > 0 {
@@ -69,7 +89,11 @@ struct NotePageBody: View {
                 newline.font = font(NoteRun(text: ""), heading: heading)
                 out.append(newline)
             }
-            for run in line.runs {
+            let bold = line.runs.contains(where: \.bold)
+            let whole = NotePaging.keepingReferencesWhole(line) {
+                fits($0, bold: bold, heading: heading, width: width, typeSize: typeSize)
+            }
+            for run in whole.runs {
                 var piece = AttributedString(run.text)
                 piece.font = font(run, heading: heading)
                 if let color = run.color {
@@ -113,7 +137,7 @@ struct NoteMetaRow: View {
             if let verseTag {
                 HStack(spacing: 8) {
                     Image(systemName: "book")
-                    Text(verseTag)
+                    Text(NotePaging.keepingReferencesWhole(NoteLine(runs: [NoteRun(text: verseTag)])).text)
                         .lineLimit(wraps ? nil : 1)
                         .truncationMode(.tail)
                         .fixedSize(horizontal: false, vertical: true)

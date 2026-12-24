@@ -255,6 +255,52 @@ enum NotePaging {
         return out
     }
 
+    // MARK: - Unbreakable references (display only)
+
+    /// Glues each verse reference so it cannot wrap: spaces become no-break
+    /// spaces and dashes get word joiners. When `fits` says the whole reference
+    /// is wider than the line (large Dynamic Type), it may break between the
+    /// book and "c:v" instead; the numbers never split and nothing truncates.
+    /// Offsets span runs, so a partly bold reference is handled too.
+    static func keepingReferencesWhole(_ line: NoteLine, fits: (String) -> Bool = { _ in true }) -> NoteLine {
+        let text = line.text as NSString
+        let refs = AskAiReply.verseRefs(in: line.text).map(\.range)
+        guard !refs.isEmpty else { return line }
+        var replaced: [Int: String] = [:]
+        for r in refs {
+            let ref = text.substring(with: r) as NSString
+            // The space before "c:v"; everything ahead of it is the book name.
+            let colon = ref.range(of: ":").location
+            let split = ref.rangeOfCharacter(from: .whitespacesAndNewlines, options: .backwards,
+                                             range: NSRange(location: 0, length: colon)).location
+            let whole = fits(ref as String)
+            let bookFits = whole || fits(ref.substring(to: split))
+            for i in 0..<ref.length {
+                let ch = ref.substring(with: NSRange(location: i, length: 1))
+                if ch == "-" || ch == "\u{2013}" || ch == "\u{2014}" {
+                    replaced[r.location + i] = "\u{2060}\(ch)\u{2060}"
+                } else if ch.allSatisfy(\.isWhitespace), whole || i > split || (i < split && bookFits) {
+                    replaced[r.location + i] = "\u{00A0}"
+                }
+            }
+        }
+        var out = line
+        var offset = 0
+        for n in out.runs.indices {
+            let ns = out.runs[n].text as NSString
+            var s = ""
+            var from = 0
+            for i in 0..<ns.length {
+                guard let new = replaced[offset + i] else { continue }
+                s += ns.substring(with: NSRange(location: from, length: i - from)) + new
+                from = i + 1
+            }
+            out.runs[n].text = s + ns.substring(from: from)
+            offset += ns.length
+        }
+        return out
+    }
+
     // MARK: - Pages
 
     static func paginate(_ lines: [NoteLine]) -> [NotePage] {

@@ -238,4 +238,59 @@ final class NotePagingTests: XCTestCase {
         XCTAssertNil(NotePaging.verseTag([]))
         XCTAssertNil(NotePaging.verseTag([[.string(""), .int(1), .int(1)]]))
     }
+
+    // MARK: - References never wrap
+
+    /// Lays `text` out in Geist at `width` and returns each visual line.
+    private func laidOut(_ text: String, size: CGFloat, width: CGFloat) -> [NSRange] {
+        let storage = NSTextStorage(string: text,
+                                    attributes: [.font: UIFont(name: "Geist-Regular", size: size)!])
+        let layout = NSLayoutManager()
+        let box = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        box.lineFragmentPadding = 0
+        storage.addLayoutManager(layout)
+        layout.addTextContainer(box)
+        var lines: [NSRange] = []
+        layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: box)) { _, _, _, glyphs, _ in
+            lines.append(layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil))
+        }
+        return lines
+    }
+
+    func test_references_stayOnOneLine_atEveryWidth() {
+        for ref in ["Isaiah 63:1-6", "1 Thessalonians 5:16-18", "Song of Solomon 8:6\u{2013}7"] {
+            for size in [CGFloat(17.5), 23] {
+                for width in stride(from: CGFloat(300), through: 420, by: 1) {
+                    for lead in ["", "warrior king motifs (", "the passage draws on the words of "] {
+                        let font = UIFont(name: "Geist-Regular", size: size)!
+                        let fits: (String) -> Bool = {
+                            ($0 as NSString).size(withAttributes: [.font: font]).width <= width - 1
+                        }
+                        let glued = NotePaging.keepingReferencesWhole(
+                            NoteLine(runs: [NoteRun(text: "\(lead)\(ref)) and more after it")]), fits: fits).text
+                        guard fits(ref) else { continue }
+                        let start = (lead as NSString).length
+                        let end = start + (glued as NSString).range(of: ")").location - start
+                        let touching = laidOut(glued, size: size, width: width)
+                            .filter { NSIntersectionRange($0, NSRange(location: start, length: end - start)).length > 0 }
+                        XCTAssertEqual(touching.count, 1, "\(ref) at \(size)pt, width \(width), after '\(lead)'")
+                    }
+                }
+            }
+        }
+    }
+
+    func test_reference_tooWideForTheLine_breaksOnlyBeforeTheNumbers() {
+        let line = NoteLine(runs: [NoteRun(text: "1 Thessalonians 5:16-18")])
+        // Only the book name fits.
+        let text = NotePaging.keepingReferencesWhole(line) { $0 == "1 Thessalonians" }.text
+        XCTAssertEqual(text, "1\u{00A0}Thessalonians 5:16\u{2060}-\u{2060}18")
+    }
+
+    func test_reference_splitAcrossRuns_isGlued_andOtherTextUntouched() {
+        let line = NoteLine(runs: [NoteRun(text: "see Isaiah ", bold: true), NoteRun(text: "63:1-6 today")])
+        let out = NotePaging.keepingReferencesWhole(line)
+        XCTAssertEqual(out.runs.map(\.text), ["see Isaiah\u{00A0}", "63:1\u{2060}-\u{2060}6 today"])
+        XCTAssertEqual(out.runs.map(\.bold), [true, false])
+    }
 }
