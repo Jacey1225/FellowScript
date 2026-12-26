@@ -18,7 +18,11 @@
     "verify_timeout_seconds": 25,
     "max_attempts": 2,
     "overall_deadline_seconds": 60,
+    "unverified_reserve_seconds": 12,
     "scripture_fallback_max_passages": 3,
-    "library_load_cap_mb": 150
+    "library_load_cap_mb": 150,
+    "scripture_lookup_max_passages": 5,
+    "scripture_lookup_max_chars": 2200,
+    "scripture_lookup_timeout_seconds": 8
   }
 }

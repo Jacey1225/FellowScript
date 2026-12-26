@@ -84,6 +84,7 @@ PURPOSE_MEMORY_SUMMARY = "ask_ai_memory_summary"
 PURPOSE_VERIFY = "ask_ai_verify"
 PURPOSE_CLASSIFY = "ask_ai_classify"
 PURPOSE_SEARCH = "ask_ai_search"
+PURPOSE_LOOKUP = "ask_ai_lookup"      # names Scripture references to read
 PURPOSE_HEARTBEAT_NOTE = "heartbeat_note"
 PURPOSE_HEARTBEAT_TEMPLATE = "heartbeat_template"
 PURPOSE_HEARTBEAT_TIMELINE = "heartbeat_timeline"
@@ -92,6 +93,7 @@ PURPOSE_DEBUG = "debug"
 
 _ASK_AI_PURPOSES = frozenset({
     PURPOSE_ANSWER, PURPOSE_MEMORY_SUMMARY, PURPOSE_VERIFY, PURPOSE_CLASSIFY, PURPOSE_SEARCH,
+    PURPOSE_LOOKUP,
 })
 HEARTBEAT_PURPOSES = frozenset({
     PURPOSE_HEARTBEAT_NOTE, PURPOSE_HEARTBEAT_TEMPLATE, PURPOSE_HEARTBEAT_TIMELINE,

@@ -93,6 +93,8 @@ class _R:
 
 
 def fake_cc(model, messages, max_tokens, timeout, *, user_id, purpose, extra_body=None):
+    if purpose == orc.PURPOSE_LOOKUP:  # bundled-Bible lookup: finds nothing here
+        return _R("NONE")
     CALLS.append({"model": model, "messages": messages, "purpose": purpose, "timeout": timeout,
                   "user_id": user_id, "max_tokens": max_tokens})
     q = JUD if purpose == orc.PURPOSE_VERIFY else ANS
@@ -150,6 +152,10 @@ def fake_tavily_post(payload, key, timeout):
 
 
 g._tavily_post = fake_tavily_post
+
+
+def unverified(content, fallback, citations):
+    return fallback is True and citations == [] and content.startswith(g.UNVERIFIED_NOTICE + "\n\n")
 
 
 def set_web(results=(), status=200, exc=None):
@@ -292,10 +298,11 @@ def test_trust_filter_library(uid):
     print("== only untrusted material found: honest fallback, no model call, nothing leaked")
     reset_model()
     res = run(uid, "Tell me about quarterstaff")
-    check("fallback with no model call", res.fallback is True and not CALLS, f"{res.verdict} {purposes()}")
+    check("one unverified call, no excerpt in it", purposes() == ["ask_ai_answer"] and "<source" not in all_prompts()
+          and "QUARTERBLOGMARK" not in all_prompts(), f"{res.verdict} {purposes()}")
     check("untrusted text never shown", "QUARTERBLOGMARK" not in res.content and "Random Blogger" not in res.content,
           res.content)
-    check("honest text only", res.content == g.FALLBACK_TEXT and res.citations == [], res.content)
+    check("labelled unverified, no citations", unverified(res.content, res.fallback, res.citations), res.content)
 
 
 def test_trust_filter_web(uid):
@@ -524,7 +531,8 @@ def test_library_search(uid):
     check("judge never sees history, only excerpts and the draft", "HISTORYCLAIM" not in judge_p)
     reset_model()
     res = run(uid, "What is the?")
-    check("stopword-only question: honest fallback, no model call", res.fallback and not CALLS and res.content == g.FALLBACK_TEXT, f"{res.fallback} {purposes()} {res.content[:80]}")
+    check("stopword-only question: unverified answer, one call",
+          unverified(res.content, res.fallback, res.citations) and purposes() == ["ask_ai_answer"], f"{purposes()} {res.content[:80]}")
 
 
 # ── 4. Verify gate ───────────────────────────────────────────────────────────
@@ -563,22 +571,23 @@ def test_verify_gate(uid):
           "failed a fact check" in prompt_text(CALLS[2]) and "claims God hates cats" in prompt_text(CALLS[2]))
     check("first (failed) draft is never delivered", "Bad first draft" not in res.content)
 
-    print("== verify: fail then fallback (bounded)")
+    print("== verify: fail then the unverified answer (bounded)")
     reset_model()
     ANS.extend(["Draft one [1].", "Draft two [1]."])
     JUD.extend(['{"verdict": "fail", "unsupported": ["a"]}', '{"verdict": "fail", "unsupported": ["b"]}'])
     res = run(uid, "What is zorblat quillfeather?")
     check("exactly max_attempts answers and judges, then stop",
-          purposes() == ["ask_ai_answer", "ask_ai_verify"] * BASE_CFG.max_attempts, str(purposes()))
+          purposes() == ["ask_ai_answer", "ask_ai_verify"] * BASE_CFG.max_attempts + ["ask_ai_answer"], str(purposes()))
     check("fallback, never a failed draft", res.fallback is True and res.verdict == "fallback_verify_failed"
-          and "Draft one" not in res.content and "Draft two" not in res.content and res.content.startswith(g.FALLBACK_TEXT),
+          and "Draft one" not in res.content and "Draft two" not in res.content and unverified(res.content, res.fallback, res.citations),
           res.content)
     use_cfg(max_attempts=1)
     reset_model()
     ANS.append("Only draft [1].")
     JUD.append('{"verdict": "fail", "unsupported": ["a"]}')
     res = run(uid, "What is zorblat quillfeather?")
-    check("max_attempts=1: no regenerate", purposes() == ["ask_ai_answer", "ask_ai_verify"] and res.fallback)
+    check("max_attempts=1: no regenerate",
+          purposes() == ["ask_ai_answer", "ask_ai_verify", "ask_ai_answer"] and res.fallback)
     use_cfg()
 
     print("== unresolved or missing citation is blocked before the judge")
@@ -618,64 +627,53 @@ def test_verify_gate(uid):
     reset_model()
     ANS.append("NO_ANSWER")
     res = run(uid, "What is zorblat quillfeather?")
-    check("NO_ANSWER: fallback without a judge call", res.fallback and purposes() == ["ask_ai_answer"], str(purposes()))
+    check("NO_ANSWER: unverified answer without a judge call",
+          unverified(res.content, res.fallback, res.citations) and purposes() == ["ask_ai_answer"] * 2, str(purposes()))
     reset_model()
-    ANS.append(requests.Timeout("down"))
+    ANS.append(requests.Timeout("slow"))
+    res = run(uid, "What is zorblat quillfeather?")
+    check("answer call timeout: unverified answer", res.verdict == "fallback_answer_timeout"
+          and unverified(res.content, res.fallback, res.citations), res.content)
+    reset_model()
+    ANS.append(requests.ConnectionError("down"))
     try:
         run(uid, "What is zorblat quillfeather?")
         check("answer model failure raises GroundingUnavailable", False, "returned")
     except g.GroundingUnavailable as e:
         check("answer model failure raises GroundingUnavailable (no ungrounded answer)", True)
         check("error text carries the exception type only, not user text", "zorblat" not in str(e).lower(), str(e))
-    use_cfg(overall_deadline_seconds=0)
+    use_cfg(overall_deadline_seconds=BASE_CFG.unverified_reserve_seconds)   # no time left for a cited answer
     reset_model()
     set_key(TAVILY_KEY)
     set_web([web("https://www.ligonier.org/x", "grace")])
     res = run(uid, "What is zorblat quillfeather?")
-    check("deadline already passed: no model call, no web search, honest fallback",
-          not CALLS and not POSTS and res.fallback is True, f"{purposes()} {len(POSTS)}")
+    check("cited deadline passed: no web search, only the unverified call",
+          purposes() == ["ask_ai_answer"] and not POSTS and res.verdict == "fallback_deadline"
+          and unverified(res.content, res.fallback, res.citations), f"{purposes()} {len(POSTS)} {res.verdict}")
     use_cfg()
     set_key(None)
 
 
 # ── 5. Fallback ──────────────────────────────────────────────────────────────
 def test_fallback(uid):
-    print("== fallback: labelled verbatim Scripture, no model call")
+    print("== no passing cited answer: labelled, no Scripture passages, no citations")
     use_cfg()
     set_key(None)
     reset_model()
-    ANS.extend(["Draft [1].", "Draft [1]."])
+    ANS.extend(["Draft [1].", "Draft [1].", "The vexillum may mean a banner [1]."])
     JUD.extend(['{"verdict": "fail", "unsupported": ["a"]}'] * 2)
     res = run(uid, "Tell me about vexillum")
-    check("verify exhausted -> fallback with Scripture", res.fallback and res.verdict == "fallback_verify_failed")
-    lines = res.content.splitlines()
-    check("honest text first, then the label, then the passage verbatim",
-          lines[0] == g.FALLBACK_TEXT and g.SCRIPTURE_LABEL in lines
-          and any("Testament 1:1-3" in ln and "The vexillum was raised" in ln for ln in lines), res.content)
-    check("wording is the agreed copy, pinned literally (client-visible text)",
-          "Scripture only, not interpretation:" in res.content
-          and g.FALLBACK_TEXT == "I couldn't find this addressed by the trusted Christian sources I rely on, so I won't guess.")
-    check("passage is cited as scripture with no URL (the vendored file is not a link)",
-          res.citations and all(c["kind"] == "scripture" and c["url"] == "" for c in res.citations), str(res.citations))
-    reset_model()
-    res = g.scripture_fallback(["vexillum"], [], BASE_CFG, "fallback_verify_failed")
-    check("scripture_fallback makes no model call", not CALLS and res.fallback and "vexillum" in res.content.lower())
-
-    print("== weak Scripture matches show nothing (a verse that does not answer would read like an answer)")
-    res = g.scripture_fallback(["wimplefold"], [], BASE_CFG, "fallback_no_sources")
-    check("single weak mention: honest text only", res.content == g.FALLBACK_TEXT and res.citations == [], res.content)
-    check("...even though the main search can retrieve it",
-          any(c.kind == "scripture" for c in g.library_search(["wimplefold"], [], BASE_CFG)))
-    cfg0 = use_cfg(scripture_fallback_max_passages=0)
-    res = g.scripture_fallback(["vexillum"], [], cfg0, "x")
-    check("scripture_fallback_max_passages=0 disables passages", res.content == g.FALLBACK_TEXT)
-    use_cfg()
-
-    print("== no sources at all: honest text, no model call")
+    check("verify exhausted -> unverified answer, markers stripped",
+          res.verdict == "fallback_verify_failed" and res.citations == [] and res.fallback
+          and res.content == g.UNVERIFIED_NOTICE + "\n\nThe vexillum may mean a banner.", res.content)
+    check("notice pinned literally (client-visible text)", g.UNVERIFIED_NOTICE ==
+          "I found no evidence for this in my trusted sources, but this is what I think is valid:")
+    check("no excerpt or rejected draft in the unverified prompt",
+          "<source" not in prompt_text(CALLS[-1]) and "Draft [1]" not in prompt_text(CALLS[-1]))
     reset_model()
     res = run(uid, "Tell me about nonexistentwordxyzzy")
-    check("nothing found -> FALLBACK_TEXT only", not CALLS and res.content == g.FALLBACK_TEXT and res.fallback, res.content)
-    check("the honest text names no guess", "won't guess" in g.FALLBACK_TEXT)
+    check("nothing found -> one unverified call", purposes() == ["ask_ai_answer"]
+          and unverified(res.content, res.fallback, res.citations), res.content)
 
 
 # ── 6. Tavily ────────────────────────────────────────────────────────────────
@@ -839,7 +837,8 @@ def test_metering(uid):
     def fake_post(url, headers=None, json=None, timeout=None):  # noqa: A002
         posts.append({"url": url, "body": json, "timeout": timeout})
         is_judge = "strict fact-checker" in json["messages"][0]["content"]
-        return Resp(PASS_JSON if is_judge else "Grace is free [1].")
+        is_lookup = "find Bible passages" in json["messages"][0]["content"]
+        return Resp("NONE" if is_lookup else PASS_JSON if is_judge else "Grace is free [1].")
 
     orc.chat_completion = _REAL_CC
     real_post = requests.post
@@ -850,16 +849,16 @@ def test_metering(uid):
         sql("DELETE FROM ask_ai_usage WHERE user_id=%s", (uid,))
         res = run(uid, "What is zorblat quillfeather?")
         check("answered", res.fallback is False)
-        check("two OpenRouter requests, both to the metered client's URL",
-              len(posts) == 2 and all(p["url"] == orc.BASEURL for p in posts), str([p["url"] for p in posts]))
+        check("three OpenRouter requests (lookup, answer, judge), all to the metered client's URL",
+              len(posts) == 3 and all(p["url"] == orc.BASEURL for p in posts), str([p["url"] for p in posts]))
         rows = sql("SELECT purpose, charged, calls, prompt_tokens, completion_tokens FROM ask_ai_usage "
                    "WHERE user_id=%s ORDER BY purpose", (uid,))
-        check("ledger has ask_ai_answer and ask_ai_verify, both charged, real token counts",
-              rows == [("ask_ai_answer", True, 1, 800, 200), ("ask_ai_verify", True, 1, 800, 200)], str(rows))
+        check("ledger has ask_ai_answer, ask_ai_lookup and ask_ai_verify, all charged, real token counts",
+              rows == [(p, True, 1, 800, 200) for p in ("ask_ai_answer", "ask_ai_lookup", "ask_ai_verify")], str(rows))
         check("request bodies use the answer model and the verify model",
-              posts[0]["body"]["model"] == g.ANSWER_MODEL and posts[1]["body"]["model"] == BASE_CFG.verify_model)
-        check("max_tokens bounded", posts[0]["body"]["max_tokens"] == g.ANSWER_MAX_TOKENS
-              and posts[1]["body"]["max_tokens"] == g.JUDGE_MAX_TOKENS)
+              posts[1]["body"]["model"] == g.ANSWER_MODEL and posts[2]["body"]["model"] == BASE_CFG.verify_model)
+        check("max_tokens bounded", posts[1]["body"]["max_tokens"] == g.ANSWER_MAX_TOKENS
+              and posts[2]["body"]["max_tokens"] == g.JUDGE_MAX_TOKENS)
     finally:
         requests.post = real_post
         orc.chat_completion = fake_cc
@@ -943,8 +942,8 @@ def test_ws(client, uid, hdr):
     ANS.extend(["Draft [1].", "Draft [1]."])
     JUD.extend(['{"verdict": "fail", "unsupported": ["a"]}'] * 2)
     fr = ws_one(client, uid, hdr, {"content": "What is zorblat quillfeather?"})
-    check("fallback frame: honest text, fallback true, still an assistant frame",
-          fr["role"] == "assistant" and fr["fallback"] is True and fr["content"].startswith(g.FALLBACK_TEXT), str(fr)[:200])
+    check("fallback frame: labelled unverified, no sources, still an assistant frame",
+          fr["role"] == "assistant" and unverified(fr["content"], fr["fallback"], fr["sources"]), str(fr)[:200])
     check("no legacy call on fallback", not LEGACY)
 
     print("== WS verse ask, flag on: grounded, ephemeral, nothing saved, verse is data")
@@ -982,7 +981,7 @@ def test_ws(client, uid, hdr):
     check("chat() saved the grounded text", sql("SELECT COUNT(*) FROM agent_messages WHERE user_id=%s AND content=%s",
                                                 (uid, text))[0][0] == 1)
 
-    print("== infrastructure failure -> role:error frame, never an ungrounded answer")
+    print("== library / database search down -> the unverified answer")
     real_conn = g._library_connection
 
     def dead():
@@ -994,16 +993,19 @@ def test_ws(client, uid, hdr):
             reset_model()
             LEGACY.clear()
             fr = ws_one(client, uid, hdr, frame)
-            check(f"{label}: library down -> role error", fr.get("role") == "error", str(fr)[:200])
+            check(f"{label}: library down -> labelled unverified answer", fr.get("role") == "assistant"
+                  and unverified(fr["content"], fr["fallback"], fr["sources"]), str(fr)[:200])
             check(f"{label}: no internals leaked", "hunter2" not in json.dumps(fr) and "password" not in json.dumps(fr))
-            check(f"{label}: no model call of any kind", not CALLS and not LEGACY, f"{purposes()} {len(LEGACY)}")
+            check(f"{label}: one model call, never _call_api", purposes() == ["ask_ai_answer"] and not LEGACY,
+                  f"{purposes()} {len(LEGACY)}")
     finally:
         g._library_connection = real_conn
+    print("== answer model unreachable -> role:error frame")
     for label, frame in (("persisted", {"content": "What is zorblat quillfeather?"}),
                          ("verse", {"content": "What is zorblat?", "verse_context": VERSE})):
         reset_model()
         LEGACY.clear()
-        ANS.append(requests.Timeout("model down secret-detail"))
+        ANS.append(requests.ConnectionError("model down secret-detail"))
         fr = ws_one(client, uid, hdr, frame)
         check(f"{label}: answer model down -> role error, nothing ungrounded",
               fr.get("role") == "error" and not LEGACY and "secret-detail" not in json.dumps(fr), str(fr)[:200])

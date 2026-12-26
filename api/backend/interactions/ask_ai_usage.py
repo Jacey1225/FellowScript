@@ -43,6 +43,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from backend.interactions.ask_ai_crisis import CARE_OPENER
 from backend.interactions import flags
 from backend.subscription.limits import LimitsManager
 from schemas.subscription import ASK_AI_LIMITS
@@ -72,7 +73,14 @@ MONTHLY_LIMIT_COPY = ("You've used this month's free Ask AI allowance. It resets
 INPUT_TOO_LONG_COPY = "That message is too long for free Ask AI. Shorten it to {limit} characters or less."
 UNAVAILABLE_COPY = "Ask AI isn't available right now. Please try again in a moment."
 
-for _copy in (DAILY_LIMIT_COPY, MONTHLY_LIMIT_COPY, INPUT_TOO_LONG_COPY, UNAVAILABLE_COPY):
+# A blocked message from someone in crisis gets the care text instead, then one
+# of these (no upsell).
+CARE_LIMIT_COPY = "Your message wasn't answered because your free Ask AI allowance is used up."
+CARE_TOO_LONG_COPY = ("Your message wasn't answered because it is too long. To ask it, shorten it to "
+                      "{limit} characters or less.")
+
+for _copy in (DAILY_LIMIT_COPY, MONTHLY_LIMIT_COPY, INPUT_TOO_LONG_COPY, UNAVAILABLE_COPY,
+              CARE_OPENER, CARE_LIMIT_COPY, CARE_TOO_LONG_COPY):
     assert not _IOS_RATE_COPY_RE.search(_copy), _copy
 
 
@@ -284,6 +292,22 @@ def input_too_long_frame(agent_id: str, chat_id: str, length: int) -> dict:
         "chat_id": chat_id,
         "timestamp": str(datetime.now()),
     }
+
+
+def care_frame(note: str, agent_id: str, chat_id: str, ephemeral: bool) -> dict:
+    """Sent in place of a block frame to someone in crisis. It is an ordinary
+    reply, not an error: web and iOS show their own copy for ``ask_ai_limit`` and
+    ignore its ``content``, but both display a reply. Never saved."""
+    frame = {
+        "role": "assistant",
+        "content": f"{CARE_OPENER}\n\n{note}",
+        "agent_id": agent_id,
+        "chat_id": chat_id,
+        "timestamp": str(datetime.now()),
+    }
+    if ephemeral:
+        frame["ephemeral"] = True
+    return frame
 
 
 def unavailable_frame(agent_id: str, chat_id: str, ephemeral: bool) -> dict:

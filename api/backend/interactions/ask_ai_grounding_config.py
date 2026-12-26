@@ -42,8 +42,12 @@ _INT_KEYS = (
     "verify_timeout_seconds",
     "max_attempts",
     "overall_deadline_seconds",
+    "unverified_reserve_seconds",
     "scripture_fallback_max_passages",
     "library_load_cap_mb",
+    "scripture_lookup_max_passages",
+    "scripture_lookup_max_chars",
+    "scripture_lookup_timeout_seconds",
 )
 _KEYS = _INT_KEYS + ("library_min_rank", "library_or_min_rank", "library_or_min_coverage", "tavily_enabled", "tavily_search_depth", "verify_model")
 
@@ -68,8 +72,12 @@ class AskAiGroundingConfig:
     verify_timeout_seconds: int
     max_attempts: int
     overall_deadline_seconds: int
-    scripture_fallback_max_passages: int
+    unverified_reserve_seconds: int      # part of the overall deadline kept for the unverified answer
+    scripture_fallback_max_passages: int   # unused: unverified answers carry no passages
     library_load_cap_mb: int
+    scripture_lookup_max_passages: int   # 0 turns the bundled-Bible lookup off
+    scripture_lookup_max_chars: int
+    scripture_lookup_timeout_seconds: int
 
 
 _cached: AskAiGroundingConfig | None = None
@@ -122,9 +130,18 @@ def _load() -> AskAiGroundingConfig:
         verify_timeout_seconds=_bounded("verify_timeout_seconds", raw["verify_timeout_seconds"], 1, 120),
         max_attempts=_bounded("max_attempts", raw["max_attempts"], 1, 5),
         overall_deadline_seconds=_bounded("overall_deadline_seconds", raw["overall_deadline_seconds"], 5, 300),
+        unverified_reserve_seconds=_bounded(
+            "unverified_reserve_seconds", raw["unverified_reserve_seconds"], 2,
+            max(2, raw["overall_deadline_seconds"] - 3)),
         scripture_fallback_max_passages=_bounded(
             "scripture_fallback_max_passages", raw["scripture_fallback_max_passages"], 0, 10),
         library_load_cap_mb=_bounded("library_load_cap_mb", raw["library_load_cap_mb"], 1, 5000),
+        scripture_lookup_max_passages=_bounded(
+            "scripture_lookup_max_passages", raw["scripture_lookup_max_passages"], 0, 6),
+        scripture_lookup_max_chars=_bounded(
+            "scripture_lookup_max_chars", raw["scripture_lookup_max_chars"], 200, 5000),
+        scripture_lookup_timeout_seconds=_bounded(
+            "scripture_lookup_timeout_seconds", raw["scripture_lookup_timeout_seconds"], 2, 30),
     )
     return cfg
 

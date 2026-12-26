@@ -235,7 +235,8 @@ def test_parsing_and_errors():
     check("heartbeat purposes exempt while agent_events == 0",
           orc.HEARTBEAT_PURPOSES <= orc.EXEMPT_PURPOSES and not (orc.HEARTBEAT_PURPOSES & orc.CHARGED_PURPOSES))
     check("ask_ai purposes charged",
-          {"ask_ai_answer", "ask_ai_memory_summary", "ask_ai_verify", "ask_ai_classify", "ask_ai_search"}
+          {"ask_ai_answer", "ask_ai_memory_summary", "ask_ai_verify", "ask_ai_classify", "ask_ai_search",
+           "ask_ai_lookup"}
           <= orc.CHARGED_PURPOSES)
     check("session_summary and debug exempt", {"session_summary", "debug"} <= orc.EXEMPT_PURPOSES)
 

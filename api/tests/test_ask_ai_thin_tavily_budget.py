@@ -55,6 +55,8 @@ class _R:
 
 
 def fake_cc(model, messages, max_tokens, timeout, *, user_id, purpose, extra_body=None):
+    if purpose == orc.PURPOSE_LOOKUP:  # bundled-Bible lookup: finds nothing here
+        return _R("NONE")
     CALLS.append({"messages": messages, "purpose": purpose})
     if purpose == orc.PURPOSE_VERIFY:
         return _R(PASS)
@@ -210,7 +212,8 @@ def main():
         WEB["results"] = [{"url": "https://www.jw.org/x", "content": "bad", "title": "t", "score": 0.9}]
         res = ask(uid, "quizzleberry dumplingspoon recipe")
         check("sent once and charged once (the request was made)", len(POSTS) == 1 and ledger(uid) == [(1, au.SEARCH_WEIGHTED_TOKENS, True)])
-        check("honest fallback, no model call, nothing from the bad host", res.fallback and not CALLS, res.verdict)
+        check("unverified answer, nothing from the bad host",
+              res.fallback and res.citations == [] and len(CALLS) == 1 and "jw.org" not in str(CALLS), res.verdict)
 
         print("== monthly ceiling with many thin questions")
         use_cfg(tavily_monthly_credit_ceiling=3)
