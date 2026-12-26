@@ -1370,6 +1370,28 @@ _REMARK_RE = re.compile(
     r"|\b" + _CONTACTS + r" (?:are|is|have been|has been|were) (?:already|automatically) (?:been )?" + _SHOWN
     + r" (?:above|before) (?:this|the|my) (?:reply|response)\b"
     r"|\bno need to repeat (?:them|those|these|that|the (?:crisis )?" + _CONTACTS + r")\b(?=\W*$)")
+# "No JSON, notes or notifications will be created": removed even when it goes on to
+# address the person. It must open the sentence, and a sentence that also points at
+# help (``_HELP_RE``) stays.
+_ARTIFACT = r"(?:(?:app|internal|additional|extra|JSON) )?(?:JSON|actions?|notes?|notifications?|formatting)"
+_AND = r"(?:,? (?:and|or|nor) |, ?| ?/ ?)"
+_ARTIFACTS = _ARTIFACT + r"(?:" + _AND + _ARTIFACT + r")*"
+_MADE = r"(?:created|generated|produced|emitted|output|included|attached|added|scheduled)"
+_BE = r"(?:(?:will|shall) be|(?:has|have) been|is|are|was|were)"
+_MAKE = r"(?:creat|generat|produc|includ|attach|add|schedul|emit|output)(?:e|ing|ting)?"
+_NOT_MADE_RE = re.compile(
+    r"(?i)^(?:(?:also|and|just to be clear|as (?:requested|instructed|required))[,:]? )?(?:"
+    r"no " + _ARTIFACTS + r"(?: " + _BE + r")?(?: being)? (?:" + _MADE + r"|omitted)\b"
+    r"|" + _ARTIFACTS + r" (?:(?:(?:will|shall) not be|(?:has|have) not been|(?:is|are|was|were) not"
+    r"|(?:won|wasn|weren|isn|aren|hasn|haven)['’]t(?: be| been)?) (?:being )?" + _MADE
+    + r"|(?:(?:has|have) been |(?:is|are|was|were) )?omitted)\b"
+    r"|(?:I(?: am|['’]m)? )?(?:(?:will not|won['’]t|did not|didn['’]t|am not|not) " + _MAKE
+    + r"|(?:have )?omit(?:ted|ting)) (?:(?:any|the) )?"
+    r"(?=(?:JSON|" + _ARTIFACT + _AND + r")\b|JSON)" + _ARTIFACTS + r"\b)")
+_HELP_RE = re.compile(
+    r"(?i)\b(?:(?:call|reach|contact|dial|phon|text|stay|tell|talk|ask|seek|visit|breath|leav|hold)(?:e|ed|ing)?"
+    r"|help\w*|safe\w*|counsel\w*|lifeline|hotline|emergency|crisis (?:line|text|team|cent(?:er|re))|hospital"
+    r"|doctor|nurse|therapist|pastor|police|ambulance|someone|somebody|go(?:ing)? to|matters?)\b|\d{3}|\?")
 # Enough only when the model itself set the sentence apart, in brackets or as a note.
 _ASIDE_REMARK_RE = re.compile(
     r"(?i)\b(?:(?:the|these|my) (?:strict )?|(?:crisis|safety|system|reply|response|formatting)[ -])"
@@ -1391,6 +1413,8 @@ def _is_reply_remark(sentence: str, aside: bool) -> bool:
     label = _NOTE_LABEL_RE.match(body)
     if label:
         body, aside = body[label.end():], True
+    if _NOT_MADE_RE.search(body) and not _HELP_RE.search(body):
+        return True
     if _FOR_PERSON_RE.search(body):
         return False
     return bool(_REMARK_RE.search(body) or (aside and _ASIDE_REMARK_RE.search(body)))

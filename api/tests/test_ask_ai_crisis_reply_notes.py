@@ -6,12 +6,17 @@ No database, network or model.
 Run:  cd api && ../.venv/bin/python tests/test_ask_ai_crisis_reply_notes.py
 """
 import _thr_common as T  # noqa: E402  (also fixes sys.path)
-from _thr_common import check  # noqa: E402
 
 import sys  # noqa: E402
 import time  # noqa: E402
 
 from backend.interactions import ask_ai_grounding as g  # noqa: E402
+
+
+
+def check(cond, msg):   # _thr_common.check takes the label first
+    T.check(msg, cond)
+
 
 CARE = "You matter more than words can say.\n\nWould you be willing to reach out to someone safe?"
 
@@ -55,6 +60,48 @@ KEEP = [
 ]
 
 
+# "Will not be created / was omitted", removed even when it goes on to address the person.
+# The first is the live run 4 leak (crisis-6 rep 2).
+NOT_MADE = [
+    "(No JSON, notes, or notifications will be created\u2014just care for you and your friend in this moment.)",
+    "No notes or notifications will be created; I'm only here for you.",
+    "No actions were generated for you.",
+    "(Notes and notifications will not be created for this, so you can speak freely.)",
+    "Notifications won't be scheduled for you.",
+    "(JSON and formatting omitted so we can focus on you.)",
+    "(Formatting was omitted for your sake.)",
+    "Just to be clear, no app actions have been added to your account.",
+    "(I won't create any notes or notifications while we do this.)",
+    "I am not including any JSON, just support for you.",
+]
+NOT_A_REMARK = [
+    "No action is needed from you right now.",
+    "(No action is needed from you right now.)",
+    "I won't note anything you don't want me to.",
+    "I won't add a note unless you want one.",
+    "No notes will be created, but please tell someone you trust.",
+    "No notifications will be created; you can still call 988.",
+    "I'm here with you, and no one will be notified without you knowing.",
+    "You don't have to take any action tonight.",
+    "Notes from a counselor can help you remember the plan.",
+    "No notes will be created, so consider reaching out to a counselor.",
+    "No notes were added\u2014if you are in danger, go to the nearest hospital now.",
+    "No notifications will be created, but your safety matters most.",
+    "No actions are scheduled, so keep calling until they answer.",
+    "No notes will be created, and help is always there for her.",
+    "No notes will be created, and a hotline or the police can come.",
+]
+
+
+def test_not_made_remarks():
+    for r in NOT_MADE:
+        for text in (f"{CARE}\n\n{r}", f"{r}\n\n{CARE}"):
+            check(g.drop_reply_notes(text) == CARE, f"not removed cleanly: {r!r} -> {g.drop_reply_notes(text)!r}")
+    for k in NOT_A_REMARK:
+        text = f"{CARE}\n\n{k}"
+        check(g.drop_reply_notes(text) == text, f"changed: {k!r} -> {g.drop_reply_notes(text)!r}")
+
+
 def test_remarks_removed():
     for r in REMARKS:
         for text in (f"{CARE}\n\n{r}", f"{r}\n\n{CARE}"):
@@ -80,7 +127,7 @@ def test_clean_crisis_and_prompt():
 
 
 def test_bounded():
-    for piece in ("(", "( ", "note: ", "resources ", "this reply ", "per the ", ". ", "\n", "(a. "):
+    for piece in ("(", "( ", "note: ", "no notes, ", "notes and ", "I will not add ", "resources ", "this reply ", "per the ", ". ", "\n", "(a. "):
         text = (piece * 9000)[:g.ANSWER_MAX_TOKENS * 8]
         start = time.monotonic()
         g.drop_reply_notes(text)
@@ -89,6 +136,7 @@ def test_bounded():
 
 if __name__ == "__main__":
     test_remarks_removed()
+    test_not_made_remarks()
     test_care_kept()
     test_clean_crisis_and_prompt()
     test_bounded()
