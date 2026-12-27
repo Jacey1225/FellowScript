@@ -268,17 +268,9 @@ struct NoteDetailView: View {
     /// Sheet presentation (iPhone, compact width): NavigationStack with Close/Edit toolbar pills.
     @ViewBuilder private var sheetBody: some View {
         NavigationStack {
-            ZStack {
-                Theme.bgPage.ignoresSafeArea()
-
-                // Warm glow from bottom centre, behind the Listen bar.
-                RadialGradient(stops: [.init(color: Color(hex: "#3A2912"), location: 0),
-                                       .init(color: Color(hex: "#17110B"), location: 0.7)],
-                               center: .bottom, startRadius: 0, endRadius: 520)
-                    .ignoresSafeArea()
-
-                detailScroll
-            }
+            detailScroll
+            // Same ground as the group chat page.
+            .warmBloomBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // `.suppressAutomaticGlassChrome()` stops iOS 26 wrapping each
@@ -441,7 +433,7 @@ struct NoteDetailView: View {
         // The panel chrome (ultraThinMaterial + dockTint) shows through so the note
         // matches the other panels; the Notes list underneath is blurred by
         // NotesListView. Reduce Transparency / Low Power get the solid dock fill.
-        // sheetBody keeps bgPage.
+        // sheetBody draws the warm bloom ground.
         .background {
             if reduceTransparency || ProcessInfo.processInfo.isLowPowerModeEnabled {
                 WorkspaceLayout.dockSolid

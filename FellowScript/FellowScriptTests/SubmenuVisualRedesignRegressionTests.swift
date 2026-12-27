@@ -158,10 +158,12 @@ final class SubmenuVisualRedesignRegressionTests: XCTestCase {
             return
         }
         let noteDetailViewBody = String(notesSource[detailStart.upperBound..<notesSource.endIndex])
-        XCTAssertTrue(noteDetailViewBody.contains("Theme.bgPage.ignoresSafeArea()"),
-                      "NoteDetailView's own root-screen background duplicate must remain untouched by this task")
-        XCTAssertFalse(noteDetailViewBody.contains(".warmBloomBackground()"),
-                       "NoteDetailView itself must not have been swept into this task's shared-modifier adoption")
+        // Task 20261227-note-viewer-background: the viewer now shares the
+        // group chat page's ground, replacing its own bottom-centre glow.
+        XCTAssertTrue(noteDetailViewBody.contains(".warmBloomBackground()"),
+                      "NoteDetailView must use the shared warm-bloom ground")
+        XCTAssertFalse(noteDetailViewBody.contains("RadialGradient("),
+                       "NoteDetailView must not draw its own glow over the shared ground")
 
         // AccountView.swift and ChatRootView.swift DO contain
         // `.warmBloomBackground()` now (their own in-scope sheets use it),
