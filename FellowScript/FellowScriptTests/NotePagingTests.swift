@@ -203,7 +203,7 @@ final class NotePagingTests: XCTestCase {
         }
     }
 
-    func test_geist_isUsedByTheNoteViewerOnly() throws {
+    func test_geist_isUsedOnlyByNoteViewerAndHighlightSurfaces() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("FellowScript")
         let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
@@ -213,7 +213,9 @@ final class NotePagingTests: XCTestCase {
                 users.insert(file.lastPathComponent)
             }
         }
-        XCTAssertEqual(users, ["NoteDetailView.swift", "NotePageViews.swift"])
+        // design-notes.md (task 20261227) asks for Geist in the highlights sheet and panel.
+        XCTAssertEqual(users, ["NoteDetailView.swift", "NotePageViews.swift", "FriendHighlightsView.swift",
+                               "VerseSelectionViews.swift", "HighlightSharingViews.swift"])
     }
 
     // ── Verse tag ────────────────────────────────────────────────────────────

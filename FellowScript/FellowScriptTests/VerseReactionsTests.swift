@@ -356,7 +356,10 @@ final class VerseReactionSourcePinTests: XCTestCase {
 
     func test_searchRow_showsEmojiWithSpokenName_decorativeGlyphHidden() throws {
         let s = try readSource("FellowScript/Notes/NotesListView+HighlightSearch.swift")
-        XCTAssertTrue(s.contains("result.emoji"))
+        // allEmoji: a passage row can carry several reactions (task 20261227).
+        XCTAssertTrue(s.contains("for emoji in result.allEmoji"))
+        XCTAssertTrue(s.contains("Text(result.allEmoji.prefix(3).joined()"))
+        XCTAssertTrue(s.contains(".accessibilityHidden(true)"))
         XCTAssertTrue(s.contains(#"parts.append("reacted with \(VerseReactionEmoji.name(for: emoji))")"#))
         XCTAssertTrue(s.contains(".accessibilityLabel(reactionLabel)"))
     }

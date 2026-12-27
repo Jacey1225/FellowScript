@@ -133,8 +133,6 @@ def test_all(client):
         }, headers={"cf-connecting-ip": "203.0.113.9"})
         client.cookies.clear()
         check("no sharing row written", sql("SELECT 1 FROM highlight_sharing WHERE user_id=%s", (fr,), fetch=True) == [])
-        # That repeat signup overwrites the account row (pre-existing behavior); restore the name.
-        sql("UPDATE users SET username = %s WHERE _id = %s", (fr_name, fr))
 
         print("=== sharing on ===")
         r = client.put(f"/notes/highlight-sharing/{fr}", json={"share_highlights": True}, headers=hdr(tfr))
