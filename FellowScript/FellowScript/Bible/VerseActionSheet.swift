@@ -526,7 +526,9 @@ struct VerseActionSheetModifier: ViewModifier {
                     .presentationSizing(.fitted)
                     .presentationDetents([.height(reader.verseSheetHeight), .large])
                     .presentationDragIndicator(.visible)
-                    .presentationBackground(Theme.bgPage)
+                    // The shared warm bloom the app's other sheets use, out to the
+                    // home-indicator area.
+                    .presentationBackground { Color.clear.warmBloomBackground() }
                     .presentationCornerRadius(Theme.radiusXL)
                     .onAppear {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { reader.revealVerseAboveSheet() }
