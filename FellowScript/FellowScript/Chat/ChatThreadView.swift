@@ -1476,6 +1476,8 @@ struct ChatThreadView: View {
     /// Updated Terms gate is accepted.
     @State private var pendingThreadStart: FSMessage? = nil
     @AccessibilityFocusState private var threadTitleFocused: Bool
+    /// Full frame of the phone page's bloom ground (global space).
+    @State private var pageGroundFrame: CGRect = .zero
     @FocusState private var composerFocused: Bool
     // Task 20261010-announcement-location-chat-replies: the message the composer
     // is replying to, and a one-shot scroll request for a tapped quote.
@@ -1819,17 +1821,13 @@ struct ChatThreadView: View {
     private var content: some View {
         ZStack {
             if !embedded {
-            Theme.bgPage.ignoresSafeArea()
-
-            // Warm bloom ground (shared visual language with ChatRootView/
-            // Notes) — Added item 2: whole-canvas ambient wash, identical
-            // values to ChatRootView.swift/NotesListView.swift/NoteEditorView.swift.
-            RadialGradient(colors: [Color(hex: "#D4922A").opacity(0.20), .clear],
-                           center: UnitPoint(x: 0.12, y: 0.16), startRadius: 10, endRadius: 380)
-                .ignoresSafeArea()
-            RadialGradient(colors: [Color(hex: "#B8761D").opacity(0.12), .clear],
-                           center: UnitPoint(x: 0.92, y: 0.60), startRadius: 10, endRadius: 340)
-                .ignoresSafeArea()
+                // Warm bloom ground, from the shared source of truth. Its full
+                // frame (safe areas included) is recorded so the composer backdrop
+                // can redraw the same ground in register with it.
+                Color.clear.warmBloomBackground()
+                Color.clear
+                    .ignoresSafeArea()
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pageGroundFrame = $0 }
             }
 
             VStack(spacing: 0) {
@@ -3140,6 +3138,19 @@ struct ChatThreadView: View {
         .accessibilityLabel("View session details: \(session.title), \(session.formattedStart)")
     }
 
+    /// The part of the full-page bloom ground that lies behind this view: the
+    /// page-sized ground, shifted back by this view's own position.
+    private var pageGroundSlice: some View {
+        GeometryReader { slice in
+            let origin = slice.frame(in: .global).origin
+            Color.clear
+                .warmBloomBackground()
+                .frame(width: pageGroundFrame.width, height: pageGroundFrame.height)
+                .offset(x: pageGroundFrame.minX - origin.x, y: pageGroundFrame.minY - origin.y)
+        }
+        .clipped()
+    }
+
     // ── Composer (mirrors chat.html's flush full-width `.input-bar`) ──────────
     // Task 20260904-messaging-attachments (design gate §1/§3): adds the
     // attach affordance and the staged (pre-send) attachment preview chip
@@ -3191,12 +3202,19 @@ struct ChatThreadView: View {
             .padding(.top, Theme.spacingSM)
             .padding(.bottom, Theme.spacingMD)
         }
-        // Translucent blurred composer: messages scroll underneath, and the top edge fades
-        // out (mask) instead of ending in a hard divider line.
+        // Messages scroll underneath the composer and fade out at its top edge
+        // (mask) instead of ending in a hard divider line. On iPhone the backdrop
+        // is the page's own bloom ground, so the bottom band cannot differ in tone
+        // from the rest of the screen (a material renders as a grey slab here).
+        // iPad sits on the workspace panel and keeps the translucent material.
         .background(alignment: .bottom) {
             ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                Rectangle().fill(Theme.bgPage.opacity(0.28))
+                if embedded {
+                    Rectangle().fill(.ultraThinMaterial)
+                    Rectangle().fill(Theme.bgPage.opacity(0.28))
+                } else {
+                    pageGroundSlice
+                }
             }
             .mask(
                 VStack(spacing: 0) {
