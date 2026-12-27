@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, Response, Depends, Request
+from psycopg2.errors import UniqueViolation
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
@@ -64,7 +65,7 @@ from db import DBManager, BACKUP_DB_NAME, _connect, create_tables
 from backend.errors import SaveFailedError, TimelineGenerationError, TemplateDerivationError, NoSummarizableContentError
 from backend.rate_limiting import get_client_ip, limiter
 from backend.subscription.owner_rewards import credit_signup_reward
-from backend.interactions.helpers import load_users_data, save_users_data, save_user_row
+from backend.interactions.helpers import load_users_data, save_users_data, save_user_row, insert_user_row
 from backend.interactions.attachments import generate_download_url, delete_object
 from backend.subscription.subscriptions import SubscriptionsManager
 from backend.auth.sessions import SessionManager
@@ -466,11 +467,20 @@ def persist_new_user(user: User) -> None:
     the Postgres ``users`` table gets the row that all DBManager-based
     features (friends, groups, notes, messages) query.
 
-    ``save_users_data`` writes only to Postgres now — there is no separate
-    JSON store to keep in sync. Without this insert, an account exists for
-    auth but is invisible to every relational feature.
+    Insert only: an existing row is never overwritten. Any failure raises, so a
+    caller can't go on to set up (or issue a session for) an account that was
+    not created.
+
+    Raises:
+        HTTPException 409: If the id, username or email is already taken.
     """
-    save_users_data({user.user_id: user.model_dump(exclude={"user_id"})})
+    try:
+        insert_user_row(user.user_id, user.model_dump(exclude={"user_id"}))
+    except UniqueViolation as e:
+        taken = {"users_username_key": "username already registered",
+                 "users_email_key": "email already registered"}
+        detail = taken.get(e.diag.constraint_name, "account already exists")
+        raise HTTPException(status_code=409, detail=detail) from e
 
 
 def find_by_apple_sub(users: dict, sub: str) -> tuple[str, dict] | None:
@@ -557,13 +567,12 @@ async def signup(request: Request, info: SignUp, response: Response) -> dict:
         dict: The new user record (excludes hash_pass).
 
     Raises:
-        HTTPException 409: If the username is already registered.
+        HTTPException 409: If the username or email is already registered.
     """
     users = load_users()
     if find_by_username(users, info.username):
         raise HTTPException(status_code=409, detail="username already registered")
     user = User(
-        user_id=info.user_id,
         username=info.username,
         email=info.email,
         hash_pass=bcrypt.hashpw(info.plain_pass.encode(), bcrypt.gensalt()).decode(),
@@ -1174,7 +1183,7 @@ async def google_auth(request: Request, info: GoogleAuth, response: Response) ->
         if sub:
             users = load_users()
             users[uid]["google_sub"] = sub
-            save_users(users)
+            save_user_row(uid, users[uid])
             data = users[uid]
         else:
             data = user.model_dump(exclude={"user_id"})
@@ -1301,7 +1310,7 @@ async def apple_auth(request: Request, info: AppleAuth, response: Response) -> d
         # via find_by_apple_sub instead of creating an orphaned duplicate.
         users = load_users()
         users[uid]["apple_sub"] = sub
-        save_users(users)
+        save_user_row(uid, users[uid])
         sm = SubscriptionsManager()
         try:
             sm.create_free_plan(uid)
