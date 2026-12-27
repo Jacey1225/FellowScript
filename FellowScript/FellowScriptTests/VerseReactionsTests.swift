@@ -324,17 +324,23 @@ final class VerseReactionSourcePinTests: XCTestCase {
         XCTAssertTrue(s.contains("capabilities.isEnabled(VerseReactionEmoji.flagName)"))
         XCTAssertTrue(s.contains("reactionEmoji: reactionsOn ? vm.reaction(verse: v.num) : nil"),
                       "flag off must not render any badge")
-        XCTAssertTrue(s.contains("if reactionsOn {\n            ReactionMenuSection("), "menu row only when flag on")
-        XCTAssertTrue(s.contains("onMore: { moreReactionsVerse = verse }"))
+        // Task 20261227-verse-action-sheet: the context menu became the action sheet.
+        let sheet = try readSource("FellowScript/Bible/VerseActionSheet.swift")
+        XCTAssertTrue(sheet.contains("if reactionsOn { emojiRow }"), "emoji row only when flag on")
+        XCTAssertTrue(sheet.contains("reactionsOn ? vm.reaction(verse: verse) : nil"), "remove button only when flag on")
+        XCTAssertTrue(sheet.contains("onAction(.moreReactions)"))
+        XCTAssertTrue(sheet.contains("case .moreReactions: moreReactionsVerse = target.verse"))
         XCTAssertTrue(s.contains("ReactionPickerSheet(emojis: VerseReactionEmoji.allEmoji"))
-        XCTAssertTrue(s.contains(#".accessibilityLabel("Add verse \(verse) to note")"#), "Add to Note untouched")
-        XCTAssertTrue(s.contains("Copy") && s.contains("Share"))
+        XCTAssertTrue(sheet.contains(#"label: "Add verse \(verse) to note""#), "Add to Note untouched")
+        XCTAssertTrue(sheet.contains("Copy") && sheet.contains("Share"))
     }
 
     func test_reader_accessibility() throws {
         let s = try readSource("FellowScript/Bible/BibleReaderView.swift")
         XCTAssertTrue(s.contains(#"label += ", reacted with \(VerseReactionEmoji.name(for: emoji))""#))
-        XCTAssertTrue(s.contains(#".accessibilityLabel("Remove reaction from verse \(verse)")"#))
+        let sheet = try readSource("FellowScript/Bible/VerseActionSheet.swift")
+        XCTAssertTrue(sheet.contains(#".accessibilityLabel("Remove reaction from verse \(verse)")"#))
+        XCTAssertTrue(s.contains(#"Button("Remove reaction from verse \(v.num)")"#))
         XCTAssertTrue(s.contains("reactionAccessibilityActions("), "VoiceOver custom actions")
         XCTAssertTrue(s.contains("reduceMotion"), "badge animation is Reduce Motion gated")
         XCTAssertTrue(s.contains("badgeSize"), "badge scales with Dynamic Type")
@@ -368,7 +374,7 @@ final class VerseReactionSourcePinTests: XCTestCase {
         let s = try readSource("FellowScript/Bible/BibleReaderView.swift")
         XCTAssertTrue(s.contains("selectedReactionSet(verse)) { react(verse: verse, emoji: $0) }"),
                       "grid pick goes through the same react path as the quick row")
-        XCTAssertTrue(s.contains("onMore: { moreReactionsVerse = verse }"))
+        XCTAssertTrue(s.contains("onMore: { moreReactionsVerse = v.num })"), "VoiceOver More reactions")
         XCTAssertEqual(VerseReactionEmoji.allEmoji.count, 10, "closed backend allowlist of 10")
         XCTAssertEqual(Set(VerseReactionEmoji.allEmoji).count, 10)
         XCTAssertTrue(Set(VerseReactionEmoji.quick).isSubset(of: Set(VerseReactionEmoji.allEmoji)),

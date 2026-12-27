@@ -20,6 +20,8 @@ final class VerseFrameStore {
         guard let v = boxes[verse]?.view, v.window != nil else { return nil }
         return v.convert(v.bounds, to: nil)
     }
+
+    func windowHeight(verse: Int) -> CGFloat? { boxes[verse]?.view?.window?.bounds.height }
 }
 
 /// Fills its host (placed as a `.background`), so its bounds equal the verse row.

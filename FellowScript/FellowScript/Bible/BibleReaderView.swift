@@ -3,7 +3,7 @@
 //         global.css (.bib-nav-*, .verse-span, .vnum, .chapter-card)
 // KEY STATE: curBook, curChapter, verses, highlights, bookmarks, fontSize, selectedVerse
 // INTERACTIONS: book/chapter picker sheet, font size cycle, bookmark popover,
-//               long-press verse → context menu (highlight, copy, add to note, share);
+//               long-press verse → action sheet (highlight, copy, add to note, share);
 //               "Add to Note" opens a new-note editor sheet prefilled with the verse
 // DEPENDENCY: Theme.swift, Models.swift, AppState.swift
 
@@ -281,6 +281,7 @@ final class BibleViewModel: ObservableObject {
                 revert(keys: Set(keys).union(passageIds.filter { $0.value == provisional }.keys),
                        highlights: before.0, passages: before.1)
                 saveError = error.localizedDescription
+                OnboardingEngine.shared.reportFailure(.highlightSaved, message: "We couldn't save that highlight. Try again.")
             }
         }
     }
@@ -565,10 +566,16 @@ struct BibleReaderView: View {
     @State private var showBookmarks     = false
     @State private var selectedVerse:    Int? = nil
     @State private var showHighlightFor: Int? = nil
-    @State private var moreReactionsVerse: Int? = nil   // verse whose full reaction picker sheet is open
-    @State private var addToNoteTarget:  VerseNoteDraft? = nil
-    @State private var sharePayload:     SharePayload? = nil   // task 20261011-ios-share-notes-highlights
-    @State private var chatShare:        ChatShareDraft? = nil // task 20261012-share-verses-notes-in-chat
+    @State var moreReactionsVerse: Int? = nil   // verse whose full reaction picker sheet is open
+    // Task 20261227-verse-action-sheet: the long-press sheet (Bible/VerseActionSheet.swift).
+    @State var verseSheet: VerseTarget? = nil
+    @State var pendingVerseAction: (VerseSheetAction, VerseTarget)? = nil
+    @State var verseAfterFriends: VerseTarget? = nil   // waiting for the friends sheet to close
+    @State var verseSheetHeight: CGFloat = 440
+    @State var pressedVerse: Int? = nil
+    @State var addToNoteTarget:  VerseNoteDraft? = nil
+    @State var sharePayload:     SharePayload? = nil   // task 20261011-ios-share-notes-highlights
+    @State var chatShare:        ChatShareDraft? = nil // task 20261012-share-verses-notes-in-chat
     @State private var pendingScrollVerse: Int? = nil
     // Task 20261112-verse-ask-ai: per-verse Ask AI overlay (see BibleReaderView+VerseAsk.swift).
     @State var verseAsk: VerseAskSession? = nil
@@ -724,10 +731,9 @@ struct BibleReaderView: View {
                     // ordering documented above), so taps inside either
                     // zone's horizontal band — including where a verse row
                     // renders — now reach this gesture and change chapter,
-                    // confirmed live in Simulator. Long-press still reaches
-                    // VerseRow's `.contextMenu` unaffected, since SwiftUI
-                    // triggers that via its own UIKit-backed long-press
-                    // recognizer, not this tap gesture.
+                    // confirmed live in Simulator. Long-press is VerseRow's own
+                    // UIKit recognizer (VerseLongPressGesture), which opens the
+                    // verse action sheet independently of this tap gesture.
                     GeometryReader { geo in
                         ScrollViewReader { proxy in
                             ScrollView(.vertical, showsIndicators: false) {
@@ -760,7 +766,7 @@ struct BibleReaderView: View {
                                     }
                                 }
                                 // End-of-chapter room: the last lines scroll fully above the floating tab bar.
-                                .padding(.bottom, friends.sheetPresented && !embedded ? geo.size.height * 0.7
+                                .padding(.bottom, (friends.sheetPresented || verseSheet != nil) && !embedded ? geo.size.height * 0.7
                                          : max(60, tabBarReserve + 28))
                                 .frame(maxWidth: embedded ? WorkspaceLayout.bibleColumnMaxWidth : .infinity, alignment: .leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -988,6 +994,7 @@ struct BibleReaderView: View {
         // a pull gesture would meaningfully trigger. No keyboard-dismiss
         // wiring either — this screen has no text input of its own.
         .modifier(ReaderHighlightsModifier(reader: self, vm: vm, friends: friends, appState: appState))
+        .modifier(VerseActionSheetModifier(reader: self, vm: vm))
         .task {
             vm.onRangeChanged = { [weak vm, weak notesVM] keys in
                 guard let vm else { return }
@@ -1031,10 +1038,10 @@ struct BibleReaderView: View {
             guard target != nil else { return }
             consumePendingBibleNav()
         }
-        // Share sheet for the long-press / VoiceOver Share verse action.
+        // Share sheet for the action sheet / VoiceOver Share verse action.
         .shareSheet(item: $sharePayload)
         .chatShareSheet(item: $chatShare)
-        // "Add to Note": new-note editor prefilled with the long-pressed verse.
+        // "Add to Note": new-note editor prefilled with the chosen verse.
         // Saves through the shared NotesViewModel (same path as NotesListView);
         // on failure the editor stays open with the inline error / upgrade
         // prompt and nothing is cached locally.
@@ -1092,13 +1099,13 @@ struct BibleReaderView: View {
     }
 
     /// Verse reactions are shown only when the `verse_reactions` flag is on (capabilities).
-    private var reactionsOn: Bool { appState.capabilities.isEnabled(VerseReactionEmoji.flagName) }
+    var reactionsOn: Bool { appState.capabilities.isEnabled(VerseReactionEmoji.flagName) }
 
     private func selectedReactionSet(_ verse: Int) -> Set<String> {
         vm.reaction(verse: verse).map { [$0] } ?? []
     }
 
-    private func react(verse: Int, emoji: String) {
+    func react(verse: Int, emoji: String) {
         vm.persistReaction(verse: verse, emoji: emoji, userId: appState.currentUser?.user_id ?? "")
     }
 
@@ -1130,7 +1137,7 @@ struct BibleReaderView: View {
             minHeight:     friendCount > 0 ? badgeRowHeight * max(1, fontSize / 17) : 0
         )
         .onboardingAnchor(v.num == vm.verses.first?.num ? .bibleVerses : nil)
-        .background { if verseAskAvailable { VerseFrameProbe(verse: v.num, store: verseFrames) } }
+        .background { VerseFrameProbe(verse: v.num, store: verseFrames) }
         .id(v.num)
         // Task 20260924-bible-verse-tap-select-removal: outside selection mode a
         // row has no tap gesture of its own, so taps reach the chapter-tap zones.
@@ -1138,37 +1145,39 @@ struct BibleReaderView: View {
         .contentShape(Rectangle())
         .gesture(TapGesture().onEnded { tapWhileSelecting(v.num) },
                  including: selection == nil ? .subviews : .all)
-        .contextMenu {
-            if selection == nil { verseContextMenu(verse: v.num, text: v.text, run: run) }
+        // Long-press (and secondary click) opens the action sheet; off while selecting.
+        .gesture(VerseLongPressGesture(
+            isEnabled: selection == nil,
+            onPressing: { down in
+                if down { pressedVerse = v.num } else if pressedVerse == v.num { pressedVerse = nil }
+            },
+            onOpen: {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                openVerseSheet(verse: v.num, text: v.text)
+            }))
+        .gesture(VerseSecondaryClickGesture(isEnabled: selection == nil) {
+            openVerseSheet(verse: v.num, text: v.text)
+        })
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.radius)
+                .fill(Theme.gold.opacity(pressedVerse == v.num ? 0.12 : 0))
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: pressedVerse)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        // Gold outline marks the verse the action sheet belongs to.
+        .overlay {
+            if verseSheet?.verse == v.num {
+                RoundedRectangle(cornerRadius: Theme.radius)
+                    .stroke(Theme.goldLight, lineWidth: 2)
+                    .padding(.horizontal, Theme.spacingSM)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .accessibilityLabel(verseAccessibilityLabel(v.num, v.text, run: run))
         .accessibilityValue(selection.map { $0.range.contains(v.num) ? "selected" : "not selected" } ?? "")
-        .accessibilityActions {
-            if selection != nil {
-                Button("Extend selection to verse \(v.num)") { extendSelection(to: v.num) }
-            } else {
-                if friendsOn {
-                    Button("Friends' highlights for verse \(v.num)") { openFriends(verse: v.num) }
-                }
-                if passagesOn {
-                    Button("Select verses from \(v.num)") { beginSelection(verse: v.num) }
-                }
-                Button("Share verse \(v.num)") { shareVerse(verse: v.num, text: v.text) }
-                if verseAskAvailable {
-                    Button("Ask AI about verse \(v.num)") { beginVerseAsk(verse: v.num, text: v.text) }
-                }
-                if appState.capabilities.sharedObjectsEnabled {
-                    Button("Send verse \(v.num) in chat") { sendVerseInChat(verse: v.num, text: v.text) }
-                }
-                if reactionsOn {
-                    reactionAccessibilityActions(
-                        emojis: VerseReactionEmoji.quick,
-                        selected: selectedReactionSet(v.num),
-                        onPick: { react(verse: v.num, emoji: $0) },
-                        onMore: { moreReactionsVerse = v.num })
-                }
-            }
-        }
+        .accessibilityActions { verseAccessibilityActions(v, run: run) }
         // Above the row so it wins over the edge chapter-tap gesture.
         .overlay(alignment: .topLeading) {
             if friendCount > 0 {
@@ -1178,90 +1187,76 @@ struct BibleReaderView: View {
         }
     }
 
+    /// VoiceOver row actions: everything the action sheet offers, plus opening it.
     @ViewBuilder
-    private func verseContextMenu(verse: Int, text: String, run: HighlightRun?) -> some View {
-        if reactionsOn {
-            ReactionMenuSection(
-                emojis: VerseReactionEmoji.quick,
-                selected: selectedReactionSet(verse),
-                onPick: { react(verse: verse, emoji: $0) },
-                onMore: { moreReactionsVerse = verse })
-            if vm.reaction(verse: verse) != nil {
-                Button(role: .destructive) {
-                    vm.persistRemoveReaction(verse: verse, userId: appState.currentUser?.user_id ?? "")
-                } label: {
-                    Label("Remove Reaction", systemImage: "face.dashed")
-                }
-                .accessibilityLabel("Remove reaction from verse \(verse)")
+    private func verseAccessibilityActions(_ v: (num: Int, text: String), run: HighlightRun?) -> some View {
+        if selection != nil {
+            Button("Extend selection to verse \(v.num)") { extendSelection(to: v.num) }
+        } else {
+            Button("Verse actions") { openVerseSheet(verse: v.num, text: v.text) }
+            if friendsOn {
+                Button("Friends' highlights for verse \(v.num)") { openFriends(verse: v.num) }
             }
-        }
-
-        // Highlight sub-menu — 5 color swatches (matches HighlightPicker)
-        Menu("Highlight") {
-            ForEach(Theme.highlightHex, id: \.self) { hex in
-                Button(action: {
-                    vm.persistHighlight(verse: verse, color: hex, userId: appState.currentUser?.user_id ?? "")
-                }) {
-                    Label(colorName(hex), systemImage: "circle.fill")
+            if passagesOn {
+                if run?.isPassage == true {
+                    Button("Adjust passage from verse \(v.num)") { beginSelection(verse: v.num) }
+                } else {
+                    Button("Select verses from \(v.num)") { beginSelection(verse: v.num) }
                 }
-            }
-            if vm.isHighlighted(verse: verse) != nil {
-                Divider()
-                Button("Clear Highlight", role: .destructive) {
-                    vm.persistClearHighlight(verse: verse, userId: appState.currentUser?.user_id ?? "")
-                }
-            }
-        }
-
-        if passagesOn {
-            if let run, run.isPassage {
-                Button("Adjust Passage", systemImage: "checklist") { beginSelection(verse: verse) }
-                passageMenu(run: run)
             } else {
-                Button("Select Verses", systemImage: "checklist") { beginSelection(verse: verse) }
+                ForEach(Theme.highlightHex, id: \.self) { hex in
+                    Button("Highlight verse \(v.num) \(HighlightColor.name(hex).lowercased())") {
+                        vm.persistHighlight(verse: v.num, color: hex, userId: appState.currentUser?.user_id ?? "")
+                    }
+                }
+                if vm.isHighlighted(verse: v.num) != nil {
+                    Button("Clear highlight from verse \(v.num)") {
+                        vm.persistClearHighlight(verse: v.num, userId: appState.currentUser?.user_id ?? "")
+                    }
+                }
             }
-        }
-
-        if friendsOn {
-            Button("Friends' Highlights", systemImage: "person.2") { openFriends(verse: verse) }
-        }
-
-        Button(action: { UIPasteboard.general.string = text }) {
-            Label("Copy", systemImage: "doc.on.doc")
-        }
-        .accessibilityLabel("Copy verse \(verse)")
-
-        verseAskMenuButton(verse: verse, text: text)
-
-        Button(action: {
-            let draft = VerseNoteDraft(book: vm.curBook, chapter: vm.curChapter, verse: verse, text: text)
-            // iPad workspace: edit inline in the Notes panel; iPhone keeps the sheet.
-            if embedded { appState.pendingNoteDraft = draft } else { addToNoteTarget = draft }
-        }) {
-            Label("Add to Note", systemImage: "note.text.badge.plus")
-        }
-        .accessibilityLabel("Add verse \(verse) to note")
-
-        Button(action: { shareVerse(verse: verse, text: text) }) {
-            Label("Share", systemImage: "square.and.arrow.up")
-        }
-        .accessibilityLabel("Share verse \(verse)")
-
-        if appState.capabilities.sharedObjectsEnabled {
-            Button(action: { sendVerseInChat(verse: verse, text: text) }) {
-                Label("Send in Chat", systemImage: "paperplane")
+            Button("Copy verse \(v.num)") { copyVerse(text: v.text) }
+            Button("Add verse \(v.num) to note") { addVerseToNote(verse: v.num, text: v.text) }
+            Button("Share verse \(v.num)") { shareVerse(verse: v.num, text: v.text) }
+            if verseAskAvailable {
+                Button("Ask AI about verse \(v.num)") { beginVerseAsk(verse: v.num, text: v.text) }
             }
-            .accessibilityLabel("Send verse \(verse) in chat")
+            if appState.capabilities.sharedObjectsEnabled {
+                Button("Send verse \(v.num) in chat") { sendVerseInChat(verse: v.num, text: v.text) }
+            }
+            if reactionsOn {
+                reactionAccessibilityActions(
+                    emojis: VerseReactionEmoji.quick,
+                    selected: selectedReactionSet(v.num),
+                    onPick: { react(verse: v.num, emoji: $0) },
+                    onMore: { moreReactionsVerse = v.num })
+                if vm.reaction(verse: v.num) != nil {
+                    Button("Remove reaction from verse \(v.num)") {
+                        vm.persistRemoveReaction(verse: v.num, userId: appState.currentUser?.user_id ?? "")
+                    }
+                }
+            }
         }
     }
 
+    func copyVerse(text: String) {
+        UIPasteboard.general.string = text
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    func addVerseToNote(verse: Int, text: String) {
+        let draft = VerseNoteDraft(book: vm.curBook, chapter: vm.curChapter, verse: verse, text: text)
+        // iPad workspace: edit inline in the Notes panel; iPhone keeps the sheet.
+        if embedded { appState.pendingNoteDraft = draft } else { addToNoteTarget = draft }
+    }
+
     /// Opens the recipient picker; the server rebuilds the verse text (WEB) on send.
-    private func sendVerseInChat(verse: Int, text: String) {
+    func sendVerseInChat(verse: Int, text: String) {
         chatShare = ChatShareDraft(payload: .verse(book: vm.curBook, chapter: vm.curChapter, verse: verse, text: text))
     }
 
     /// Opens the share sheet with reference + verse text + a link that opens the verse.
-    private func shareVerse(verse: Int, text: String) {
+    func shareVerse(verse: Int, text: String) {
         sharePayload = SharePayloads.verse(book: vm.curBook, chapter: vm.curChapter, verse: verse, text: text)
     }
 
@@ -1308,7 +1303,9 @@ struct BibleReaderView: View {
     private func chapterTapGesture(width: CGFloat) -> some Gesture {
         SpatialTapGesture()
             .onEnded { value in
-                guard !showNavSheet, selection == nil, width > 0 else { return }
+                // A long-press that opened the verse sheet must not also turn the page on release.
+                guard !showNavSheet, selection == nil, verseSheet == nil, verseAfterFriends == nil,
+                      width > 0 else { return }
                 let x = value.location.x
                 if x < width * 0.3 {
                     changeChapter(forward: false)
@@ -1362,8 +1359,6 @@ struct BibleReaderView: View {
         }
         .allowsHitTesting(false)
     }
-
-    private func colorName(_ hex: String) -> String { HighlightColor.name(hex) }
 }
 
 // ── Verse row ─────────────────────────────────────────────────────────────────

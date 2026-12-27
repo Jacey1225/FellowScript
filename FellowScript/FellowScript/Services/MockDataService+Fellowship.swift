@@ -11,8 +11,15 @@ extension MockDataService {
     }
 
     static var fellowshipCapabilities: FSCapabilities {
-        FSCapabilities(features: ["friend_highlights": true, "highlight_passages": true,
-                                  "chat_shared_objects": true], exploreLink: nil, termsCurrent: true)
+        var features = ["friend_highlights": true, "highlight_passages": true, "chat_shared_objects": true]
+        // Task 20261227-verse-action-sheet: opt-in extras for the sheet's variants.
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("UI-TESTING-VERSE-SHEET") {
+            features["verse_reactions"] = true
+            features["ask_ai_default_agent"] = true
+        }
+        if args.contains("UI-TESTING-PASSAGES-OFF") { features["highlight_passages"] = false }
+        return FSCapabilities(features: features, exploreLink: nil, termsCurrent: true)
     }
 
     /// Exodus 3: verse 2 single, verses 4-6 one passage, verse 8 single.
@@ -45,6 +52,10 @@ extension MockDataService {
     func fetchHighlightsWithReactions(userId: String) async throws -> [String: FSVerseHighlight] {
         if Self.isUITestingHighlights { return Self.fellowshipOwnHighlights }
         return try await fetchHighlights(userId: userId).mapValues { FSVerseHighlight(color: $0) }
+    }
+
+    func saveVerseReaction(userId: String, book: String, chapter: Int, verse: Int, color: String?, emoji: String) async throws {
+        guard Self.isUITestingHighlights else { throw AppError.networkError("Reactions aren't available right now.") }
     }
 
     func fetchHighlightSharing(userId: String) async throws -> FSHighlightSharing? {

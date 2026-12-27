@@ -158,22 +158,6 @@ extension BibleReaderView {
         vm.persistRemoveRange(range, userId: userId)
         cancelSelection()
     }
-
-    // MARK: Context menu
-
-    @ViewBuilder
-    func passageMenu(run: HighlightRun) -> some View {
-        Menu("Passage \(run.label)") {
-            ForEach(Theme.highlightHex, id: \.self) { hex in
-                Button { vm.persistPassage(run.verses, color: hex, userId: userId) } label: {
-                    Label(HighlightColor.name(hex), systemImage: "circle.fill")
-                }
-            }
-            Divider()
-            Button("Adjust Passage", systemImage: "checklist") { beginSelection(verse: run.start) }
-            Button("Remove Passage", role: .destructive) { removalRange = run.verses }
-        }
-    }
 }
 
 /// Friends loading, the iPhone sheet and selection lifecycle. A separate modifier
@@ -204,7 +188,10 @@ struct ReaderHighlightsModifier: ViewModifier {
             .sheet(isPresented: Binding(
                 get: { !reader.embedded && friends.sheetPresented },
                 set: { friends.sheetPresented = $0 }
-            ), onDismiss: { friends.focus = nil }) {
+            ), onDismiss: {
+                friends.focus = nil
+                reader.presentVerseAfterFriends()
+            }) {
                 FriendHighlightsSheet(bibleVM: vm, friends: friends, detent: reader.$friendsDetent,
                                       scrollToVerse: { reader.scrollToTopVerse = $0 })
                     .environmentObject(appState)

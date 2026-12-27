@@ -184,7 +184,7 @@ final class NoteEditorHeaderLayoutUITests: XCTestCase {
         assertEditorChromeLayout(app, path: "list-new")
     }
 
-    /// BibleReaderView verse long-press -> "Add to Note" (single-level sheet).
+    /// BibleReaderView verse long-press -> action sheet -> "Add to Note".
     func test_addToNoteFromBible_chromeStacksBelowStatusBar() {
         let app = launchSignedIn()
         let bibleTab = app.buttons["Bible"]
@@ -195,7 +195,7 @@ final class NoteEditorHeaderLayoutUITests: XCTestCase {
         verse.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.0)
         let addToNote = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@",
                                                          "Add to Note", "Add verse 1 to note")).firstMatch
-        XCTAssertTrue(addToNote.waitForExistence(timeout: 5), "expected the verse context menu.\n\(app.debugDescription)")
+        XCTAssertTrue(addToNote.waitForExistence(timeout: 5), "expected the verse action sheet.\n\(app.debugDescription)")
         addToNote.tap()
         assertEditorChromeLayout(app, path: "bible-add-to-note")
     }

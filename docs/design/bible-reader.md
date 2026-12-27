@@ -78,9 +78,8 @@ reliably changes chapter regardless of whether a verse row is under the
 touch. Verse selection is no longer reachable by tap at all: the gold
 `isSelected` tint on `VerseRow` is now driven solely by the existing
 search-jump-to-verse path (`pendingScrollVerse`), not by manual interaction.
-Long-press is unaffected — it still opens `VerseRow`'s `.contextMenu`
-(Highlight/Copy/Add to Note/Share) exactly as before, since SwiftUI surfaces
-that via its own long-press recognizer, independent of this tap gesture.
+Long-press on a verse is handled separately, by the row's own UIKit recognizer
+(see "Verse action sheet" below), and never changes chapter.
 
 Each zone still carries its own accessibility label/hint ("Previous chapter" /
 "Next chapter") via non-hit-testable marker views (`chapterTapZoneAccessibilityMarkers`)
@@ -90,6 +89,9 @@ the primary VoiceOver-accessible way to jump to any chapter, and long-press
 remains the sole way to reach a verse's own actions. The tap gesture is
 disabled while the dropdown is open. This replaced a prior horizontal
 `DragGesture` swipe as the sole way to change chapters on this screen.
+
+### Verse action sheet (iOS)
+Long-press (or secondary click) on a verse opens a bottom sheet, a compact form sheet on iPad: reference header, quick emoji reactions, a Select Verses / Adjust Passage row (five highlight swatches and Clear when the passages flag is off), and tiles for Add to Note, Ask AI, Friends' Highlights, Copy, Share and Send in Chat, each gated by its flag. Actions that open something run after the sheet has closed. It is disabled during verse selection, and the same actions are offered as VoiceOver row actions. Code: `Bible/VerseActionSheet.swift`.
 
 ### Highlight Palette
 - `HighlightPicker`: six swatches (warm gold, red, green, teal, purple, cream)

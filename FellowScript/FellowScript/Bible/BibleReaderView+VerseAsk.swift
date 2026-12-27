@@ -1,7 +1,7 @@
 // BibleReaderView+VerseAsk.swift -- task 20261112-verse-ask-ai (step 5).
 // Glue between the reader and the per-verse Ask AI overlay, kept out of the
-// BibleReaderView monolith. The verse .contextMenu stays the sole long-press
-// path: the new menu item only sets state that drives the overlay layer.
+// BibleReaderView monolith. Entry is the verse action sheet (VerseActionSheet.swift),
+// which dismisses first and then sets the state that drives the overlay layer.
 
 import SwiftUI
 
@@ -19,16 +19,6 @@ extension BibleReaderView {
     /// signed in. Fail closed: capabilities default to all-off.
     var verseAskAvailable: Bool {
         appState.capabilities.askAiEnabled && appState.currentUser != nil
-    }
-
-    @ViewBuilder
-    func verseAskMenuButton(verse: Int, text: String) -> some View {
-        if verseAskAvailable {
-            Button(action: { beginVerseAsk(verse: verse, text: text) }) {
-                Label("Ask AI", systemImage: "sparkles")
-            }
-            .accessibilityLabel("Ask AI about verse \(verse)")
-        }
     }
 
     func beginVerseAsk(verse: Int, text: String) {

@@ -1,7 +1,7 @@
 // VerseAddToNoteRegressionTests.swift — testing-gate coverage for task
 // 20260909-verse-add-to-note / 20261009-verse-add-to-note, step 2.
 //
-// The verse context menu's "Add to Note" used to set a @State nothing read.
+// The verse menu's "Add to Note" used to set a @State nothing read.
 // It now presents a prefilled new-note editor. Covered here:
 //   - VerseNotePrefill HTML building + escaping + no-fabrication on blank data
 //   - saving a prefilled note through the shared NotesViewModel.saveNote path
@@ -78,7 +78,9 @@ final class VerseAddToNoteRegressionTests: XCTestCase {
         XCTAssertTrue(s.contains("let draft = VerseNoteDraft(book:"))
         XCTAssertTrue(s.contains("if embedded { appState.pendingNoteDraft = draft } else { addToNoteTarget = draft }"))
         XCTAssertTrue(s.contains(".sheet(item: $addToNoteTarget)"))
-        XCTAssertTrue(s.contains(#".accessibilityLabel("Add verse \(verse) to note")"#))
+        let sheet = try readSource("FellowScript/Bible/VerseActionSheet.swift")
+        XCTAssertTrue(sheet.contains(#"label: "Add verse \(verse) to note""#))
+        XCTAssertTrue(sheet.contains("case .addToNote:     addVerseToNote(verse: target.verse, text: target.text)"))
     }
 
     func test_source_saveClosure_usesSharedSaveNote_andFailSoftContract() throws {
@@ -88,9 +90,10 @@ final class VerseAddToNoteRegressionTests: XCTestCase {
         XCTAssertTrue(s.contains("return notesVM.failedSaveMessage()"))
     }
 
-    func test_source_existingContextMenuActions_untouched() throws {
+    func test_source_existingVerseActions_untouched() throws {
         let s = try readSource("FellowScript/Bible/BibleReaderView.swift")
-        XCTAssertTrue(s.contains(#".accessibilityLabel("Copy verse \(verse)")"#))
+        let sheet = try readSource("FellowScript/Bible/VerseActionSheet.swift")
+        XCTAssertTrue(sheet.contains(#"label: "Copy verse \(verse)""#))
         XCTAssertTrue(s.contains("UIPasteboard.general.string = text"))
     }
 
