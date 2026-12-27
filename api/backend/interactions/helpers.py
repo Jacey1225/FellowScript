@@ -164,14 +164,26 @@ def load_users_data() -> dict:
         db.close()
 
 
+_INSERT_USER_SQL = (
+    "INSERT INTO users (_id, username, email, hash_pass, apple_sub, google_sub, timezone, "
+    "terms_accepted_at, terms_version, needs_profile_completion) "
+    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,COALESCE(%s, FALSE)) "
+)
+
+
+def _user_row_params(uid: str, d: dict) -> tuple:
+    return (uid, d.get("username", ""), d.get("email", ""),
+            d.get("hash_pass", ""), d.get("apple_sub"), d.get("google_sub"),
+            d.get("timezone"), d.get("terms_accepted_at"), d.get("terms_version"),
+            d.get("needs_profile_completion"))
+
+
 def _upsert_user_row(db: DB, uid: str, d: dict) -> None:
     # suspended_at is deliberately never written here (mirrors mfa_enabled's
     # exclusion) — only backend/moderation/admin_actions.py may set it, so a
     # routine profile edit can never un-suspend someone.
     db.cur.execute(
-        "INSERT INTO users (_id, username, email, hash_pass, apple_sub, google_sub, timezone, "
-        "terms_accepted_at, terms_version, needs_profile_completion) "
-        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,COALESCE(%s, FALSE)) "
+        _INSERT_USER_SQL +
         "ON CONFLICT (_id) DO UPDATE SET username=EXCLUDED.username, "
         "email=EXCLUDED.email, hash_pass=EXCLUDED.hash_pass, "
         "apple_sub=COALESCE(EXCLUDED.apple_sub, users.apple_sub), "
@@ -180,11 +192,25 @@ def _upsert_user_row(db: DB, uid: str, d: dict) -> None:
         "terms_accepted_at=COALESCE(EXCLUDED.terms_accepted_at, users.terms_accepted_at), "
         "terms_version=COALESCE(EXCLUDED.terms_version, users.terms_version), "
         "needs_profile_completion=COALESCE(EXCLUDED.needs_profile_completion, users.needs_profile_completion)",
-        (uid, d.get("username", ""), d.get("email", ""),
-         d.get("hash_pass", ""), d.get("apple_sub"), d.get("google_sub"),
-         d.get("timezone"), d.get("terms_accepted_at"), d.get("terms_version"),
-         d.get("needs_profile_completion")),
+        _user_row_params(uid, d),
     )
+
+
+def insert_user_row(uid: str, d: dict) -> None:
+    """Create one user's base row. Insert only: never touches an existing row.
+
+    Raises ``psycopg2.errors.UniqueViolation`` if the id, username or email is
+    already taken. Account creation must use this, not the upsert helpers.
+    """
+    db = DB()
+    try:
+        db.cur.execute(_INSERT_USER_SQL, _user_row_params(uid, d))
+        db.conn.commit()
+    except Exception:
+        db.conn.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def save_users_data(user_info: dict) -> None:

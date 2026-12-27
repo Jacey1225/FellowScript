@@ -103,7 +103,9 @@ class Note(BaseModel):
     timestamp: str = Field(default_factory=lambda: str(datetime.now()))
 
 class SignUp(BaseModel):
-    user_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    # No user_id here on purpose: the server decides every new account's id. A
+    # client-supplied one let a signup overwrite another account (unknown body
+    # fields are ignored, so a stray user_id is dropped, not rejected).
     username: str = Field(default_factory=str)
     email: str = Field(default_factory=str)
     plain_pass: str = Field(default_factory=str)
