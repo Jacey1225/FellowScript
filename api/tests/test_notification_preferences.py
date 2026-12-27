@@ -103,6 +103,9 @@ def opt_out(uid, ptype, value=False):
 def befriend(a, b):
     sql("INSERT INTO user_friends (user_id, friend_id) VALUES (%s,%s),(%s,%s) ON CONFLICT DO NOTHING",
         (a, b, b, a))
+    # Highlight pushes need the highlighter's "Share my highlights" (no row = off).
+    for uid in (a, b):
+        sql("INSERT INTO highlight_sharing (user_id, share) VALUES (%s, TRUE) ON CONFLICT (user_id) DO NOTHING", (uid,))
 
 
 # ------------------------------------------------------------------ A. DDL

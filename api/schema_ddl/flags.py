@@ -40,6 +40,8 @@ SEED_FLAG_NAMES = (
     "voice_messages",
     "ask_ai_free_usage_limit",
     "ask_ai_trusted_sources",
+    "friend_highlights",
+    "highlight_passages",
 )
 
 

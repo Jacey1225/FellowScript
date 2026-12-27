@@ -7,6 +7,7 @@ import psycopg2 as sql
 from schemas.users import User
 from schemas.message import Group
 from db import DBManager, _redact_db_error
+from backend.interactions.highlight_visibility import shared_with_sql
 from backend import content_store
 from backend.content_config import get_content_config
 from backend.errors import SaveFailedError
@@ -823,16 +824,27 @@ class GroupsManager(DBManager):
         ]
 
     def fetch_highlights(self) -> dict:
-        """Retrieve highlight data for all members of the group.
+        """Retrieve the highlights of group members the caller may see.
 
         Returns:
-            dict: Mapping of user_id -> {key -> color} for every group member.
+            dict: Mapping of user_id -> {key -> color} for the caller and for
+                members who are accepted, unblocked friends sharing highlights.
         """
         group = self.lookup("groups", {"_id": self.group_id})
         if not group:
             return {}
         _, group_data = list(group.items())[0]
         member_ids = group_data.get("users", [])
+        # Group membership alone grants nothing: only the caller and friends
+        # who share their highlights (highlight_visibility); everyone else is
+        # left out of the response entirely.
+        self.cur.execute(
+            "SELECT m.id::text FROM unnest(%s::uuid[]) AS m(id) "
+            "CROSS JOIN (SELECT %s::uuid AS id) v "
+            "WHERE m.id = v.id OR " + shared_with_sql("v.id", "m.id"),
+            (member_ids, self.user_id),
+        )
+        member_ids = [row[0] for row in self.cur.fetchall()]
         result: dict = {uid: {} for uid in member_ids}
         if member_ids:
             self.cur.execute(

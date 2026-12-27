@@ -2,11 +2,9 @@
 (task 20261009-highlight-search).
 
 Scope (deny by default, fail closed): a row is visible only when its owner is
-the viewer, or an accepted friend (``user_friends`` row owned by the viewer)
-with NO block in either direction -- the same predicate as
-``FriendsManager.get_friend_activity``. Group co-members who are not friends
-are never included. This reuses the existing friendship grant; it widens
-nothing.
+the viewer, or passes ``highlight_visibility.shared_with_sql`` (accepted friend,
+no block either way, sharing on, not suspended). Group co-members who are not
+friends are never included.
 
 Matching (all SQL parameterized; the query text is never logged):
 - ``"John 3:16"`` -> that verse; ``"John 3"`` -> that chapter; the book part
@@ -24,6 +22,7 @@ from fastapi import HTTPException
 from db import DBManager
 from backend.interactions import paging
 from backend.interactions.bible_text import _load_raw, parse_highlight_key, verse_text
+from backend.interactions.highlight_visibility import shared_with_sql
 
 MAX_QUERY_LENGTH = 100
 DEFAULT_PAGE_SIZE = 20
@@ -88,7 +87,7 @@ class HighlightSearch(DBManager):
         super().__init__()
         self.user_id = user_id
 
-    def search(self, q: str, limit: int | None, params: dict) -> dict:
+    def search(self, q: str, limit: int | None, params: dict, group_passages: bool = False) -> dict:
         q = validate_query(q)
         limit = paging.clamp_limit(limit, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)
         cursor = paging.decode_cursor(params, id_type="uuid", with_seq=False)
@@ -111,21 +110,18 @@ class HighlightSearch(DBManager):
         if not match_clauses:
             return paging.envelope("highlights", [], limit, False, None)
 
+        if group_passages:
+            return self._search_passages(match_clauses, match_params, limit, cursor, cursor_key)
+
         sql = (
             "SELECT h.user_id, u.username, h.key, h.color, h.emoji, "
             "COALESCE(h.timestamp, 'epoch'::timestamptz) AS ts "
             "FROM highlights h JOIN users u ON u._id = h.user_id "
-            "WHERE (h.user_id = %s OR ("
-            "  EXISTS (SELECT 1 FROM user_friends uf "
-            "          WHERE uf.user_id = %s AND uf.friend_id = h.user_id) "
-            "  AND NOT EXISTS ("
-            "    SELECT 1 FROM blocked_users b "
-            "    WHERE (b.blocker_id = h.user_id AND b.blocked_id = %s) "
-            "       OR (b.blocker_id = %s AND b.blocked_id = h.user_id))"
-            ")) "
+            "CROSS JOIN (SELECT %s::uuid AS id) v "
+            "WHERE (h.user_id = v.id OR " + shared_with_sql("v.id", "h.user_id") + ") "
             "AND (" + " OR ".join(match_clauses) + ") "
         )
-        sql_params: list = [self.user_id, self.user_id, self.user_id, self.user_id] + match_params
+        sql_params: list = [self.user_id] + match_params
         if cursor is not None:
             sql += (
                 "AND (COALESCE(h.timestamp, 'epoch'::timestamptz), h.user_id, h.key) "
@@ -165,4 +161,79 @@ class HighlightSearch(DBManager):
             o, _u, k, _c, _e, ts = rows[-1]
             next_cursor = paging.encode_cursor(ts, None, o)
             next_cursor["next_cursor_key"] = k
+        return paging.envelope("highlights", items, limit, has_more, next_cursor)
+
+    def _search_passages(self, match_clauses, match_params, limit, cursor, cursor_key) -> dict:
+        """One item per derived passage (see highlight_passages). Grouping happens
+        in SQL BEFORE the limit and cursor, so a passage is never split across
+        pages; a match on any member verse returns the whole passage."""
+        sql = (
+            # Visible rows with the verse number split out of the key.
+            "WITH visible AS ("
+            "  SELECT h.user_id, u.username, h.key, h.color, h.emoji, h.passage_id, "
+            "    COALESCE(h.timestamp, 'epoch'::timestamptz) AS ts, "
+            "    split_part(h.key, '-', 1) AS book, "
+            "    substring(h.key from '-([0-9]{1,3})-[0-9]{1,3}$')::int AS chapter, "
+            "    substring(h.key from '-([0-9]{1,3})$')::int AS verse, "
+            "    (" + " OR ".join(match_clauses) + ") AS matched "
+            "  FROM highlights h JOIN users u ON u._id = h.user_id "
+            "  CROSS JOIN (SELECT %s::uuid AS id) v "
+            "  WHERE h.key ~ '^[^-]+-[0-9]{1,3}-[0-9]{1,3}$' "
+            "    AND (h.user_id = v.id OR " + shared_with_sql("v.id", "h.user_id") + ")"
+            # Consecutive verses differ from their row number by a constant.
+            "), numbered AS ("
+            "  SELECT *, verse - ROW_NUMBER() OVER ("
+            "    PARTITION BY user_id, book, chapter, color, COALESCE(passage_id::text, key) ORDER BY verse"
+            "  ) AS run FROM visible"
+            "), passages AS ("
+            "  SELECT user_id, username, book, chapter, color, "
+            "    MAX(passage_id::text) AS passage_id, MAX(ts) AS ts, "
+            "    (array_agg(key ORDER BY verse))[1] AS first_key, "
+            "    array_agg(verse ORDER BY verse) AS verses, "
+            "    array_agg(emoji ORDER BY verse) AS emojis "
+            "  FROM numbered "
+            "  GROUP BY user_id, username, book, chapter, color, COALESCE(passage_id::text, key), run "
+            "  HAVING bool_or(matched)"
+            ") "
+            "SELECT user_id, username, book, chapter, color, passage_id, ts, first_key, verses, emojis "
+            "FROM passages "
+        )
+        sql_params: list = match_params + [self.user_id]
+        if cursor is not None:
+            sql += "WHERE (ts, user_id, first_key) < (%s::timestamptz, %s::uuid, %s) "
+            sql_params += [cursor.timestamp, cursor.id, cursor_key]
+        sql += "ORDER BY ts DESC, user_id DESC, first_key DESC LIMIT %s"
+        sql_params.append(limit + 1)
+
+        self.cur.execute(sql, sql_params)
+        rows = self.cur.fetchall()
+        has_more = len(rows) > limit
+        rows = rows[:limit]
+
+        items = []
+        for owner_id, username, book, chapter, color, passage_id, ts, key, verses, emojis in rows:
+            texts = [verse_text(book, chapter, v) for v in verses]
+            items.append({
+                "owner_id": str(owner_id),
+                "owner_username": username,
+                "is_self": str(owner_id) == self.user_id,
+                "key": key,
+                "book": book,
+                "chapter": chapter,
+                "verse": verses[0],
+                "verse_end": verses[-1],
+                "passage_id": passage_id,
+                "color": color,
+                "emoji": emojis[0],
+                "emojis": [{"verse": v, "emoji": e} for v, e in zip(verses, emojis) if e],
+                # Never a partial passage: any verse miss degrades to null.
+                "verse_text": " ".join(texts) if all(texts) else None,
+                "timestamp": str(ts) if ts else None,
+            })
+
+        next_cursor = None
+        if has_more and rows:
+            last = rows[-1]
+            next_cursor = paging.encode_cursor(last[6], None, last[0])
+            next_cursor["next_cursor_key"] = last[7]
         return paging.envelope("highlights", items, limit, has_more, next_cursor)

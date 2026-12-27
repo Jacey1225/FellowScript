@@ -108,6 +108,7 @@ DDL_MODULES = (
     "report_evidence",
     "ask_ai_usage",
     "ask_ai_library",
+    "highlight_sharing",
 )
 
 
@@ -486,6 +487,9 @@ def create_tables(cur):
     cur.execute("ALTER TABLE highlights ADD COLUMN IF NOT EXISTS timestamp TIMESTAMPTZ DEFAULT NOW()")
     # Task 20261009-verse-reactions: optional emoji reaction on a highlight (NULL = plain highlight).
     cur.execute("ALTER TABLE highlights ADD COLUMN IF NOT EXISTS emoji TEXT")
+    # Task 20261227-joined-highlights-fellowship: verses highlighted together share an id
+    # (NULL = single verse). See backend/interactions/highlight_passages.py.
+    cur.execute("ALTER TABLE highlights ADD COLUMN IF NOT EXISTS passage_id UUID")
 
     cur.execute(
         "CREATE TABLE IF NOT EXISTS bookmarks"

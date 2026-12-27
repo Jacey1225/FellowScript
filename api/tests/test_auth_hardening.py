@@ -178,6 +178,11 @@ TASK_ADDED_DDL = (
     # Task 20261204-voice-flag-on: content_reports.evidence_key + its index.
     "ADD COLUMN IF NOT EXISTS evidence_key TEXT",
     "idx_content_reports_evidence_key",
+    # Task 20261227-joined-highlights-fellowship: passage column, sharing table, two flag seeds.
+    "ADD COLUMN IF NOT EXISTS passage_id UUID",
+    "highlight_sharing",
+    "friend_highlights",
+    "highlight_passages",
 )
 
 

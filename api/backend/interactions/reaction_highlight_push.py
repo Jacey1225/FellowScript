@@ -12,13 +12,13 @@ Two pushes, each behind its own flag (evaluated for the RECIPIENT, ships OFF):
   stay silent. The claim is durable and race-safe (single statement).
 - ``notify_friend_highlight``: the highlighter's friends hear about the
   highlight. Recipients come from ``ActivityManager.friend_device_tokens``
-  (friends with a token, blocks excluded both ways), are capped at
+  (friends with a token, blocks excluded both ways), must pass
+  ``highlight_visibility`` (the highlighter shares highlights), are capped at
   ``MAX_FRIEND_RECIPIENTS`` per event, and must not have turned the setting off
   (``push_preferences.friend_highlight``, default on). At most one push per
   (highlighter, recipient) per hour via an atomic upsert on
-  ``friend_highlight_push_claims``. Highlights have no private visibility in
-  this codebase: they are already readable by accepted, unblocked friends
-  (see highlight_search), so friends are the only audience.
+  ``friend_highlight_push_claims``. A passage write sends one push naming the
+  range (``verse`` = start, plus ``verse_end``).
 
 Fail closed: any lookup error means no push. The claim is taken last, after
 every eligibility check. Payloads carry identifiers only; the alert text is
@@ -35,6 +35,7 @@ import logging
 import uuid
 
 from backend.interactions import flags
+from backend.interactions.highlight_visibility import viewers_who_can_see
 from backend.interactions.push_preferences import is_push_enabled
 from db import DBManager
 
@@ -169,7 +170,9 @@ async def notify_message_reaction(message_id: str, reactor_id: str, emoji: str, 
 
 # -- friend highlight push ------------------------------------------------------
 
-def _prepare_highlights(highlighter_id: str, book: str, chapter: int, verse: int) -> list[dict]:
+def _prepare_highlights(
+    highlighter_id: str, book: str, chapter: int, verse: int, verse_end: int | None = None,
+) -> list[dict]:
     hid = _canon(highlighter_id)
     if hid is None:
         return []
@@ -193,6 +196,11 @@ def _prepare_highlights(highlighter_id: str, book: str, chapter: int, verse: int
                 recipients[fid] = token
             if len(recipients) >= MAX_FRIEND_RECIPIENTS:
                 break
+        # Only recipients allowed to see this user's highlights (sharing on,
+        # their own friend row, no block); any error aborts the whole send.
+        allowed = viewers_who_can_see(db.cur, hid, list(recipients))
+        db.conn.rollback()
+        recipients = {rid: token for rid, token in recipients.items() if rid in allowed}
         if not recipients:
             return []
         db.cur.execute(
@@ -209,6 +217,11 @@ def _prepare_highlights(highlighter_id: str, book: str, chapter: int, verse: int
         db.conn.rollback()
         out: list[dict] = []
         reference = f"{book} {chapter}:{verse}"
+        data = {"action": HIGHLIGHT_ACTION, "friend_id": hid, "book": book,
+                "chapter": chapter, "verse": verse}
+        if verse_end is not None and verse_end > verse:
+            reference += f"-{verse_end}"
+            data["verse_end"] = verse_end
         for rid, token in recipients.items():
             if rid in opted_out or rid not in active or not flags.is_enabled(HIGHLIGHT_FLAG, rid):
                 continue
@@ -229,8 +242,7 @@ def _prepare_highlights(highlighter_id: str, book: str, chapter: int, verse: int
                 "token": token,
                 "title": "Friend highlight",
                 "body": f"{name} highlighted {reference}",
-                "data": {"action": HIGHLIGHT_ACTION, "friend_id": hid, "book": book,
-                         "chapter": chapter, "verse": verse},
+                "data": dict(data),
             })
         return out
     except Exception:
@@ -240,14 +252,16 @@ def _prepare_highlights(highlighter_id: str, book: str, chapter: int, verse: int
         am.close()
 
 
-async def notify_friend_highlight(highlighter_id: str, book: str, chapter: int, verse: int) -> None:
+async def notify_friend_highlight(
+    highlighter_id: str, book: str, chapter: int, verse: int, verse_end: int | None = None,
+) -> None:
     """Background task after a highlight was saved. Never raises."""
     from backend.interactions.push import send_push
 
     try:
         loop = asyncio.get_running_loop()
         batch = await loop.run_in_executor(
-            None, _prepare_highlights, highlighter_id, book, chapter, verse,
+            None, _prepare_highlights, highlighter_id, book, chapter, verse, verse_end,
         )
         sent = failed = 0
         for item in batch:

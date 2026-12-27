@@ -193,6 +193,12 @@ register("ask_ai_trusted_sources", exposed_in_capabilities=False)
 # ask_ai_trusted_sources path. Server-side only. Ships OFF; never flipped by the pipeline.
 register("ask_ai_evidence_gate", exposed_in_capabilities=False)
 
+# Friends' highlights in the reader and joined verse passages (task 20261227-joined-highlights-fellowship).
+# Gate the new endpoints (404 when off) and the clients' new UI. The "Share my highlights" setting and its
+# enforcement are never flagged. Ship OFF; never flipped by the pipeline.
+register("friend_highlights")
+register("highlight_passages")
+
 
 def _load_snapshot() -> dict[str, tuple[str, frozenset[str]]]:
     db = DBManager()

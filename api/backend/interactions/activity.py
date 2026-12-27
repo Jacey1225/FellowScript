@@ -233,7 +233,8 @@ class ActivityManager(DBManager):
 
         self.cur.execute(
             "SELECT key FROM highlights WHERE user_id = %s "
-            "ORDER BY timestamp DESC LIMIT 1",
+            # A passage write stamps every verse alike: take its first verse.
+            "ORDER BY timestamp DESC, length(key), key LIMIT 1",
             (user_id,),
         )
         row = self.cur.fetchone()

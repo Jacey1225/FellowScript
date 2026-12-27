@@ -335,6 +335,7 @@ async def _friend_went_active_notify() -> None:
         ActivityManager, NOTE_CREATED, NOTE_EDITED, NOTE_REPLIED, VERSE_HIGHLIGHTED,
     )
     from backend.interactions.bible_text import verse_text
+    from backend.interactions.highlight_visibility import viewers_who_can_see
     from backend.interactions.push import send_push
 
     _FRIEND_ACTIVITY_TEXT = {
@@ -385,8 +386,19 @@ async def _friend_went_active_notify() -> None:
         )
 
         for user_id, username, became_active_at, last_activity_type in pending:
-            body = _compose_body(am, user_id, username, last_activity_type)
-            for friend_id, token in tokens_by_user.get(str(user_id), []):
+            recipients = tokens_by_user.get(str(user_id), [])
+            if last_activity_type == VERSE_HIGHLIGHTED:
+                # Only friends allowed to see this user's highlights hear about
+                # them; a failed lookup sends nothing.
+                try:
+                    allowed = viewers_who_can_see(am.cur, str(user_id), [str(f) for f, _ in recipients])
+                except Exception as e:  # noqa: BLE001 - fail closed
+                    am.conn.rollback()
+                    logger.warning("Friend-went-active visibility lookup failed: %s", type(e).__name__)
+                    allowed = set()
+                recipients = [(f, t) for f, t in recipients if str(f).lower() in allowed]
+            body = _compose_body(am, user_id, username, last_activity_type) if recipients else None
+            for friend_id, token in recipients:
                 if not token or str(friend_id).lower() in friend_activity_off:
                     continue
                 try:

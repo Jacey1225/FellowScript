@@ -366,14 +366,15 @@ async def fetch_group_replies(user_id: str, note_id: str, group_id: str, _: str 
 
 @group_router.get("/{user_id}/{group_id}/highlights")
 async def fetch_group_highlights(user_id: str, group_id: str, _: str = Depends(require_match("user_id"))) -> dict:
-    """Retrieve highlight data for all members of a group.
+    """Retrieve highlight data for the group members the caller may see (self
+    and friends who share their highlights).
 
     Args:
         user_id: UUID of the requesting user.
         group_id: ID of the group.
 
     Returns:
-        dict: Mapping of user_id -> highlights dict for every group member.
+        dict: Mapping of user_id -> highlights dict for each visible member.
 
     Raises:
         HTTPException 403: If the caller is not a member of the group.

@@ -1,11 +1,16 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, Query, Request
+from pydantic import BaseModel, StrictBool
 from schemas.users import Note
+import psycopg2 as sql
 from db import DBManager
 from backend.errors import SaveFailedError
 from backend.interactions.groups import GroupsManager
 from backend.subscription.limits import check_limit, check_note_chars
 from backend.interactions.activity import ActivityManager, NOTE_CREATED, NOTE_EDITED, NOTE_REPLIED, VERSE_HIGHLIGHTED
-from backend.interactions.bible_text import is_valid_reference
+from backend.interactions.bible_text import is_valid_reference, parse_highlight_key
+from backend.interactions import flags
+from backend.interactions.highlight_passages import MAX_COLOR_LENGTH, delete_range, parse_range, write_passage
+from backend.interactions.highlight_visibility import get_share_setting, set_share_setting, shared_with_sql
 from backend.auth.dependencies import get_current_user, require_match
 from backend.moderation.content_filter import check_clean, ContentRejected, rejection_message
 from backend.interactions.attachments import generate_download_url
@@ -75,14 +80,24 @@ def _can_view_note(note_data: dict, user_id: str) -> bool:
 async def get_highlights(
     user_id: str,
     include_emoji: bool = Query(default=False),
+    include_passage: bool = Query(default=False),
     _: str = Depends(require_match("user_id")),
 ) -> dict:
     """Default shape ``{key: color}`` is unchanged for old clients; with
-    ``include_emoji=true`` it is ``{key: {"color": ..., "emoji": ... | null}}``."""
+    ``include_emoji=true`` it is ``{key: {"color": ..., "emoji": ... | null}}``,
+    and adding ``include_passage=true`` to that adds ``"passage_id"``."""
     db = DBManager()
     try:
         # highlights has a composite PK (user_id, key) with no _id column,
         # so lookup() would collapse all rows; use cursor for the read only.
+        if include_emoji and include_passage:
+            db.cur.execute(
+                "SELECT key, color, emoji, passage_id::text FROM highlights WHERE user_id = %s", (user_id,),
+            )
+            return {
+                row[0]: {"color": row[1], "emoji": row[2], "passage_id": row[3]}
+                for row in db.cur.fetchall()
+            }
         if include_emoji:
             db.cur.execute("SELECT key, color, emoji FROM highlights WHERE user_id = %s", (user_id,))
             return {row[0]: {"color": row[1], "emoji": row[2]} for row in db.cur.fetchall()}
@@ -101,23 +116,180 @@ async def search_highlights(
     cursor_timestamp: str | None = Query(default=None),
     cursor_id: str | None = Query(default=None),
     cursor_key: str | None = Query(default=None),
+    group: str | None = Query(default=None, description="'passage' returns one item per joined passage"),
     _: str = Depends(require_match("user_id")),
 ) -> dict:
-    """Search the viewer's own highlights plus accepted (unblocked) friends'.
+    """Search the viewer's own highlights plus those of friends who share theirs.
 
     Newest first, keyset-paginated. See backend/interactions/highlight_search.py
     for matching and visibility rules. Query text is never logged.
 
     Raises:
-        HTTPException 422: empty/over-long/NUL query or malformed cursor.
+        HTTPException 422: empty/over-long/NUL query, malformed cursor or unknown ``group``.
     """
+    if group not in (None, "passage"):
+        raise HTTPException(status_code=422, detail="Unsupported group")
     manager = HighlightSearch(user_id)
     try:
         params = {k: v for k, v in request.query_params.items()
                   if k in ("cursor_timestamp", "cursor_id", "cursor_key")}
-        return manager.search(q, limit, params)
+        return manager.search(q, limit, params, group_passages=group == "passage")
     finally:
         manager.close()
+
+
+# -- Share my highlights (never flagged: it is a privacy setting) --
+
+class HighlightSharing(BaseModel):
+    share_highlights: StrictBool
+
+
+@notes_router.get("/highlight-sharing/{user_id}")
+async def get_highlight_sharing(user_id: str, _: str = Depends(require_match("user_id"))) -> dict:
+    db = DBManager()
+    try:
+        share, asked = get_share_setting(db.cur, user_id)
+        return {"share_highlights": share, "asked": asked}
+    finally:
+        db.close()
+
+
+@notes_router.put("/highlight-sharing/{user_id}")
+async def put_highlight_sharing(
+    user_id: str, body: HighlightSharing, _: str = Depends(require_match("user_id")),
+) -> dict:
+    db = DBManager()
+    try:
+        try:
+            set_share_setting(db.cur, user_id, body.share_highlights)
+            db.conn.commit()
+        except sql.Error as e:
+            db.conn.rollback()
+            logger.error("DB_WRITE_FAILURE op=upsert table=highlight_sharing error=%s", type(e).__name__)
+            raise SaveFailedError() from e
+        return {"share_highlights": body.share_highlights, "asked": True}
+    finally:
+        db.close()
+
+
+# -- Friends' highlights for one chapter (flag friend_highlights) --
+
+def _require_flag(name: str, user_id: str) -> None:
+    if not flags.is_enabled(name, user_id):
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+@notes_router.get("/highlight/{user_id}/friends")
+async def get_friend_chapter_highlights(
+    user_id: str,
+    book: str = Query(...),
+    chapter: int = Query(...),
+    _: str = Depends(require_match("user_id")),
+) -> dict:
+    """Highlights in one chapter by friends who share theirs (visibility:
+    backend/interactions/highlight_visibility.py). Friends with nothing visible
+    are omitted; the caller is never included."""
+    _require_flag("friend_highlights", user_id)
+    if not is_valid_reference(book, chapter, 1):
+        raise HTTPException(status_code=400, detail="Not a recognized Bible reference")
+    db = DBManager()
+    try:
+        db.cur.execute(
+            "SELECT u._id::text, u.username, u.profile_photo_key, "
+            "h.key, h.color, h.emoji, h.timestamp, h.passage_id::text "
+            "FROM (SELECT %s::uuid AS id) v "
+            "JOIN user_friends f ON f.user_id = v.id AND f.friend_id <> v.id "
+            "JOIN users u ON u._id = f.friend_id "
+            "JOIN highlights h ON h.user_id = u._id "
+            "WHERE h.key LIKE %s AND " + shared_with_sql("v.id", "u._id"),
+            (user_id, f"{book}-{chapter}-%"),
+        )
+        rows = db.cur.fetchall()
+    finally:
+        db.close()
+    friends: dict[str, dict] = {}
+    for friend_id, username, photo_key, key, color, emoji, ts, passage_id in rows:
+        parsed = parse_highlight_key(key)
+        if not parsed:
+            continue
+        entry = friends.get(friend_id)
+        if entry is None:
+            entry = friends[friend_id] = {
+                "user_id": friend_id,
+                "username": username,
+                "profile_photo_url": generate_download_url(photo_key),
+                "highlights": [],
+            }
+        entry["highlights"].append({
+            "verse": parsed[2], "color": color, "emoji": emoji,
+            "timestamp": str(ts) if ts else None, "passage_id": passage_id,
+        })
+    for entry in friends.values():
+        entry["highlights"].sort(key=lambda h: h["verse"])
+    return {"friends": sorted(friends.values(), key=lambda f: (f["username"] or "").lower())}
+
+
+# -- Joined passages (flag highlight_passages) --
+
+@notes_router.post("/highlight-passage/{user_id}")
+async def highlight_passage(
+    user_id: str, passage: dict, background: BackgroundTasks,
+    _: str = Depends(require_match("user_id")),
+) -> dict:
+    """Highlight consecutive verses of one chapter as one passage. Recoloring
+    part of a passage is this same call on the sub-range."""
+    _require_flag("highlight_passages", user_id)
+    color = passage.get("color")
+    if not isinstance(color, str) or not 1 <= len(color) <= MAX_COLOR_LENGTH or "\x00" in color:
+        raise HTTPException(status_code=400, detail="color required")
+    keys = _passage_keys(
+        passage.get("book"), passage.get("chapter"), passage.get("verse_start"), passage.get("verse_end"),
+    )
+    book, chapter, start = parse_highlight_key(keys[0])
+    end = start + len(keys) - 1
+    db = DBManager()
+    try:
+        try:
+            passage_id = write_passage(db, user_id, keys, color)
+        except sql.Error as e:
+            logger.error("DB_WRITE_FAILURE op=upsert table=highlights error=%s", type(e).__name__)
+            raise SaveFailedError() from e
+    finally:
+        db.close()
+    _record_activity(user_id, VERSE_HIGHLIGHTED)
+    background.add_task(notify_friend_highlight, user_id, book, chapter, start, end)
+    return {"passage_id": passage_id, "keys": keys, "color": color}
+
+
+@notes_router.delete("/highlight-passage/{user_id}")
+async def remove_highlight_passage(
+    user_id: str,
+    book: str = Query(...),
+    chapter: int = Query(...),
+    verse_start: int = Query(...),
+    verse_end: int = Query(...),
+    _: str = Depends(require_match("user_id")),
+) -> dict:
+    """Remove every highlight in a verse range, atomically. Idempotent."""
+    _require_flag("highlight_passages", user_id)
+    keys = _passage_keys(book, chapter, verse_start, verse_end)
+    db = DBManager()
+    try:
+        try:
+            removed = delete_range(db, user_id, keys)
+        except sql.Error as e:
+            logger.error("DB_WRITE_FAILURE op=delete table=highlights error=%s", type(e).__name__)
+            raise SaveFailedError() from e
+        return {"success": "highlights removed", "removed": removed}
+    finally:
+        db.close()
+
+
+def _passage_keys(book, chapter, verse_start, verse_end) -> list[str]:
+    try:
+        return parse_range(book, chapter, verse_start, verse_end)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @notes_router.post("/highlight/{user_id}")
@@ -159,7 +331,11 @@ async def highlight_verse(
         if not db.insertion(
             "highlights",
             {"user_id": user_id, "key": key, "color": str(color), "emoji": emoji, "timestamp": datetime.now()},
-            conflict="(user_id, key) DO UPDATE SET color = EXCLUDED.color, emoji = EXCLUDED.emoji, timestamp = EXCLUDED.timestamp",
+            # Same color (e.g. adding or removing an emoji) keeps the verse in its
+            # passage; a new color takes it out.
+            conflict="(user_id, key) DO UPDATE SET color = EXCLUDED.color, emoji = EXCLUDED.emoji, "
+                     "timestamp = EXCLUDED.timestamp, passage_id = CASE WHEN highlights.color = EXCLUDED.color "
+                     "THEN highlights.passage_id ELSE NULL END",
         ):
             raise SaveFailedError()
         _record_activity(user_id, VERSE_HIGHLIGHTED)

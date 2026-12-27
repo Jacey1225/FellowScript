@@ -65,6 +65,7 @@ from backend.errors import SaveFailedError, TimelineGenerationError, TemplateDer
 from backend.rate_limiting import get_client_ip, limiter
 from backend.subscription.owner_rewards import credit_signup_reward
 from backend.interactions.helpers import load_users_data, save_users_data, save_user_row
+from backend.interactions.highlight_visibility import set_new_account_default
 from backend.interactions.attachments import generate_download_url, delete_object
 from backend.subscription.subscriptions import SubscriptionsManager
 from backend.auth.sessions import SessionManager
@@ -470,7 +471,31 @@ def persist_new_user(user: User) -> None:
     JSON store to keep in sync. Without this insert, an account exists for
     auth but is invisible to every relational feature.
     """
+    # Checked first: the upsert below also matches an existing id, and an
+    # existing user's sharing setting must never be turned on from here.
+    db = DBManager()
+    try:
+        db.cur.execute("SELECT 1 FROM users WHERE _id::text = %s", (user.user_id,))
+        is_new = db.cur.fetchone() is None
+    finally:
+        db.close()
     save_users_data({user.user_id: user.model_dump(exclude={"user_id"})})
+    if is_new:
+        _share_highlights_for_new_account(user.user_id)
+
+
+def _share_highlights_for_new_account(user_id: str) -> None:
+    """New accounts start with "Share my highlights" on. Best-effort: on failure
+    no row is written, which reads as off (and the user is asked)."""
+    db = DBManager()
+    try:
+        set_new_account_default(db.cur, user_id)
+        db.conn.commit()
+    except Exception as e:  # noqa: BLE001 - never fail a signup over this
+        db.conn.rollback()
+        logger.error("highlight sharing default not written: %s", type(e).__name__)
+    finally:
+        db.close()
 
 
 def find_by_apple_sub(users: dict, sub: str) -> tuple[str, dict] | None:

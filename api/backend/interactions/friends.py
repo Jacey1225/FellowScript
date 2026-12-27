@@ -16,7 +16,8 @@ from backend.interactions.message_reactions import attach_reactions
 from backend.interactions.message_mentions import attach_mentions
 from backend.interactions.message_replies import attach_replies
 from backend.interactions.bible_text import parse_highlight_key, verse_text
-from backend.interactions.activity import NOTE_CREATED, NOTE_EDITED, NOTE_REPLIED
+from backend.interactions.highlight_visibility import shared_with_sql
+from backend.interactions.activity import NOTE_CREATED, NOTE_EDITED, NOTE_REPLIED, VERSE_HIGHLIGHTED
 
 NOTE_ACTIVITY_TYPES = (NOTE_CREATED, NOTE_EDITED, NOTE_REPLIED)
 
@@ -491,8 +492,9 @@ class FriendsManager(DBManager):
         `user_friends` already).
 
         Highlights (task 20260904-friend-activity-push-triggers, Round 2):
-        friendship alone is sufficient grant to see a friend's highlight,
-        including its real verse content -- a deliberate widening of the
+        friendship plus the friend's "Share my highlights" setting
+        (highlight_visibility) grants the preview, including its real verse
+        content -- a deliberate widening of the
         prior rule (highlights had zero visibility to anyone, friend or
         not), since unlike notes a highlight never had any group/ownership
         scoping to preserve. This does NOT reopen note/reply visibility --
@@ -540,7 +542,8 @@ class FriendsManager(DBManager):
         self.cur.execute(
             "SELECT uf.friend_id, u.username, u.profile_photo_key, ua.last_activity_at, ua.last_activity_type, "
             "n._id, n.title, n.text, n.timestamp, "
-            "h.key, h.color, h.timestamp, pn.timestamp "
+            "h.key, h.color, h.timestamp, pn.timestamp, "
+            + shared_with_sql("uf.user_id", "uf.friend_id") + " "
             "FROM user_friends uf "
             "JOIN users u ON u._id = uf.friend_id "
             "LEFT JOIN user_activity ua ON ua.user_id = uf.friend_id "
@@ -557,7 +560,10 @@ class FriendsManager(DBManager):
             "LEFT JOIN LATERAL ("
             "  SELECT key, color, timestamp FROM highlights "
             "  WHERE user_id = uf.friend_id "
-            "  ORDER BY timestamp DESC LIMIT 1"
+            # Sharing off (or blocked / suspended): no highlight row at all.
+            "    AND " + shared_with_sql("uf.user_id", "uf.friend_id") + " "
+            # A passage write stamps every verse alike: take its first verse.
+            "  ORDER BY timestamp DESC, length(key), key LIMIT 1"
             ") h ON TRUE "
             # The friend's newest note of ANY visibility (timestamp only, never an id or text):
             # lets the card tell "their latest note is private to the viewer" from "shared".
@@ -580,7 +586,10 @@ class FriendsManager(DBManager):
         for r in self.cur.fetchall():
             (friend_id, username, profile_photo_key, last_active_at, last_activity_type,
              note_id, note_title, note_text, note_ts,
-             h_key, h_color, h_ts, newest_note_ts) = r
+             h_key, h_color, h_ts, newest_note_ts, highlights_visible) = r
+            # A non-sharer's highlighting is not reported as activity either.
+            if last_activity_type == VERSE_HIGHLIGHTED and not highlights_visible:
+                last_activity_type = None
             highlight_preview = None
             if h_key:
                 parsed = parse_highlight_key(h_key)
