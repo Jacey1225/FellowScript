@@ -44,3 +44,7 @@ The **Home** page is a full-width landing page with a top navigation bar, not an
 - [Bible Reader](bible-reader.md) — Scripture reading with notes and messaging sidebars
 - [Notes](notes.md) — Rich-text notes, highlights, and the note creation date feature
 - [Community](community.md) — Real-time group chat, DMs, and friend management
+
+## UI patterns
+
+- [UI patterns](ui-patterns.md) — shared rules for all design and build work

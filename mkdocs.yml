@@ -21,6 +21,7 @@ nav:
   - Home: index.md
   - Design:
     - Overview: design/overview.md
+    - UI Patterns: design/ui-patterns.md
     - Home Page: design/home-page.md
     - Bible Reader: design/bible-reader.md
     - Notes: design/notes.md
