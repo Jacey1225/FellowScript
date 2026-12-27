@@ -14,7 +14,8 @@ extension NotesListView {
     // rather than a non-existent side menu, so no functionality is lost.
     @ViewBuilder
     var header: some View {
-        if embedded { embeddedHeader } else { phoneHeader }
+        // The dock tab already reads "Highlights" above the friends panel (D2).
+        if friendPanelMode { EmptyView() } else if embedded { embeddedHeader } else { phoneHeader }
     }
 
     // iPad workspace header (screenshots 1-2): bold section title, filter icon,
@@ -48,15 +49,17 @@ extension NotesListView {
                 }
                 .accessibilityLabel("Filter and sort notes")
             }
-            Button {
-                showEmbeddedSearch.toggle()
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(showEmbeddedSearch ? Theme.goldLight : Theme.textSecondary)
-                    .frame(width: 44, height: 44)
+            if !friendPanelMode {   // the panel's search field is always shown
+                Button {
+                    showEmbeddedSearch.toggle()
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(showEmbeddedSearch ? Theme.goldLight : Theme.textSecondary)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showEmbeddedSearch ? "Hide search" : "Search \(shownTab == .notes ? "notes" : "highlights")")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(showEmbeddedSearch ? "Hide search" : "Search \(shownTab == .notes ? "notes" : "highlights")")
             Spacer()
             if shownTab == .notes {
                 Menu {

@@ -125,6 +125,13 @@ protocol DataServiceProtocol {
     // Default implementations live there.
     func fetchHighlightsWithReactions(userId: String) async throws -> [String: FSVerseHighlight]
     func saveVerseReaction(userId: String, book: String, chapter: Int, verse: Int, color: String?, emoji: String) async throws
+    // Task 20261227-joined-highlights-fellowship.
+    func fetchHighlightSharing(userId: String) async throws -> FSHighlightSharing?
+    func setHighlightSharing(userId: String, share: Bool) async throws
+    func fetchFriendChapterHighlights(userId: String, book: String, chapter: Int) async throws -> [FSFriendHighlights]
+    func saveHighlightPassage(userId: String, book: String, chapter: Int, verseStart: Int, verseEnd: Int, color: String) async throws -> String
+    func removeHighlightPassage(userId: String, book: String, chapter: Int, verseStart: Int, verseEnd: Int) async throws
+    func searchHighlightPassages(userId: String, query: String, limit: Int?, cursorTimestamp: String?, cursorId: String?, cursorKey: String?) async throws -> FSHighlightSearchPage
     func searchHighlights(userId: String, query: String, limit: Int?, cursorTimestamp: String?, cursorId: String?, cursorKey: String?) async throws -> FSHighlightSearchPage
 
     // Bookmarks
@@ -885,7 +892,9 @@ final class MockDataService: DataServiceProtocol {
     }
 
     // Highlights
-    func fetchHighlights(userId: String) async throws -> [String: String] { Self.mockHighlights }
+    func fetchHighlights(userId: String) async throws -> [String: String] {
+        Self.isUITestingHighlights ? Self.fellowshipOwnHighlights.mapValues(\.color) : Self.mockHighlights
+    }
     func saveHighlight(userId: String, book: String, chapter: Int, verse: Int, color: String) async throws {}
     func clearHighlight(userId: String, key: String) async throws {}
 
@@ -1106,6 +1115,7 @@ final class MockDataService: DataServiceProtocol {
         return ReactionSummary(emoji: emoji, count: 0, viewerReacted: false)
     }
     func fetchCapabilities() async throws -> FSCapabilities {
+        if Self.isUITestingHighlights { return Self.fellowshipCapabilities }
         if Self.isUITestingAskAi {
             return FSCapabilities(features: ["ask_ai_default_agent": true, "agent_chats": true], exploreLink: nil, termsCurrent: true)
         }

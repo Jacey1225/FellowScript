@@ -53,6 +53,9 @@ struct NotesListView: View {
     var shownTab: NotesViewModel.NoteTab { fixedTab ?? vm.activeTab }
     /// Embedded search field is collapsed behind a header icon.
     @State var showEmbeddedSearch = false
+    /// iPad Highlights panel: the full personal list is one level down.
+    @State var showAllMyHighlights = false
+    @State var passageToRemove: HighlightRun? = nil
     @State var refreshDismissed = false
 
     /// iPad workspace hosts this inside a tabbed panel whose tab strip already
@@ -159,7 +162,7 @@ struct NotesListView: View {
                         groupChips
                             .padding(.top, 14)
                     }
-                } else if !embedded || showEmbeddedSearch {
+                } else if !embedded || showEmbeddedSearch || friendPanelMode {
                     highlightSearchField
                         .padding(.horizontal, embedded ? 14 : 20)
                         .padding(.top, embedded ? 6 : 14)
@@ -253,8 +256,25 @@ struct NotesListView: View {
         .task {
             if let uid = appState.currentUser?.user_id {
                 vm.configureSearch(userId: uid)
-                hsm.configure(service: appState.service, userId: uid)
+                hsm.configure(service: appState.service, userId: uid,
+                              groupPassages: appState.capabilities.highlightPassagesEnabled)
                 await vm.load(service: appState.service, userId: uid)
+            }
+        }
+        .task(id: "\(shownTab.rawValue)|\(appState.capabilities.highlightPassagesEnabled)") {
+            guard let uid = appState.currentUser?.user_id else { return }
+            let grouped = appState.capabilities.highlightPassagesEnabled
+            hsm.configure(service: appState.service, userId: uid, groupPassages: grouped)
+            if grouped, shownTab == .highlights { await vm.loadPassages(service: appState.service, userId: uid) }
+        }
+        .alert("Remove highlight from \(passageToRemove?.label ?? "")?", isPresented: Binding(
+            get: { passageToRemove != nil }, set: { if !$0 { passageToRemove = nil } }
+        ), presenting: passageToRemove) { run in
+            Button("Remove", role: .destructive) { removePassage(run) }
+            Button("Cancel", role: .cancel) {}
+        } message: { run in
+            if run.keys.contains(where: { bibleVM?.reactions[$0] != nil }) {
+                Text("Reactions on these verses are removed too.")
             }
         }
         // Editor sheet — used by the context-menu "Edit" shortcut only.

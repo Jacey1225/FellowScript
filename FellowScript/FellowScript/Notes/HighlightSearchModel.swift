@@ -25,6 +25,7 @@ final class HighlightSearchModel: ObservableObject {
     private var task: Task<Void, Never>? = nil
     private var service: DataServiceProtocol = MockDataService.shared
     private var userId = ""
+    private var groupPassages = false
     private var generation = 0
     private static let debounceNanoseconds: UInt64 = 300_000_000
     // Backend rejects queries over 100 chars (422); clamp client-side.
@@ -35,9 +36,18 @@ final class HighlightSearchModel: ObservableObject {
 
     deinit { task?.cancel() }
 
-    func configure(service: DataServiceProtocol, userId: String) {
+    func configure(service: DataServiceProtocol, userId: String, groupPassages: Bool = false) {
         self.service = service
         self.userId = userId
+        self.groupPassages = groupPassages
+    }
+
+    private func fetchPage(_ q: String, _ c: FSHighlightSearchPage?) async throws -> FSHighlightSearchPage {
+        groupPassages
+            ? try await service.searchHighlightPassages(userId: userId, query: q, limit: nil,
+                  cursorTimestamp: c?.cursorTimestamp, cursorId: c?.cursorId, cursorKey: c?.cursorKey)
+            : try await service.searchHighlights(userId: userId, query: q, limit: nil,
+                  cursorTimestamp: c?.cursorTimestamp, cursorId: c?.cursorId, cursorKey: c?.cursorKey)
     }
 
     func clear() {
@@ -71,8 +81,7 @@ final class HighlightSearchModel: ObservableObject {
         isSearching = true
         defer { if gen == generation { isSearching = false } }
         do {
-            let page = try await service.searchHighlights(userId: userId, query: query, limit: nil,
-                                                          cursorTimestamp: nil, cursorId: nil, cursorKey: nil)
+            let page = try await fetchPage(query, nil)
             guard gen == generation, !Task.isCancelled else { return }
             results = page.results
             cursor = page
@@ -98,9 +107,7 @@ final class HighlightSearchModel: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let page = try await self.service.searchHighlights(
-                    userId: self.userId, query: q, limit: nil,
-                    cursorTimestamp: c.cursorTimestamp, cursorId: c.cursorId, cursorKey: c.cursorKey)
+                let page = try await self.fetchPage(q, c)
                 guard gen == self.generation else { return }
                 let seen = Set(self.results.map(\.id))
                 self.results += page.results.filter { !seen.contains($0.id) }

@@ -33,6 +33,8 @@ final class NotesViewModel: ObservableObject {
         didSet { recomputeFilteredNotes() }
     }
     @Published var highlights:        [String: String]    = [:]
+    /// Joined-passage ids (task 20261227); empty while the flag is off.
+    @Published var highlightPassages: [String: String]    = [:]
     @Published var groups:            [FSGroup]           = []
     @Published var currentGroupId:    String?             = nil {  // nil = Personal
         didSet {
@@ -117,7 +119,27 @@ final class NotesViewModel: ObservableObject {
 
     var sortedHighlights: [FSHighlight] {
         highlights.map { FSHighlight.from(key: $0.key, color: $0.value) }
-                  .sorted { $0.book < $1.book || ($0.book == $1.book && $0.chapter < $1.chapter) }
+                  .sorted(by: HighlightRun.canonicalOrder)
+    }
+
+    /// One row per passage, canonical Bible order.
+    var highlightRuns: [HighlightRun] {
+        HighlightRun.derive(colors: highlights, passages: highlightPassages)
+    }
+
+    /// Passage ids for the list. A failed fetch keeps what is already shown.
+    func loadPassages(service: DataServiceProtocol, userId: String) async {
+        guard let rows = try? await service.fetchHighlightsWithReactions(userId: userId) else { return }
+        highlightPassages = rows.compactMapValues(\.passageId)
+        for (key, row) in rows { highlights[key] = row.color }
+    }
+
+    /// Follows a range write or removal made in the reader or this list.
+    func mirrorHighlights(_ keys: [String], colors: [String: String], passages: [String: String]) {
+        for key in keys {
+            highlights[key] = colors[key]
+            highlightPassages[key] = passages[key]
+        }
     }
 
     var currentGroupName: String {

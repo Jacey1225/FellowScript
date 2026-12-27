@@ -36,7 +36,7 @@ extension NetworkService {
     // {key: {color, emoji|null}}; a server that predates the param returns the
     // plain {key: color} shape, which FSVerseHighlight also decodes.
     func fetchHighlightsWithReactions(userId: String) async throws -> [String: FSVerseHighlight] {
-        let data = try await get("/notes/highlight/\(userId)?include_emoji=true")
+        let data = try await get("/notes/highlight/\(userId)?include_emoji=true&include_passage=true")
         return decode([String: FSVerseHighlight].self, from: data, endpoint: "GET /notes/highlight/{user_id}?include_emoji") ?? [:]
     }
 
@@ -83,12 +83,15 @@ extension NetworkService {
 struct FSVerseHighlight: Decodable, Equatable {
     let color: String
     let emoji: String?
+    /// Joined-passage id (include_passage=true); nil on single verses and older servers.
+    let passageId: String?
 
-    private enum CodingKeys: String, CodingKey { case color, emoji }
+    private enum CodingKeys: String, CodingKey { case color, emoji, passage_id }
 
-    init(color: String, emoji: String? = nil) {
+    init(color: String, emoji: String? = nil, passageId: String? = nil) {
         self.color = color
         self.emoji = emoji
+        self.passageId = passageId
     }
 
     init(from decoder: Decoder) throws {
@@ -98,7 +101,8 @@ struct FSVerseHighlight: Decodable, Equatable {
         }
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(color: try c.decode(String.self, forKey: .color),
-                  emoji: try c.decodeIfPresent(String.self, forKey: .emoji))
+                  emoji: try c.decodeIfPresent(String.self, forKey: .emoji),
+                  passageId: try c.decodeIfPresent(String.self, forKey: .passage_id))
     }
 }
 

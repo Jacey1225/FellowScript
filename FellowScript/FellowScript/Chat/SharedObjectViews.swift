@@ -16,10 +16,14 @@ import UIKit
 enum SharedPayload: Equatable {
     case verse(book: String, chapter: Int, verse: Int, text: String)
     case note(id: String, title: String, preview: String, timestamp: String, isGroup: Bool, ownerUsername: String)
+    /// A short verse range (server cap: `verse_max_range`, 6 verses).
+    case passage(book: String, chapter: Int, verse: Int, verseEnd: Int, text: String)
+
+    static let maxSharedVerses = 6
 
     var kind: FSAttachmentKind {
         switch self {
-        case .verse: return .sharedVerse
+        case .verse, .passage: return .sharedVerse
         case .note:  return .sharedNote
         }
     }
@@ -31,6 +35,8 @@ enum SharedPayload: Equatable {
             return ["book": book, "chapter": chapter, "verse": verse]
         case .note(let id, _, _, _, _, _):
             return ["note_id": id]
+        case .passage(let book, let chapter, let verse, let verseEnd, _):
+            return ["book": book, "chapter": chapter, "verse": verse, "verse_end": verseEnd]
         }
     }
 
@@ -47,6 +53,12 @@ enum SharedPayload: Equatable {
             m.noteId = id; m.title = title; m.preview = preview; m.timestamp = timestamp
             m.isGroupNote = isGroup; m.ownerUsername = owner
             return m
+        case .passage(let book, let chapter, let verse, let verseEnd, let text):
+            var m = FSAttachmentMeta()
+            m.book = book; m.chapter = chapter; m.verse = verse; m.verseEnd = verseEnd
+            m.reference = HighlightRun.label(book: book, chapter: chapter, start: verse, end: verseEnd)
+            m.text = text; m.translation = "WEB"
+            return m
         }
     }
 
@@ -57,6 +69,9 @@ enum SharedPayload: Equatable {
             return "\u{201C}\(text)\u{201D} \u{2014} \(book) \(chapter):\(verse)"
         case .note(_, let title, _, _, _, _):
             return "Shared a note: \(title.isEmpty ? "Untitled note" : title)"
+        case .passage(let book, let chapter, let verse, let verseEnd, let text):
+            let ref = HighlightRun.label(book: book, chapter: chapter, start: verse, end: verseEnd)
+            return "\u{201C}\(text)\u{201D} \u{2014} \(ref)"
         }
     }
 
@@ -477,7 +492,7 @@ struct ShareToChatSheet: View {
 
     @ViewBuilder private var preview: some View {
         switch draft.payload {
-        case .verse: SharedVerseWidget(meta: draft.payload.localMeta)
+        case .verse, .passage: SharedVerseWidget(meta: draft.payload.localMeta)
         case .note:  SharedNoteCard(meta: draft.payload.localMeta)
         }
     }

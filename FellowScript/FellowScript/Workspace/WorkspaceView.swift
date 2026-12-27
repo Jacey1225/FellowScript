@@ -210,6 +210,10 @@ struct WorkspaceView: View {
         .onChange(of: appState.pendingBibleNav) { _, t in
             if t != nil { guardLayout({ $0.activate(.bible) }) { state.select(.bible) } }
         }
+        // Task 20261227: a friends' count was tapped in the Bible panel.
+        .onChange(of: appState.pendingHighlightsPanel) { _, _ in
+            guardLayout({ $0.activate(.highlights) }) { animate { state.select(.highlights) } }
+        }
         .onChange(of: appState.pendingChatContact) { _, t in
             if t != nil { guardLayout({ $0.activate(.messages) }) { state.select(.messages) } }
         }

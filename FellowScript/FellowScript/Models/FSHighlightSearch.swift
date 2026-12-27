@@ -18,9 +18,25 @@ struct FSHighlightSearchResult: Identifiable, Decodable, Equatable {
     let timestamp: String?
     /// Verse reaction emoji (task 20261009-verse-reactions); nil for plain highlights.
     var emoji: String? = nil
+    /// `group=passage` only: last verse, and each member verse's emoji.
+    var verse_end: Int? = nil
+    var passage_id: String? = nil
+    var emojis: [FSPassageEmoji]? = nil
+
+    var endVerse: Int { max(verse, verse_end ?? verse) }
+    var reference: String { HighlightRun.label(book: book, chapter: chapter, start: verse, end: endVerse) }
+    var allEmoji: [String] {
+        if let emojis, !emojis.isEmpty { return emojis.map(\.emoji) }
+        return emoji.map { $0.isEmpty ? [] : [$0] } ?? []
+    }
 
     /// owner + key: the same verse can be highlighted by several people.
     var id: String { "\(owner_id)|\(key)" }
+}
+
+struct FSPassageEmoji: Decodable, Equatable {
+    let verse: Int
+    let emoji: String
 }
 
 /// A page of results plus the keyset cursor for the next page.

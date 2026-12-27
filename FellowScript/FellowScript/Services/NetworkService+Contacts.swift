@@ -197,6 +197,7 @@ extension NetworkService {
 
     func blockUser(userId: String, blockedId: String) async throws {
         _ = try await request("/blocks/\(userId)/\(encodeURIComponent(blockedId))", method: "POST")
+        NotificationCenter.default.post(name: .fsUserBlocked, object: blockedId)
     }
 
     func unblockUser(userId: String, blockedId: String) async throws {

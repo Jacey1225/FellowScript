@@ -18,7 +18,21 @@ private struct HighlightSearchResponse: Decodable {
 extension NetworkService {
     func searchHighlights(userId: String, query: String, limit: Int?,
                           cursorTimestamp: String?, cursorId: String?, cursorKey: String?) async throws -> FSHighlightSearchPage {
+        try await searchHighlights(userId: userId, query: query, limit: limit, grouped: false,
+                                   cursorTimestamp: cursorTimestamp, cursorId: cursorId, cursorKey: cursorKey)
+    }
+
+    /// One result per joined passage (`group=passage`).
+    func searchHighlightPassages(userId: String, query: String, limit: Int?,
+                                 cursorTimestamp: String?, cursorId: String?, cursorKey: String?) async throws -> FSHighlightSearchPage {
+        try await searchHighlights(userId: userId, query: query, limit: limit, grouped: true,
+                                   cursorTimestamp: cursorTimestamp, cursorId: cursorId, cursorKey: cursorKey)
+    }
+
+    private func searchHighlights(userId: String, query: String, limit: Int?, grouped: Bool,
+                                  cursorTimestamp: String?, cursorId: String?, cursorKey: String?) async throws -> FSHighlightSearchPage {
         var path = "/notes/highlight/\(encodeURIComponent(userId))/search?q=\(encodeURIComponent(query))"
+        if grouped { path += "&group=passage" }
         if let limit { path += "&limit=\(limit)" }
         if let ts = cursorTimestamp, let id = cursorId, let key = cursorKey {
             path += "&cursor_timestamp=\(encodeURIComponent(ts))&cursor_id=\(encodeURIComponent(id))&cursor_key=\(encodeURIComponent(key))"

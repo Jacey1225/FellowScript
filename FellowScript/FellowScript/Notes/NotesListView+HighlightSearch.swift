@@ -6,13 +6,39 @@ import SwiftUI
 
 extension NotesListView {
     var highlightSearchField: some View {
-        NotesSearchField(text: $hsm.searchText, isSearching: hsm.isSearching)
+        NotesSearchField(text: $hsm.searchText, isSearching: hsm.isSearching,
+                         placeholder: friendPanelMode ? "Search highlights" : "Search notes")
+    }
+
+    /// iPad Highlights panel with the friends tabs (design D2).
+    var friendPanelMode: Bool {
+        embedded && fixedTab == .highlights && bibleVM != nil && appState.capabilities.friendHighlightsEnabled
     }
 
     @ViewBuilder
     var highlightsTabContent: some View {
         if hsm.isActive {
             highlightSearchResults
+        } else if friendPanelMode, !showAllMyHighlights, let bibleVM {
+            FriendHighlightsPanel(bibleVM: bibleVM, friends: bibleVM.friendHighlights,
+                                  onShowAllMine: { showAllMyHighlights = true })
+                .padding(.top, 8)
+        } else if friendPanelMode {
+            VStack(spacing: 0) {
+                HStack {
+                    Button { showAllMyHighlights = false } label: {
+                        Label("All my highlights", systemImage: "chevron.left")
+                            .font(.inter(Theme.fontSM, weight: .semibold))
+                            .foregroundColor(Theme.goldLight)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back to chapter highlights")
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                highlightsTab
+            }
         } else {
             highlightsTab
         }
@@ -67,17 +93,19 @@ extension NotesListView {
                     .contextMenu {
                         if r.chapter > 0, r.verse > 0 {
                             Button("Share", systemImage: "square.and.arrow.up") {
-                                shareHighlight(book: r.book, chapter: r.chapter, verse: r.verse, knownText: r.verse_text)
+                                shareHighlight(book: r.book, chapter: r.chapter, verse: r.verse,
+                                               knownText: r.verse_text, verseEnd: r.endVerse)
                             }
-                            .accessibilityLabel("Share \(r.book) \(r.chapter):\(r.verse)")
+                            .accessibilityLabel("Share \(r.reference)")
                         }
                     }
-                    .accessibilityLabel("Highlight in \(r.book) chapter \(r.chapter) verse \(r.verse)\(r.is_self ? "" : " by \(r.owner_username ?? "a friend")"). Tap to open in the Bible.")
+                    .accessibilityLabel("Highlight in \(r.book) chapter \(r.chapter) \(r.endVerse > r.verse ? "verses \(r.verse) to \(r.endVerse)" : "verse \(r.verse)")\(r.is_self ? "" : " by \(r.owner_username ?? "a friend")"). Tap to open in the Bible.")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityActions {
                         if r.chapter > 0, r.verse > 0 {
-                            Button("Share \(r.book) \(r.chapter):\(r.verse)") {
-                                shareHighlight(book: r.book, chapter: r.chapter, verse: r.verse, knownText: r.verse_text)
+                            Button("Share \(r.reference)") {
+                                shareHighlight(book: r.book, chapter: r.chapter, verse: r.verse,
+                                               knownText: r.verse_text, verseEnd: r.endVerse)
                             }
                         }
                     }
@@ -98,19 +126,20 @@ struct HighlightSearchRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: Theme.spacingMD) {
-                if result.color.uppercased() != VerseReactionEmoji.neutralColor || result.emoji == nil {
+                if result.color.uppercased() != VerseReactionEmoji.neutralColor || result.allEmoji.isEmpty {
                     Circle()
                         .fill(Color(hex: result.color))
                         .frame(width: 10, height: 10)
                         .shadow(color: .black.opacity(0.30), radius: 2)
                         .accessibilityHidden(true)
                 }
-                if let emoji = result.emoji, !emoji.isEmpty {
-                    Text(emoji)
+                if !result.allEmoji.isEmpty {
+                    Text(result.allEmoji.prefix(3).joined()
+                         + (result.allEmoji.count > 3 ? " +\(result.allEmoji.count - 3)" : ""))
                         .font(.system(.body))
                         .accessibilityHidden(true)
                 }
-                Text("\(result.book) \(result.chapter):\(result.verse)")
+                Text(result.reference)
                     .font(.verseRef(Theme.fontBody))
                     .foregroundColor(Theme.gold)
                 Spacer()
@@ -142,10 +171,12 @@ struct HighlightSearchRow: View {
 
     /// Only set when a reaction is present; plain rows keep their default combined label.
     private var reactionLabel: String {
-        let ref = "\(result.book) \(result.chapter):\(result.verse)"
+        let ref = result.endVerse > result.verse
+            ? "\(result.book) \(result.chapter), verses \(result.verse) to \(result.endVerse)"
+            : "\(result.book) \(result.chapter):\(result.verse)"
         var parts = [ref]
         if !result.is_self, let name = result.owner_username { parts.append(name) }
-        if let emoji = result.emoji, !emoji.isEmpty {
+        for emoji in result.allEmoji {
             parts.append("reacted with \(VerseReactionEmoji.name(for: emoji))")
         }
         if let text = result.verse_text, !text.isEmpty { parts.append(text) }

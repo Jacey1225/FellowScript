@@ -229,6 +229,10 @@ struct ContentView: View {
         // pendingBibleNav path, once the main screen is ready.
         .onChange(of: shareLinkReady) { _, _ in consumeVerseLink() }
         .onChange(of: appState.pendingVerseLink) { _, _ in consumeVerseLink() }
+        // Task 20261227: one-time sharing question for existing accounts.
+        .modifier(HighlightSharingPromptPresenter(
+            model: appState.highlightSharing, ready: canPresentSharingPrompt,
+            userId: appState.currentUser?.user_id ?? ""))
         // Task 20261008-post-tour-prompts: shown once after a new install's
         // tour AND sign-in, when the main screen is ready (purchase needs a
         // user id). Held back while any other cover could be up.
@@ -459,6 +463,14 @@ struct ContentView: View {
         )
     }
 
+    /// Lowest priority: only over a clear, signed-in main screen.
+    private var canPresentSharingPrompt: Bool {
+        walkthroughReady && appState.pendingInviteToken == nil && postTour.current == nil
+            && !onboarding.isActive && !onboarding.blocksPostTourPrompts
+            && !tourPrompt.isPresented && !showTourSurvey && pushPrompt.state == .hidden
+            && startup.updateAvailable == nil && !call.inCall
+    }
+
     private var canPresentPostTourPrompts: Bool {
         // Walkthrough, add-a-friend and recap finish first (task 20261105-onboarding-redo).
         !onboarding.blocksPostTourPrompts
@@ -522,21 +534,26 @@ struct ContentView: View {
             .environment(\.floatingTabBarReserve,
                          FloatingTabBar.reservedHeight(inCallBarVisible: call.inCall && !call.isExpanded))
 
-            FloatingTabBar(selection: $selectedTab,
-                           inCallBarVisible: call.inCall && !call.isExpanded)
-                // The bar is a ZStack sibling of the TabView, and the ZStack's
-                // frame shrinks to sit above the keyboard, so the bar used to
-                // ride up on top of the keyboard and cover whatever the screen
-                // shows there (Ask AI pill/panel). A bare .ignoresSafeArea on
-                // the small bar does not move it (it keeps its size inside the
-                // already-shrunk frame), so give it a full-height frame first
-                // and let THAT ignore the keyboard region: the bar stays pinned
-                // to the bottom and the keyboard simply covers it. Transparent
-                // frame area is not hit-testable, and only the tab content
-                // (not the TabView) is left keyboard-avoiding, so Chat's
-                // composer still rises normally.
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .ignoresSafeArea(.keyboard, edges: .bottom)
+            // Verse selection has its own bottom bar (task 20261227), so the
+            // tab bar leaves. A condition, not opacity/hit-testing modifiers:
+            // those changed which taps the bar takes in normal reading.
+            if !(appState.verseSelectionActive && selectedTab == .bible) {
+                FloatingTabBar(selection: $selectedTab,
+                               inCallBarVisible: call.inCall && !call.isExpanded)
+                    // The bar is a ZStack sibling of the TabView, and the ZStack's
+                    // frame shrinks to sit above the keyboard, so the bar used to
+                    // ride up on top of the keyboard and cover whatever the screen
+                    // shows there (Ask AI pill/panel). A bare .ignoresSafeArea on
+                    // the small bar does not move it (it keeps its size inside the
+                    // already-shrunk frame), so give it a full-height frame first
+                    // and let THAT ignore the keyboard region: the bar stays pinned
+                    // to the bottom and the keyboard simply covers it. Transparent
+                    // frame area is not hit-testable, and only the tab content
+                    // (not the TabView) is left keyboard-avoiding, so Chat's
+                    // composer still rises normally.
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+            }
         }
     }
 
@@ -558,6 +575,37 @@ struct ContentView: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
+/// Loads the sharing setting and presents the one-time prompt. A separate
+/// modifier keeps ContentView.body within the type-checker's budget.
+private struct HighlightSharingPromptPresenter: ViewModifier {
+    @ObservedObject var model: HighlightSharingModel
+    let ready: Bool
+    let userId: String
+    @EnvironmentObject private var appState: AppState
+    @State private var presented = false
+    @State private var closedForUser = ""
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: "\(userId)|\(ready)") {
+                guard ready else { return }
+                await model.load(service: appState.service, userId: userId)
+                // Let the screen settle before covering it.
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                if !Task.isCancelled, ready, model.needsPrompt, closedForUser != userId { presented = true }
+            }
+            .sheet(isPresented: $presented) {
+                HighlightSharingPrompt(model: model) {
+                    closedForUser = userId
+                    presented = false
+                }
+                .environmentObject(appState)
+                .presentationDetents([.medium, .large])
+                .interactiveDismissDisabled()
+            }
     }
 }
 

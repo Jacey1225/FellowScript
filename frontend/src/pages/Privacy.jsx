@@ -63,7 +63,7 @@ export default function Privacy() {
 
       <main style={S.main}>
         <h1 style={S.pageTitle}>Privacy Policy</h1>
-        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: December 5, 2026</p>
+        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: December 27, 2026</p>
 
         {/* 1 */}
         <div style={S.section}>
@@ -185,7 +185,7 @@ export default function Privacy() {
           <p style={S.p}><strong style={S.strong}>We do not sell your personal information.</strong></p>
           <p style={S.p}>We may share your information only in these limited circumstances:</p>
           <ul style={S.ul}>
-            <li style={S.li}><strong style={S.strong}>With other users:</strong> Content you mark as "public" (notes, highlights) is visible to your connections. Private content is visible only to you. Your username is visible to friends and group members.</li>
+            <li style={S.li}><strong style={S.strong}>With other users:</strong> Content you mark as "public" (notes) is visible to your connections. Private content is visible only to you. When "Share my highlights" is on, friends you have added can see the verses you highlight, their colors and reactions, and may be notified of new highlights; when it is off, only you can see them. New accounts start with it on; accounts created before this setting start with it off until you choose. Blocked users never see your highlights. Your username is visible to friends and group members.</li>
             <li style={S.li}><strong style={S.strong}>Infrastructure providers:</strong> We use Amazon Web Services (AWS) for cloud hosting and video calling infrastructure. AWS processes data on our behalf under a data processing agreement and may not use your data for their own purposes.</li>
             <li style={S.li}><strong style={S.strong}>AI provider:</strong> Conversations with Ask AI, scheduled devotion prompts, and notification prompt content are sent to OpenRouter (our AI infrastructure provider) to generate responses. OpenRouter processes this data under their privacy policy. We do not send personally identifiable account information (name, email) to OpenRouter alongside AI queries.</li>
             <li style={S.li}><strong style={S.strong}>Payment processors:</strong> On the web, subscription and one-time payments are processed by <strong style={S.strong}>Stripe</strong>, which receives your email address and payment method details directly — we never see or store your full card number. On iOS, purchases are processed entirely by <strong style={S.strong}>Apple's App Store</strong> (StoreKit) under Apple's own privacy policy.</li>
@@ -225,7 +225,7 @@ export default function Privacy() {
             <li style={S.li}><strong style={S.strong}>Correction:</strong> Update your username, email, or password in Account settings.</li>
             <li style={S.li}><strong style={S.strong}>Deletion:</strong> Permanently delete your account and all associated data from the Account settings page. Deletion is immediate and irreversible. Your data is purged from our systems within 30 days.</li>
             <li style={S.li}><strong style={S.strong}>Notification control:</strong> Disable push notifications in iOS Settings at any time.</li>
-            <li style={S.li}><strong style={S.strong}>Visibility control:</strong> Choose whether individual notes and highlights are public or private on a per-item basis.</li>
+            <li style={S.li}><strong style={S.strong}>Visibility control:</strong> Choose whether individual notes are public or private, and turn "Share my highlights" on or off for all of your highlights in Account settings.</li>
           </ul>
           <p style={S.p}><strong style={S.strong}>To request deletion of your data by email:</strong> Send a request to <a href="mailto:support@fellowscript.com" style={S.a}>support@fellowscript.com</a> from the email address associated with your account. Include "Data Deletion Request" in the subject line. We will process your request within 30 days.</p>
         </div>

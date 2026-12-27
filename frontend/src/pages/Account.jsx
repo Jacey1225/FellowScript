@@ -21,6 +21,7 @@ import SubscriptionCard from '../components/SubscriptionCard.jsx';
 import { FormSkin, FORM_CARD_STYLE, useUndoDelete, DeleteAccountDialog } from '../components/forms/index.js';
 import ViewMyProfileRow from '../components/profile/ViewMyProfileRow.jsx';
 import ProfileLink from '../components/profile/ProfileLink.jsx';
+import { HighlightSharingSwitch } from '../components/HighlightSharing.jsx';
 import RewardNotice from '../components/RewardNotice.jsx';
 import EmailVerifyNotice from '../components/EmailVerifyNotice.jsx';
 import DonationButton from '../components/DonationButton.jsx';
@@ -1217,8 +1218,9 @@ export default function Account() {
           </Card>
         )}
 
-        {/* Blocked users */}
+        {/* Privacy: highlight sharing, then blocked users */}
         <Card style={{ ...CARD_STYLE, animationDelay: '0.22s', animation: 'fadeUp 0.55s ease forwards', opacity: 0 }}>
+          <HighlightSharingSwitch userId={user?.user_id} />
           <Text className="fs-eyebrow" style={{ marginBottom: '0.8rem' }}>
             Blocked Users
           </Text>

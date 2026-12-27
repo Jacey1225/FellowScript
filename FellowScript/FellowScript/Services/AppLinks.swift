@@ -206,11 +206,12 @@ enum SharePayloads {
 
     /// Verse share: reference + verse text + link that opens the verse. nil when the
     /// reference isn't a real one or there is no text.
-    static func verse(book: String, chapter: Int, verse: Int, text: String) -> SharePayload? {
+    static func verse(book: String, chapter: Int, verse: Int, text: String, verseEnd: Int? = nil) -> SharePayload? {
         guard let link = AppLink.verseURL(book: book, chapter: chapter, verse: verse) else { return nil }
         let body = clean(text, max: 1200)
         guard !body.isEmpty else { return nil }
-        return SharePayload(text: "\(book) \(chapter):\(verse)\n\(body)\nRead it in FellowScript: \(link.absoluteString)")
+        let reference = HighlightRun.label(book: book, chapter: chapter, start: verse, end: verseEnd ?? verse)
+        return SharePayload(text: "\(reference)\n\(body)\nRead it in FellowScript: \(link.absoluteString)")
     }
 
     /// Announcement share: group name + title + date + request-to-join link.

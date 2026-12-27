@@ -26,6 +26,11 @@ final class BibleViewModel: ObservableObject {
     @Published var isLoading    = true
     @Published var loadError    = false
     @Published var saveError:   String? = nil
+    @Published var passageIds:  [String: String]  = [:]  // "Book-ch-vs" → passage_id (task 20261227)
+    /// Friends' highlights for the chapter on screen (memory only).
+    let friendHighlights = FriendHighlightsModel()
+    /// Keys a range write/remove just changed, so the Notes list can follow.
+    var onRangeChanged: (([String]) -> Void)?
 
     // Cached chapter counts per book
     var chapterCounts: [String: Int] = [:]
@@ -58,6 +63,13 @@ final class BibleViewModel: ObservableObject {
     private static let subsequentVerseRegex = try! NSRegularExpression(pattern: #"(?<!\d)(\d+)(?=[A-Za-z“‘(\[])"#)
 
     init() {
+        #if DEBUG
+        // Screenshot / UI-test data for task 20261227 lives in Exodus 3.
+        if ProcessInfo.processInfo.arguments.contains("UI-TESTING-HIGHLIGHTS") {
+            curBook = "Exodus"; curChapter = 3
+            return
+        }
+        #endif
         // Restore last position
         if let saved = UserDefaults.standard.data(forKey: "fs_bible_pos"),
            let pos = try? JSONDecoder().decode([String: String].self, from: saved) {
@@ -137,6 +149,7 @@ final class BibleViewModel: ObservableObject {
         if let hl = try? await service.fetchHighlightsWithReactions(userId: userId) {
             highlights = hl.mapValues(\.color)
             reactions  = hl.compactMapValues(\.emoji)
+            passageIds = hl.compactMapValues(\.passageId)
         }
         if let bm = try? await service.fetchBookmarks(userId: userId)   { bookmarks  = bm }
     }
@@ -146,6 +159,8 @@ final class BibleViewModel: ObservableObject {
         let key = "\(book)-\(chapter)-\(verse)"
         let previous = highlights[key]
         let previousReaction = reactions[key]
+        let previousPassage = passageIds[key]
+        if previous != color { passageIds.removeValue(forKey: key) }   // a new color leaves the passage
         setHighlight(verse: verse, color: color)   // optimistic
         reactions.removeValue(forKey: key)          // a plain highlight clears the emoji server-side
         Task {
@@ -160,6 +175,7 @@ final class BibleViewModel: ObservableObject {
             } catch {
                 if let previous { highlights[key] = previous } else { highlights.removeValue(forKey: key) }
                 if let previousReaction { reactions[key] = previousReaction }
+                passageIds[key] = previousPassage
                 saveError = error.localizedDescription
                 OnboardingEngine.shared.reportFailure(.highlightSaved, message: "We couldn't save that highlight. Try again.")
             }
@@ -223,6 +239,7 @@ final class BibleViewModel: ObservableObject {
         let key = "\(book)-\(chapter)-\(verse)"
         let previous = highlights[key]
         let previousReaction = reactions[key]
+        let previousPassage = passageIds.removeValue(forKey: key)
         clearHighlight(verse: verse)   // optimistic (also drops any emoji: one row per verse)
         reactions.removeValue(forKey: key)
         Task {
@@ -231,8 +248,69 @@ final class BibleViewModel: ObservableObject {
             } catch {
                 if let previous { highlights[key] = previous }
                 if let previousReaction { reactions[key] = previousReaction }
+                passageIds[key] = previousPassage
                 saveError = error.localizedDescription
             }
+        }
+    }
+
+    func hasReaction(in range: ClosedRange<Int>) -> Bool {
+        range.contains { reactions["\(curBook)-\(curChapter)-\($0)"] != nil }
+    }
+
+    /// Highlights a verse range as one passage. Atomic on the server, so a
+    /// failure reverts every verse together. Emoji stay on their verses.
+    func persistPassage(_ range: ClosedRange<Int>, color: String, userId: String) {
+        let book = curBook, chapter = curChapter
+        let before = (highlights, passageIds)
+        let provisional = "local-\(UUID().uuidString)"
+        passageIds = HighlightRun.passagesAfterWrite(book: book, chapter: chapter, range: range, color: color,
+                                                     id: provisional, colors: highlights, passages: passageIds)
+        let keys = range.map { "\(book)-\(chapter)-\($0)" }
+        for key in keys { highlights[key] = color }
+        Task {
+            do {
+                let id = try await service.saveHighlightPassage(userId: userId, book: book, chapter: chapter,
+                                                                verseStart: range.lowerBound,
+                                                                verseEnd: range.upperBound, color: color)
+                let changed = passageIds.filter { $0.value == provisional }.map(\.key)
+                for key in changed { passageIds[key] = id }
+                onRangeChanged?(changed)
+                OnboardingEngine.shared.report(.highlightSaved)
+            } catch {
+                revert(keys: Set(keys).union(passageIds.filter { $0.value == provisional }.keys),
+                       highlights: before.0, passages: before.1)
+                saveError = error.localizedDescription
+            }
+        }
+    }
+
+    func persistRemoveRange(_ range: ClosedRange<Int>, userId: String) {
+        let book = curBook, chapter = curChapter
+        let before = (highlights, passageIds, reactions)
+        let keys = range.map { "\(book)-\(chapter)-\($0)" }
+        for key in keys {
+            highlights.removeValue(forKey: key)
+            passageIds.removeValue(forKey: key)
+            reactions.removeValue(forKey: key)
+        }
+        Task {
+            do {
+                try await service.removeHighlightPassage(userId: userId, book: book, chapter: chapter,
+                                                         verseStart: range.lowerBound, verseEnd: range.upperBound)
+                onRangeChanged?(keys)
+            } catch {
+                revert(keys: Set(keys), highlights: before.0, passages: before.1)
+                for key in keys { reactions[key] = before.2[key] }
+                saveError = error.localizedDescription
+            }
+        }
+    }
+
+    private func revert(keys: Set<String>, highlights old: [String: String], passages: [String: String]) {
+        for key in keys {
+            highlights[key] = old[key]
+            passageIds[key] = passages[key]
         }
     }
 
@@ -432,7 +510,7 @@ struct VerseNoteDraft: Identifiable {
 // ── Main Reader View ──────────────────────────────────────────────────────────
 struct BibleReaderView: View {
     @EnvironmentObject var appState: AppState
-    @StateObject private var vm: BibleViewModel
+    @StateObject var vm: BibleViewModel
     @State private var bibleReadSignal: BibleReadSignal?
 
     // Required (no default): a bare `BibleViewModel()` default expression is
@@ -447,6 +525,7 @@ struct BibleReaderView: View {
     // lands in the one notes cache -- no divergent copy.
     init(vm: BibleViewModel, notesVM: NotesViewModel, embedded: Bool = false) {
         _vm = StateObject(wrappedValue: vm)
+        _friends = ObservedObject(wrappedValue: vm.friendHighlights)
         self.notesVM = notesVM
         self.embedded = embedded
     }
@@ -454,7 +533,17 @@ struct BibleReaderView: View {
     /// iPad workspace: hosted in the Bible panel. Hides the system nav bar,
     /// shows the toolbar as in-body pills (Genesis / A A / Bookmarks) and a
     /// roman-numeral chapter heading. Phone call site leaves this false.
-    private let embedded: Bool
+    let embedded: Bool
+
+    @ObservedObject var friends: FriendHighlightsModel
+    @AppStorage("fs_show_friend_counts") var showFriendCounts = true
+    @AppStorage("fs_selection_hint_seen") var selectionHintSeen = false
+    @State var selection: VerseSelection? = nil
+    @State var removalRange: ClosedRange<Int>? = nil
+    @State var friendsDetent: PresentationDetent = .medium
+    /// Verse to bring to the top of the page (above the friends sheet).
+    @State var scrollToTopVerse: Int? = nil
+    @ScaledMetric(relativeTo: .body) private var badgeRowHeight: CGFloat = 58
 
     private let notesVM: NotesViewModel
 
@@ -664,64 +753,15 @@ struct BibleReaderView: View {
                                     .padding(.bottom, Theme.spacingLG)
 
                                     // Verse list
+                                    let runs = chapterRuns()
+                                    let counts = badgeCounts
                                     ForEach(vm.verses, id: \.num) { v in
-                                        VerseRow(
-                                            num:           v.num,
-                                            text:          v.text,
-                                            fontSize:      fontSize,
-                                            highlightHex:  vm.isHighlighted(verse: v.num),
-                                            isSelected:    selectedVerse == v.num,
-                                            reactionEmoji: reactionsOn ? vm.reaction(verse: v.num) : nil,
-                                            inlineFill:    embedded
-                                        )
-                                        .onboardingAnchor(v.num == vm.verses.first?.num ? .bibleVerses : nil)
-                                        .background { if verseAskAvailable { VerseFrameProbe(verse: v.num, store: verseFrames) } }
-                                        .id(v.num)
-                                        // Task 20260924-bible-verse-tap-select-removal: a plain tap on
-                                        // a verse row no longer toggles `selectedVerse` — that
-                                        // `.onTapGesture` was winning SwiftUI's descendant-vs-ancestor
-                                        // gesture-disambiguation over the ScrollView's own
-                                        // `.gesture(chapterTapGesture(...))` (see the comment on that
-                                        // call site above), which meant taps inside either chapter-tap
-                                        // zone's horizontal band never reached the chapter-change
-                                        // gesture wherever a verse row happened to render. Removing it
-                                        // lets those taps fall through to chapterTapGesture as intended.
-                                        // `.contextMenu` below is unchanged and remains the sole way to
-                                        // reach verse actions — SwiftUI already surfaces it on
-                                        // long-press, so long-press behavior for Highlight/Copy/Add to
-                                        // Note/Share is untouched. `isSelected`'s gold-tint background
-                                        // is deliberately left driven only by the existing
-                                        // pendingScrollVerse search-jump path below (not by long-press):
-                                        // the preference profile (Q10.1) says not to add new interaction
-                                        // affordances beyond what's needed, and layering a second gesture
-                                        // (e.g. a simultaneous LongPressGesture) alongside `.contextMenu`
-                                        // here would risk exactly the kind of gesture-priority conflict
-                                        // this task is removing, for a purely cosmetic highlight during
-                                        // the menu's own already-clear presentation.
-                                        .contextMenu {
-                                            verseContextMenu(verse: v.num, text: v.text)
-                                        }
-                                        .accessibilityLabel(verseAccessibilityLabel(v.num, v.text))
-                                        .accessibilityActions {
-                                            Button("Share verse \(v.num)") { shareVerse(verse: v.num, text: v.text) }
-                                            if verseAskAvailable {
-                                                Button("Ask AI about verse \(v.num)") { beginVerseAsk(verse: v.num, text: v.text) }
-                                            }
-                                            if appState.capabilities.sharedObjectsEnabled {
-                                                Button("Send verse \(v.num) in chat") { sendVerseInChat(verse: v.num, text: v.text) }
-                                            }
-                                            if reactionsOn {
-                                                reactionAccessibilityActions(
-                                                    emojis: VerseReactionEmoji.quick,
-                                                    selected: selectedReactionSet(v.num),
-                                                    onPick: { react(verse: v.num, emoji: $0) },
-                                                    onMore: { moreReactionsVerse = v.num })
-                                            }
-                                        }
+                                        verseRow(v, runs: runs, friendCount: counts[v.num] ?? 0)
                                     }
                                 }
                                 // End-of-chapter room: the last lines scroll fully above the floating tab bar.
-                                .padding(.bottom, max(60, tabBarReserve + 28))
+                                .padding(.bottom, friends.sheetPresented && !embedded ? geo.size.height * 0.7
+                                         : max(60, tabBarReserve + 28))
                                 .frame(maxWidth: embedded ? WorkspaceLayout.bibleColumnMaxWidth : .infinity, alignment: .leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
@@ -755,11 +795,21 @@ struct BibleReaderView: View {
                                     pendingScrollVerse = nil
                                 }
                             }
+                            .onChange(of: scrollToTopVerse) { _, verse in
+                                guard let v = verse else { return }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                                        proxy.scrollTo(v, anchor: .top)
+                                    }
+                                    scrollToTopVerse = nil
+                                }
+                            }
                             .gesture(chapterTapGesture(width: geo.size.width))
                         }
-                        .overlay(chapterTapZoneAccessibilityMarkers(width: geo.size.width))
+                        .overlay { if selection == nil { chapterTapZoneAccessibilityMarkers(width: geo.size.width) } }
                     }
                     .opacity(contentOpacity)
+                    .safeAreaInset(edge: .bottom, spacing: 0) { selectionBar }
                 }
 
                 // Drop-down nav overlay — slides in from top. Closing was
@@ -937,7 +987,12 @@ struct BibleReaderView: View {
         // vm.persistHighlight/persistToggleBookmark, with no batch "reload"
         // a pull gesture would meaningfully trigger. No keyboard-dismiss
         // wiring either — this screen has no text input of its own.
+        .modifier(ReaderHighlightsModifier(reader: self, vm: vm, friends: friends, appState: appState))
         .task {
+            vm.onRangeChanged = { [weak vm, weak notesVM] keys in
+                guard let vm else { return }
+                notesVM?.mirrorHighlights(keys, colors: vm.highlights, passages: vm.passageIds)
+            }
             if let uid = appState.currentUser?.user_id {
                 await vm.load(service: appState.service, userId: uid)
             }
@@ -1047,18 +1102,84 @@ struct BibleReaderView: View {
         vm.persistReaction(verse: verse, emoji: emoji, userId: appState.currentUser?.user_id ?? "")
     }
 
-    private func verseAccessibilityLabel(_ num: Int, _ text: String) -> String {
+    private func verseAccessibilityLabel(_ num: Int, _ text: String, run: HighlightRun? = nil) -> String {
         var label = "Verse \(num): \(text)"
         if reactionsOn, let emoji = vm.reaction(verse: num) {
             label += ", reacted with \(VerseReactionEmoji.name(for: emoji))"
         } else if vm.isHighlighted(verse: num) != nil {
             label += ", highlighted"
         }
+        if passagesOn, let run, run.isPassage {
+            label += ", part of passage \(run.book) \(run.chapter):\(run.start) to \(run.end)"
+        }
         return label
     }
 
     @ViewBuilder
-    private func verseContextMenu(verse: Int, text: String) -> some View {
+    private func verseRow(_ v: (num: Int, text: String), runs: [Int: HighlightRun], friendCount: Int) -> some View {
+        let run = runs[v.num]
+        VerseRow(
+            num:           v.num,
+            text:          v.text,
+            fontSize:      fontSize,
+            highlightHex:  vm.isHighlighted(verse: v.num),
+            isSelected:    selection == nil ? selectedVerse == v.num : selection?.range.contains(v.num) == true,
+            reactionEmoji: reactionsOn ? vm.reaction(verse: v.num) : nil,
+            inlineFill:    embedded,
+            decoration:    decoration(for: v.num, runs: runs),
+            minHeight:     friendCount > 0 ? badgeRowHeight * max(1, fontSize / 17) : 0
+        )
+        .onboardingAnchor(v.num == vm.verses.first?.num ? .bibleVerses : nil)
+        .background { if verseAskAvailable { VerseFrameProbe(verse: v.num, store: verseFrames) } }
+        .id(v.num)
+        // Task 20260924-bible-verse-tap-select-removal: outside selection mode a
+        // row has no tap gesture of its own, so taps reach the chapter-tap zones.
+        // This one is enabled only while selecting verses.
+        .contentShape(Rectangle())
+        .gesture(TapGesture().onEnded { tapWhileSelecting(v.num) },
+                 including: selection == nil ? .subviews : .all)
+        .contextMenu {
+            if selection == nil { verseContextMenu(verse: v.num, text: v.text, run: run) }
+        }
+        .accessibilityLabel(verseAccessibilityLabel(v.num, v.text, run: run))
+        .accessibilityValue(selection.map { $0.range.contains(v.num) ? "selected" : "not selected" } ?? "")
+        .accessibilityActions {
+            if selection != nil {
+                Button("Extend selection to verse \(v.num)") { extendSelection(to: v.num) }
+            } else {
+                if friendsOn {
+                    Button("Friends' highlights for verse \(v.num)") { openFriends(verse: v.num) }
+                }
+                if passagesOn {
+                    Button("Select verses from \(v.num)") { beginSelection(verse: v.num) }
+                }
+                Button("Share verse \(v.num)") { shareVerse(verse: v.num, text: v.text) }
+                if verseAskAvailable {
+                    Button("Ask AI about verse \(v.num)") { beginVerseAsk(verse: v.num, text: v.text) }
+                }
+                if appState.capabilities.sharedObjectsEnabled {
+                    Button("Send verse \(v.num) in chat") { sendVerseInChat(verse: v.num, text: v.text) }
+                }
+                if reactionsOn {
+                    reactionAccessibilityActions(
+                        emojis: VerseReactionEmoji.quick,
+                        selected: selectedReactionSet(v.num),
+                        onPick: { react(verse: v.num, emoji: $0) },
+                        onMore: { moreReactionsVerse = v.num })
+                }
+            }
+        }
+        // Above the row so it wins over the edge chapter-tap gesture.
+        .overlay(alignment: .topLeading) {
+            if friendCount > 0 {
+                FriendCountBadge(count: friendCount, verse: v.num) { openFriends(verse: v.num) }
+                    .offset(x: 2, y: fontSize * 2.05 - 12)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func verseContextMenu(verse: Int, text: String, run: HighlightRun?) -> some View {
         if reactionsOn {
             ReactionMenuSection(
                 emojis: VerseReactionEmoji.quick,
@@ -1090,6 +1211,19 @@ struct BibleReaderView: View {
                     vm.persistClearHighlight(verse: verse, userId: appState.currentUser?.user_id ?? "")
                 }
             }
+        }
+
+        if passagesOn {
+            if let run, run.isPassage {
+                Button("Adjust Passage", systemImage: "checklist") { beginSelection(verse: verse) }
+                passageMenu(run: run)
+            } else {
+                Button("Select Verses", systemImage: "checklist") { beginSelection(verse: verse) }
+            }
+        }
+
+        if friendsOn {
+            Button("Friends' Highlights", systemImage: "person.2") { openFriends(verse: verse) }
         }
 
         Button(action: { UIPasteboard.general.string = text }) {
@@ -1174,7 +1308,7 @@ struct BibleReaderView: View {
     private func chapterTapGesture(width: CGFloat) -> some Gesture {
         SpatialTapGesture()
             .onEnded { value in
-                guard !showNavSheet, width > 0 else { return }
+                guard !showNavSheet, selection == nil, width > 0 else { return }
                 let x = value.location.x
                 if x < width * 0.3 {
                     changeChapter(forward: false)
@@ -1229,16 +1363,7 @@ struct BibleReaderView: View {
         .allowsHitTesting(false)
     }
 
-    private func colorName(_ hex: String) -> String {
-        switch hex {
-        case "#F5E642": return "Yellow"
-        case "#E07070": return "Red"
-        case "#6DBF7E": return "Green"
-        case "#7EB8E0": return "Blue"
-        case "#B07EE0": return "Purple"
-        default:        return "Color"
-        }
-    }
+    private func colorName(_ hex: String) -> String { HighlightColor.name(hex) }
 }
 
 // ── Verse row ─────────────────────────────────────────────────────────────────
@@ -1252,6 +1377,10 @@ struct VerseRow: View {
     /// iPad/embedded only: paint the highlight as an inline, text-hugging fill
     /// (continuous across wrapped lines, square edges) instead of a row band.
     var inlineFill: Bool = false
+    /// Passage joining, selection and focus outline (task 20261227).
+    var decoration = VerseRowDecoration()
+    /// Room for the friends' count badge on one-line verses.
+    var minHeight: CGFloat = 0
 
     @ScaledMetric(relativeTo: .body) private var badgeSize: CGFloat = 20
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1303,20 +1432,46 @@ struct VerseRow: View {
         }
         .padding(.horizontal, Theme.spacingLG)
         .padding(.vertical, 6)
-        .background(
-            Group {
-                // Emoji-only reactions store the neutral grey sentinel; never tint it.
-                if inlineHex != nil {
-                    Color.clear
-                } else if let hex = highlightHex, !(reactionEmoji != nil && hex.uppercased() == VerseReactionEmoji.neutralColor) {
-                    Color(hex: hex).opacity(0.28)
-                } else if isSelected {
-                    Theme.gold.opacity(0.10)
-                } else {
-                    Color.clear
-                }
+        .frame(minHeight: minHeight > 0 ? minHeight : nil, alignment: .top)
+        .background {
+            // Emoji-only reactions store the neutral grey sentinel; never tint it.
+            if inlineHex == nil, let hex = highlightHex,
+               !(reactionEmoji != nil && hex.uppercased() == VerseReactionEmoji.neutralColor) {
+                // iPhone row band: one passage reads as one rounded block.
+                let top: CGFloat = decoration.inPassage && !decoration.joinsPrevious ? 10 : 0
+                let bottom: CGFloat = decoration.inPassage && !decoration.joinsNext ? 10 : 0
+                UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
+                                       bottomTrailingRadius: bottom, topTrailingRadius: top)
+                    .fill(Color(hex: hex).opacity(0.28))
+                    .padding(.top, decoration.insetTop ? 2 : 0)
+                    .padding(.bottom, decoration.insetBottom ? 2 : 0)
+            } else if isSelected && inlineHex == nil {
+                Theme.gold.opacity(0.10)
             }
-        )
+        }
+        // iPad inline fill: a continuous bar marks the joined shape.
+        .overlay(alignment: .leading) {
+            if inlineHex != nil, decoration.inPassage, let hex = highlightHex {
+                let top: CGFloat = decoration.joinsPrevious ? 0 : 1.5
+                let bottom: CGFloat = decoration.joinsNext ? 0 : 1.5
+                UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
+                                       bottomTrailingRadius: bottom, topTrailingRadius: top)
+                    .fill(Color(hex: hex))
+                    .frame(width: 3)
+                    .padding(.top, decoration.joinsPrevious ? 0 : 8)
+                    .padding(.bottom, decoration.joinsNext ? 0 : 8)
+                    .padding(.leading, 5)
+                    .accessibilityHidden(true)
+            }
+        }
+        .overlay {
+            if decoration.outline {
+                RunOutline(top: decoration.outlineTop, bottom: decoration.outlineBottom)
+                    .stroke(Theme.goldLight.opacity(0.75), lineWidth: 1.5)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 

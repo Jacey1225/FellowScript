@@ -14,6 +14,7 @@ extension AccountView {
     var privacySafetySection: some View {
         VStack(alignment: .leading, spacing: Theme.spacingSM) {
             sectionLabel("Privacy & Safety")
+            SharingSettingSlot(model: appState.highlightSharing)
             Button(action: { showBlockedUsers = true }) {
                 HStack {
                     Label("Blocked Users", systemImage: "hand.raised")
@@ -240,5 +241,16 @@ extension AccountView {
             else { withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo("friendRequestsSection", anchor: .top) } }
         }
         Task { await refreshAccountData() }
+    }
+}
+
+/// "Share my highlights" above Blocked Users; hidden only on a server without it.
+private struct SharingSettingSlot: View {
+    @ObservedObject var model: HighlightSharingModel
+    var body: some View {
+        if model.supported {
+            HighlightSharingRow(model: model)
+            Rectangle().fill(Theme.borderGray).frame(height: 1).accessibilityHidden(true)
+        }
     }
 }

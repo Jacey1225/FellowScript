@@ -17,6 +17,7 @@ import SwiftUI
 struct NotesSearchField: View {
     @Binding var text: String
     var isSearching: Bool
+    var placeholder: String = "Search notes"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -31,7 +32,7 @@ struct NotesSearchField: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(Theme.parchment.opacity(0.4))
             }
-            TextField("", text: $text, prompt: Text("Search notes")
+            TextField("", text: $text, prompt: Text(placeholder)
                 .foregroundColor(Theme.parchment.opacity(0.4)))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(Theme.parchment)
@@ -240,6 +241,13 @@ struct HighlightRow: View {
     let highlight: FSHighlight
     /// iPad workspace dense row (screenshot 2): 8pt dot, italic reference, glass fill.
     var compact: Bool = false
+    /// Last verse of a joined passage; nil for a single verse.
+    var verseEnd: Int? = nil
+
+    private var reference: String {
+        HighlightRun.label(book: highlight.book, chapter: highlight.chapter,
+                           start: highlight.verse, end: verseEnd ?? highlight.verse)
+    }
 
     var body: some View {
         if compact { compactBody } else { phoneBody }
@@ -249,7 +257,7 @@ struct HighlightRow: View {
         HStack(spacing: 10) {
             Circle().fill(Color(hex: highlight.color)).frame(width: 8, height: 8)
                 .accessibilityHidden(true)
-            Text("\(highlight.book) \(highlight.chapter):\(highlight.verse)")
+            Text(reference)
                 .font(.verseRef(Theme.fontSM))
                 .foregroundColor(Theme.goldLight)
             Spacer()
@@ -269,7 +277,7 @@ struct HighlightRow: View {
                 .frame(width: 10, height: 10)
                 .shadow(color: .black.opacity(0.30), radius: 2)
                 .accessibilityHidden(true)
-            Text("\(highlight.book) \(highlight.chapter):\(highlight.verse)")
+            Text(reference)
                 .font(.verseRef(Theme.fontBody))
                 .foregroundColor(Theme.gold)
             Spacer()

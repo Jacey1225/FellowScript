@@ -31,6 +31,13 @@ final class AppState: ObservableObject {
     @Published var currentUser: FSUser?
     @Published var isAuthenticated = false
     @Published var pendingBibleNav: BibleNavTarget? = nil
+    // Task 20261227-joined-highlights-fellowship.
+    /// "Share my highlights": one instance for Account, the friends panel and the prompt.
+    let highlightSharing = HighlightSharingModel()
+    /// The reader is selecting verses: its bar replaces the floating tab bar.
+    @Published var verseSelectionActive = false
+    /// Bumped to open/focus the iPad Highlights panel.
+    @Published var pendingHighlightsPanel = 0
     /// iPad workspace: Bible reader "Add to Note" hands the long-pressed verse here;
     /// WorkspaceView focuses the Notes panel and NotesListView opens its inline
     /// editor with the verse attached, then clears it. iPhone keeps its sheet.
@@ -413,6 +420,8 @@ final class AppState: ObservableObject {
         let signedOutUserId = currentUser?.user_id ?? storedUserId
         clearSessionEnded()
         pendingNoteDraft = nil   // in-memory verse draft must not outlive the session
+        highlightSharing.reset()
+        verseSelectionActive = false
         clearPendingInvite()
         clearShareLinks()
         ProfileCache.shared.clear()   // task 20261030-user-profiles: memory-only, never outlives the session

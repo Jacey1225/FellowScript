@@ -186,7 +186,7 @@ extension NotesListView {
     // ── Highlights tab ────────────────────────────────────────────────────────
     var highlightsTab: some View {
         Group {
-            if vm.sortedHighlights.isEmpty {
+            if vm.highlightRuns.isEmpty {
                 VStack(spacing: Theme.spacingMD) {
                     Spacer()
                     Image(systemName: "highlighter")
@@ -204,8 +204,11 @@ extension NotesListView {
                 }
                 .accessibilityLabel("No highlights yet. Long-press a verse while reading to highlight it.")
             } else {
-                List(vm.sortedHighlights) { h in
-                    HighlightRow(highlight: h, compact: embedded)
+                List(vm.highlightRuns) { run in
+                    let h = FSHighlight(id: run.keys[0], book: run.book, chapter: run.chapter,
+                                        verse: run.start, color: run.color, username: nil)
+                    let spoken = run.chapter > 0 ? run.spokenLabel : run.book
+                    HighlightRow(highlight: h, compact: embedded, verseEnd: run.end)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 4, leading: embedded ? 12 : 20, bottom: 4, trailing: embedded ? 12 : 20))
@@ -220,17 +223,24 @@ extension NotesListView {
                         .contextMenu {
                             if h.chapter > 0, h.verse > 0 {
                                 Button("Share", systemImage: "square.and.arrow.up") {
-                                    shareHighlight(book: h.book, chapter: h.chapter, verse: h.verse, knownText: nil)
+                                    shareHighlight(book: h.book, chapter: h.chapter, verse: h.verse,
+                                                   knownText: nil, verseEnd: run.end)
                                 }
-                                .accessibilityLabel("Share \(h.book) \(h.chapter):\(h.verse)")
+                                .accessibilityLabel("Share \(spoken)")
+                                if run.isPassage, appState.capabilities.highlightPassagesEnabled {
+                                    Button("Remove Passage", systemImage: "trash", role: .destructive) {
+                                        passageToRemove = run
+                                    }
+                                }
                             }
                         }
-                        .accessibilityLabel("Highlight in \(h.book) chapter \(h.chapter) verse \(h.verse). Tap to open in the Bible.")
+                        .accessibilityLabel("Highlight in \(run.isPassage ? spoken : "\(h.book) chapter \(h.chapter) verse \(h.verse)"). Tap to open in the Bible.")
                         .accessibilityAddTraits(.isButton)
                         .accessibilityActions {
                             if h.chapter > 0, h.verse > 0 {
-                                Button("Share \(h.book) \(h.chapter):\(h.verse)") {
-                                    shareHighlight(book: h.book, chapter: h.chapter, verse: h.verse, knownText: nil)
+                                Button("Share \(spoken)") {
+                                    shareHighlight(book: h.book, chapter: h.chapter, verse: h.verse,
+                                                   knownText: nil, verseEnd: run.end)
                                 }
                             }
                         }
