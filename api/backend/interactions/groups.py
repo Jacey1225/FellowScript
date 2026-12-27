@@ -826,13 +826,25 @@ class GroupsManager(DBManager):
         """Retrieve highlight data for all members of the group.
 
         Returns:
-            dict: Mapping of user_id -> {key -> color} for every group member.
+            dict: Mapping of user_id -> {key -> color} for the caller and for
+                members who are accepted friends with no block either way.
         """
         group = self.lookup("groups", {"_id": self.group_id})
         if not group:
             return {}
         _, group_data = list(group.items())[0]
         member_ids = group_data.get("users", [])
+        # Group membership alone grants nothing: only the caller and accepted,
+        # unblocked friends are returned.
+        self.cur.execute(
+            "SELECT m.id::text FROM unnest(%s::uuid[]) AS m(id) WHERE m.id = %s::uuid OR ("
+            "EXISTS (SELECT 1 FROM user_friends uf WHERE uf.user_id = %s::uuid AND uf.friend_id = m.id) "
+            "AND NOT EXISTS (SELECT 1 FROM blocked_users b "
+            "WHERE (b.blocker_id = m.id AND b.blocked_id = %s::uuid) "
+            "OR (b.blocker_id = %s::uuid AND b.blocked_id = m.id)))",
+            (member_ids, self.user_id, self.user_id, self.user_id, self.user_id),
+        )
+        member_ids = [row[0] for row in self.cur.fetchall()]
         result: dict = {uid: {} for uid in member_ids}
         if member_ids:
             self.cur.execute(
