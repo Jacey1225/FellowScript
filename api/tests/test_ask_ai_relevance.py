@@ -43,6 +43,8 @@ class _R:
 
 
 def fake_cc(model, messages, max_tokens, timeout, *, user_id, purpose, extra_body=None):
+    if purpose == orc.PURPOSE_LOOKUP:  # bundled-Bible lookup: finds nothing here
+        return _R("NONE")
     CALLS.append({"messages": messages, "purpose": purpose})
     q = JUD if purpose == orc.PURPOSE_VERIFY else ANS
     return _R(q.popleft() if q else (PASS if purpose == orc.PURPOSE_VERIFY else "Fine [1]."))
@@ -153,15 +155,17 @@ def test_frame_words():
 
 
 def test_off_topic_fallback(uid):
-    print("== off-topic question: honest fallback, no model call")
+    print("== off-topic question: no excerpts, the labelled unverified answer")
     reset()
     res = g.ground_and_answer(user_id=uid, question="How do I bake quizzleberry dumplingspoon?", persona="P")
     check("fallback with no excerpts", res.fallback and res.verdict == "fallback_no_sources", res.verdict)
-    check("no model call at all", not CALLS, str(CALLS))
-    check("honest text", res.content.startswith(g.FALLBACK_TEXT))
+    check("only the unverified call, with no excerpts", [c["purpose"] for c in CALLS] == ["ask_ai_answer"]
+          and "<source" not in str(CALLS[0]["messages"]), str(CALLS))
+    check("labelled unverified", res.content.startswith(g.UNVERIFIED_NOTICE) and res.citations == [], res.content)
     reset()
     res = g.ground_and_answer(user_id=uid, question="What is gorblewax lasagnoodle?", persona="P")
-    check("OR-only coincidence on a common word falls back too", res.fallback and not CALLS, res.verdict)
+    check("OR-only coincidence on a common word is unverified too",
+          res.fallback and res.verdict == "fallback_no_sources" and len(CALLS) == 1, res.verdict)
     reset()
     ANS.append("Patience is taught [1].")
     res = g.ground_and_answer(user_id=uid, question="What is gorblewax snarfdoodle?", persona="P")
@@ -187,10 +191,10 @@ def test_judge_criterion(uid):
     JUD.extend(['{"verdict": "fail", "unsupported": ["does not address the question: it describes patience"]}',
                 '{"verdict": "fail", "unsupported": ["does not address the question"]}'])
     res = g.ground_and_answer(user_id=uid, question="What is gorblewax snarfdoodle?", persona="P")
-    check("supported but irrelevant draft is blocked -> honest fallback",
+    check("supported but irrelevant draft is blocked -> unverified answer",
           res.fallback and res.verdict == "fallback_verify_failed", res.verdict)
-    check("two attempts, one judge call each, no extra model call",
-          [c["purpose"] for c in CALLS] == ["ask_ai_answer", "ask_ai_verify", "ask_ai_answer", "ask_ai_verify"],
+    check("two attempts, one judge call each, then the one unverified call",
+          [c["purpose"] for c in CALLS] == ["ask_ai_answer", "ask_ai_verify"] * 2 + ["ask_ai_answer"],
           str([c["purpose"] for c in CALLS]))
     check("the judge saw the real question", "gorblewax snarfdoodle" in CALLS[1]["messages"][1]["content"])
     check("failure note fed back into the regenerate prompt",
