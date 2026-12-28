@@ -4,6 +4,7 @@
 // advancing without a real write, a skip dropping the chapter cues, an old save
 // landing on the wrong cue, the offer showing twice or to a new install.
 
+import Combine
 import XCTest
 @testable import FellowScript
 
@@ -69,6 +70,21 @@ final class VerseCueFlagTests: XCTestCase {
         XCTAssertEqual(cues.map(\.actionTitle), [nil, nil, nil, "Got it"])
         let more = OnboardingCue.verseContent(VerseCueID.more, options: everything, presentation: .sheet).body
         for word in ["Add to Note", "Copy", "Share", "Send in Chat", "+"] { XCTAssertTrue(more.contains(word), word) }
+    }
+
+    func testSelectingSaysOnlyHowToGetBackExceptOnTheColorStep() {
+        for o in allOptions() {
+            for cue in OnboardingCue.verseCues(options: o) {
+                let c = OnboardingCue.verseContent(cue.id, options: o, presentation: .selection)
+                XCTAssertTrue(c.rings.isEmpty)
+                if cue.id == VerseCueID.mark {
+                    XCTAssertEqual(c.title, "Pick a color")
+                } else {
+                    XCTAssertEqual(c, VerseCoachContent(title: "Back to the verse menu", body: "",
+                                                        hint: "Tap Cancel, then hold a verse"), "\(cue.id) \(o)")
+                }
+            }
+        }
     }
 
     func testAPassageVerseSaysAdjustPassage() {
@@ -230,6 +246,36 @@ final class VerseEngineTests: XCTestCase {
         XCTAssertEqual(e.currentCue?.id, VerseCueID.more)
         e.report(.verseExtrasSeen)
         XCTAssertEqual(e.currentCue?.id, "remember.chapterMenu")
+    }
+
+    /// The menu is told to close after the step has moved on, in every mode.
+    func testGotItAdvancesThenClosesTheMenu() {
+        for start in ["replay", "tour"] {
+            defaults.removePersistentDomain(forName: suite)
+            let e = engine()
+            if start == "replay" { e.startReplay(picks: [.remember]) } else { e.startVerseTour() }
+            e.updateLiveVerseOptions(everything)
+            if start == "replay" { e.report(.noteEditorOpened); e.report(.noteSaved) }
+            e.report(.verseSheetOpened); e.report(.highlightSaved); e.report(.verseSubPageReturned)
+            XCTAssertEqual(e.currentCue?.id, VerseCueID.more, start)
+            var seen: [String?] = []
+            let sub = e.verseMenuClose.sink { seen.append(e.currentCue?.id) }
+            e.finishVerseExtras()
+            XCTAssertEqual(seen, [start == "replay" ? "remember.chapterMenu" : nil], start)
+            sub.cancel()
+        }
+    }
+
+    func testNothingElseClosesTheMenu() {
+        let e = engine()
+        var count = 0
+        let sub = e.verseMenuClose.sink { count += 1 }
+        defer { sub.cancel() }
+        e.startReplay(picks: [])
+        e.updateLiveVerseOptions(everything)
+        e.report(.verseSheetOpened); e.skipPart(); e.skipPart()
+        e.report(.verseExtrasSeen)
+        XCTAssertEqual(count, 0)
     }
 
     func testFailureKeepsTheStepAndSuccessClearsTheMessage() {

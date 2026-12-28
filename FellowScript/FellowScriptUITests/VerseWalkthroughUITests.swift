@@ -364,6 +364,112 @@ final class VerseWalkthroughUITests: XCTestCase {
         XCTAssertTrue(tap(gotIt), "Got it reachable")
     }
 
+    // MARK: - Follow-up 1: selection copy, Got it, compact offer
+
+    /// Selecting verses on the page and last steps: the card names nothing that is
+    /// off screen, its way back works, and Got it there clears the selection.
+    func test_selectionBar_saysOnlyHowToGetBack_andGotItClearsIt() {
+        let app = launchExistingUser()
+        XCTAssertTrue(tap(app.buttons["verseTour.offer.start"], timeout: 15))
+        openSheet(app)
+        XCTAssertTrue(tap(app.buttons["Skip this step"]))
+        expect(app, "Look further")
+        XCTAssertTrue(tap(app.buttons["Select Verses"]))
+        expect(app, "Back to the verse menu")
+        expect(app, "Tap Cancel, then hold a verse")
+        XCTAssertFalse(card(app, "Open Friends").exists, app.debugDescription)
+        XCTAssertFalse(card(app, "or Ask AI").exists)
+        XCTAssertTrue(app.buttons["Skip this step"].isHittable)
+        shot("s30-page-selection")
+        XCTAssertTrue(tap(app.buttons["Cancel"].firstMatch))
+        expect(app, "Open the menu again", "Cancel returns to the step")
+        openSheet(app)
+        expect(app, "Look further")
+        XCTAssertTrue(tap(app.buttons["Select Verses"]))
+        XCTAssertTrue(tap(app.buttons["Skip this step"]), "skip from the selection bar")
+        XCTAssertTrue(app.buttons["Got it"].waitForExistence(timeout: 5))
+        expect(app, "Back to the verse menu", "last card while selecting")
+        XCTAssertFalse(card(app, "Also in this menu").exists)
+        shot("s40-more-selection")
+        XCTAssertTrue(tap(app.buttons["Got it"]))
+        XCTAssertTrue(app.buttons["Yellow"].waitForNonExistence(timeout: 5), "selection cleared")
+        XCTAssertTrue(app.buttons["Got it"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(card(app, "Back to the verse menu").exists)
+    }
+
+    /// The offer tour's end, with Got it tapped on a sub-page of the open sheet.
+    func test_offerTourEnd_gotItOnSubPage_closesSheetAndLeavesReader() {
+        let app = launchExistingUser()
+        XCTAssertTrue(tap(app.buttons["verseTour.offer.start"], timeout: 15))
+        openSheet(app)
+        XCTAssertTrue(tap(app.buttons["Skip this step"]))
+        XCTAssertTrue(tap(app.buttons["Skip this step"]))
+        expect(app, "Also in this menu")
+        XCTAssertTrue(tap(app.buttons["Friends\u{2019} Highlights"]))
+        XCTAssertTrue(tap(app.buttons["Got it"]))
+        XCTAssertTrue(app.buttons[back].waitForNonExistence(timeout: 5), "sheet closed")
+        XCTAssertFalse(app.buttons["Copy"].exists)
+        XCTAssertFalse(app.buttons["Skip this step"].exists)
+        XCTAssertFalse(card(app, "set up").exists, "no recap")
+        XCTAssertTrue(app.buttons["Navigate to book and chapter"].isHittable)
+        shot("s50-offer-end")
+    }
+
+    /// "remember" has chapter cues after the verse steps: Got it in the sheet must
+    /// leave the chapterMenu card and its target usable.
+    func test_remember_gotItInSheet_leavesChapterMenuUsable() {
+        // Build-168 save, old index 2: resumes on the first verse step.
+        let json = #"{"mode":"firstRun","phase":"walking","picks":["remember"],"partIndex":0,"cueIndex":2,"completed":[],"skipped":[]}"#
+        let plistData = "<" + Data(json.utf8).map { String(format: "%02x", $0) }.joined() + ">"
+        let app = launch(flags + ["UI-TESTING-WALKTHROUGH", "-hasCompletedOnboarding", "YES",
+                                  "-onboarding.progress.v1", plistData])
+        signInIfAsked(app)
+        openReader(app)
+        expect(app, "Press and hold a verse")
+        openSheet(app)
+        XCTAssertTrue(tap(app.buttons["Skip this step"]))
+        XCTAssertTrue(tap(app.buttons["Skip this step"]))
+        XCTAssertTrue(tap(app.buttons["Got it"]))
+        XCTAssertTrue(app.buttons["Copy"].waitForNonExistence(timeout: 5), "Got it closes the sheet")
+        expect(app, "Find your way back")
+        let pill = app.buttons["Navigate to book and chapter"]
+        XCTAssertTrue(pill.isHittable, "chapter title usable\n\(app.debugDescription)")
+        shot("s60-remember-chapter-menu")
+        XCTAssertTrue(tap(pill))
+        XCTAssertTrue(card(app, "Find your way back").waitForNonExistence(timeout: 8))
+    }
+
+    /// Full card at default size; title and buttons only, low on the screen, at
+    /// accessibility sizes. VoiceOver keeps the body in the title's label.
+    func test_offerCard_compactOnlyAtAccessibilitySizes() {
+        let body = NSPredicate(format: "label BEGINSWITH %@", "Press and hold a verse to")
+        for (size, compact) in [("UICTContentSizeCategoryL", false),
+                                ("UICTContentSizeCategoryAccessibilityM", true),
+                                ("UICTContentSizeCategoryAccessibilityXXXL", true)] {
+            let app = launchExistingUser(["-UIPreferredContentSizeCategoryName", size])
+            let showMe = app.buttons["verseTour.offer.start"]
+            let notNow = app.buttons["verseTour.offer.dismiss"]
+            XCTAssertTrue(showMe.waitForExistence(timeout: 15), size)
+            let title = app.staticTexts.matching(
+                NSPredicate(format: "label BEGINSWITH %@", "Verses have a new menu")).firstMatch
+            XCTAssertTrue(title.exists, size)
+            XCTAssertEqual(app.staticTexts.matching(body).count, compact ? 0 : 1, size)
+            XCTAssertEqual(title.label.contains("It takes about a minute"), compact, "\(size): \(title.label)")
+            for b in [showMe, notNow] {
+                XCTAssertTrue(b.isHittable, "\(size) \(b)")
+                XCTAssertGreaterThanOrEqual(b.frame.height, 43.5, size)
+                XCTAssertGreaterThanOrEqual(b.frame.width, 43.5, size)
+                XCTAssertTrue(app.windows.firstMatch.frame.contains(b.frame), "\(size) clipped")
+            }
+            let height = app.windows.firstMatch.frame.height
+            let cardHeight = max(showMe.frame.maxY, notNow.frame.maxY) - title.frame.minY
+            XCTAssertLessThan(cardHeight, height * 0.4, "\(size) card too tall")
+            XCTAssertGreaterThan(title.frame.minY - row(app, 1).frame.minY, 44,
+                                 "\(size): first verse hidden")
+            shot("s70-offer-\(size)")
+        }
+    }
+
     // MARK: - iPad portrait drawer
 
     func test_iPadPortrait_unsavedNoteKeepsDrawer_andClosesAfterSave() throws {
