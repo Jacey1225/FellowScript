@@ -63,7 +63,7 @@ export default function Terms() {
 
       <main style={S.main}>
         <h1 style={S.pageTitle}>Terms of Service</h1>
-        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: November 29, 2026</p>
+        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: December 28, 2026</p>
 
         {/* 1 */}
         <div style={S.section}>
@@ -133,7 +133,7 @@ export default function Terms() {
           <h2 style={S.h2}>7. AI Features</h2>
           <p style={S.p}>FellowScript offers AI-powered Bible study assistance ("AI Agents"), scheduled devotions (daily devotions your AI study partner writes at a time you choose), and AI-generated notification content. These features are provided for personal study enrichment only. AI responses are generated automatically and may not always be accurate, complete, or theologically authoritative.</p>
           <p style={S.p}><strong style={S.strong}>You should not rely solely on AI-generated content for matters of faith, doctrine, or spiritual guidance.</strong> Always consult Scripture, qualified clergy, or reputable theological resources for authoritative guidance.</p>
-          <p style={S.p}>By using AI features, you agree that your conversation inputs and notification prompts may be sent to our AI infrastructure provider (OpenRouter) to generate responses, as described in our Privacy Policy.</p>
+          <p style={S.p}>By using AI features, you agree that your conversation inputs and notification prompts may be sent to our AI infrastructure provider (OpenRouter) to generate responses, and that Ask AI questions may be sent to our web search provider (Tavily) to find sources, as described in our Privacy Policy.</p>
         </div>
 
         {/* 8 */}
