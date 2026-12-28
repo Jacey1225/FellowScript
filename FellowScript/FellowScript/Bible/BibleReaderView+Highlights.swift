@@ -37,7 +37,8 @@ extension BibleReaderView {
     private var outlinedRange: ClosedRange<Int>? {
         if let selection { return selection.range }
         guard friendsOn, let focus = friends.focus else { return nil }
-        let active = embedded ? friends.tab == .verse : friends.sheetPresented && friends.tab != .hidden
+        let active = verseSheet != nil && verseSheetPage == .friends ? friends.tab != .hidden
+            : embedded ? friends.tab == .verse : friends.sheetPresented && friends.tab != .hidden
         return active ? (focus.run ?? focus.verse...focus.verse) : nil
     }
 
@@ -68,7 +69,10 @@ extension BibleReaderView {
     func openFriends(verse: Int) {
         friends.focus = FriendVerseFocus(verse: verse)
         friends.tab = .verse
-        if embedded {
+        // The verse sheet is up (badge tapped behind it): never stack a second one.
+        if verseSheet != nil {
+            showFriendsPage(verse: verse)
+        } else if embedded {
             appState.pendingHighlightsPanel += 1
         } else {
             friendsDetent = .medium
@@ -184,6 +188,7 @@ struct ReaderHighlightsModifier: ViewModifier {
                 guard let range else { return }
                 friends.adjustRequest = nil
                 reader.selection = VerseSelection(anchor: range.lowerBound, upper: range.upperBound, adjusting: true)
+                reader.verseSheet = nil
             }
             .sheet(isPresented: Binding(
                 get: { !reader.embedded && friends.sheetPresented },

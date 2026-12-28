@@ -1,5 +1,5 @@
 // VerseAskViewModel.swift -- task 20261112-verse-ask-ai (step 5).
-// State for one open per-verse Ask AI overlay. One question at a time; the
+// State for one verse's Ask AI page in the verse action sheet. One question at a time; the
 // answer is ephemeral (never saved). Errors are shown, never swallowed, and
 // the typed question is kept so Try again resends it. Dismissing cancels any
 // in-flight request, and a late reply is ignored.
@@ -140,6 +140,16 @@ final class VerseAskViewModel: ObservableObject {
             guard !Task.isCancelled else { return }
             self?.copied = false
         }
+    }
+
+    /// Leaving the Ask AI page: cancels an in-flight request but keeps the typed
+    /// question and any answer for when the page is opened again.
+    func stopInFlight() {
+        cancel()
+        copied = false
+        guard case .loading(let q) = phase else { return }
+        if draft.isEmpty { draft = q }
+        phase = .idle
     }
 
     /// Cancels any in-flight request; a late reply is ignored.

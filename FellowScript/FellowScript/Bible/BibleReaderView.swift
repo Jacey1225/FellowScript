@@ -572,13 +572,16 @@ struct BibleReaderView: View {
     @State var pendingVerseAction: (VerseSheetAction, VerseTarget)? = nil
     @State var verseAfterFriends: VerseTarget? = nil   // waiting for the friends sheet to close
     @State var verseSheetHeight: CGFloat = 440
+    @State var verseSheetPage: VerseSheetPage = .actions
+    @State var verseSheetExpanded = false              // action grid dragged to large
+    @State var verseAskVM: VerseAskViewModel? = nil    // lives as long as the sheet
+    /// For the sheet's pages, which live outside this file.
+    var readerVM: BibleViewModel { vm }
     @State var pressedVerse: Int? = nil
     @State var addToNoteTarget:  VerseNoteDraft? = nil
     @State var sharePayload:     SharePayload? = nil   // task 20261011-ios-share-notes-highlights
     @State var chatShare:        ChatShareDraft? = nil // task 20261012-share-verses-notes-in-chat
     @State private var pendingScrollVerse: Int? = nil
-    // Task 20261112-verse-ask-ai: per-verse Ask AI overlay (see BibleReaderView+VerseAsk.swift).
-    @State var verseAsk: VerseAskSession? = nil
     @State var verseFrames = VerseFrameStore()
     @Environment(\.floatingTabBarReserve) var tabBarReserve
     var verseRefPrefix: String { "\(vm.curBook) \(vm.curChapter)" }
@@ -854,12 +857,8 @@ struct BibleReaderView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .zIndex(10)
                 }
-
-                // Task 20261112-verse-ask-ai: overlay-only layer above the page.
-                verseAskLayer.zIndex(11)
             }
-            // The keyboard must never resize the page layer (text stays put);
-            // only the Ask AI overlay reads the keyboard frame and clamps itself.
+            // The keyboard (Ask AI in the verse sheet) must never resize the page.
             .ignoresSafeArea(.keyboard)
             // Reduce Motion (preference profile Q14.3): task
             // 20260831-interaction-polish-conventions made this panel
@@ -870,8 +869,6 @@ struct BibleReaderView: View {
             // ones this task's new interaction actually drives.
             .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9), value: showNavSheet)
             .onChange(of: showNavSheet) { _, open in if open { OnboardingEngine.shared.report(.chapterMenuOpened) } }
-            .onChange(of: vm.curChapter) { _, _ in if verseAsk != nil { closeVerseAsk() } }
-            .onChange(of: vm.curBook) { _, _ in if verseAsk != nil { closeVerseAsk() } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(embedded ? .hidden : .visible, for: .navigationBar)
             .containerBackground(embedded ? Color.clear : Theme.bgPage, for: .navigation)
@@ -1167,7 +1164,7 @@ struct BibleReaderView: View {
         }
         // Gold outline marks the verse the action sheet belongs to.
         .overlay {
-            if verseSheet?.verse == v.num {
+            if verseSheet?.verse == v.num && verseSheetPage != .friends {
                 RoundedRectangle(cornerRadius: Theme.radius)
                     .stroke(Theme.goldLight, lineWidth: 2)
                     .padding(.horizontal, Theme.spacingSM)
@@ -1219,7 +1216,7 @@ struct BibleReaderView: View {
             Button("Add verse \(v.num) to note") { addVerseToNote(verse: v.num, text: v.text) }
             Button("Share verse \(v.num)") { shareVerse(verse: v.num, text: v.text) }
             if verseAskAvailable {
-                Button("Ask AI about verse \(v.num)") { beginVerseAsk(verse: v.num, text: v.text) }
+                Button("Ask AI about verse \(v.num)") { openVerseSheet(verse: v.num, text: v.text, page: .ask) }
             }
             if appState.capabilities.sharedObjectsEnabled {
                 Button("Send verse \(v.num) in chat") { sendVerseInChat(verse: v.num, text: v.text) }

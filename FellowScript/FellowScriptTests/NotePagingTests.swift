@@ -216,7 +216,7 @@ final class NotePagingTests: XCTestCase {
         // design-notes.md (task 20261227) asks for Geist in the highlights sheet and panel.
         XCTAssertEqual(users, ["NoteDetailView.swift", "NotePageViews.swift", "FriendHighlightsView.swift",
                                "VerseSelectionViews.swift", "HighlightSharingViews.swift",
-                               "VerseActionSheet.swift"])   // task 20261227-verse-action-sheet
+                               "VerseActionSheet.swift", "VerseSheetPages.swift", "VerseAskPage.swift"])   // task 20261227-verse-action-sheet
     }
 
     // ── Verse tag ────────────────────────────────────────────────────────────

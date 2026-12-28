@@ -1,132 +1,59 @@
-// VerseAskOverlay.swift -- task 20261112-verse-ask-ai (step 5).
-// The pill input + response panel for per-verse "Ask AI". Hard rule: this only
-// OVERLAYS the reader. It is a sibling layer above the page, positioned with
-// absolute offsets from the verse's captured frame, so it never reflows text,
-// never calls scrollTo, and never changes scroll offset when it opens, grows
-// with the answer, or closes. Placement comes from VerseAskPlacement (pure).
-//
-// Tokens: the same glass as BibleNavDropdown (ultraThinMaterial + panelGlassTint,
-// borderGray hairline, topEdgeHighlight), Capsule pill, Theme.radiusLG panel,
-// gold send control with ink glyph, Theme fonts. Reduce Transparency -> solid;
-// Reduce Motion -> opacity-only.
+// VerseAskPage.swift -- tasks 20261112-verse-ask-ai, 20261227-verse-action-sheet.
+// "Ask AI" as a sub-page of the verse action sheet: verse, question, answer and
+// sources scroll, and the question field stays pinned above the keyboard.
+// Back returns to the actions (an in-flight request is cancelled, the question
+// and any answer are kept); closing the sheet ends the conversation.
 
 import SwiftUI
-import UIKit
-import Combine
 
-// ── Glass surface (one definition for the pill and the panel) ────────────────
-private struct VerseAskGlass<S: InsettableShape>: ViewModifier {
-    let shape: S
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func body(content: Content) -> some View {
-        content
-            .background {
-                if reduceTransparency {
-                    shape.fill(Theme.widgetBg)
-                } else {
-                    shape.fill(Theme.panelGlassTint)
-                    shape.fill(.ultraThinMaterial)
-                }
-            }
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(Theme.borderGray, lineWidth: 1))
-            .topEdgeHighlight(shape)
-            .shadow(color: .black.opacity(0.35), radius: 12, x: 0, y: 6)
-    }
-}
-
-private extension View {
-    func verseAskGlass<S: InsettableShape>(_ shape: S) -> some View { modifier(VerseAskGlass(shape: shape)) }
-}
-
-// ── Keyboard top (global y). Read only by this overlay; the page ignores it. ──
-@MainActor
-private final class KeyboardTopObserver: ObservableObject {
-    @Published var top: CGFloat?
-    private var token: NSObjectProtocol?
-    init() {
-        token = NotificationCenter.default.addObserver(
-            forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main
-        ) { [weak self] note in
-            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            let screenH = UIScreen.main.bounds.height
-            MainActor.assumeIsolated { self?.top = frame.minY >= screenH - 1 ? nil : frame.minY }
-        }
-    }
-    deinit { if let token { NotificationCenter.default.removeObserver(token) } }
-}
-
-struct VerseAskOverlay: View {
+struct VerseAskPage: View {
     @ObservedObject var vm: VerseAskViewModel
-    /// Window-space frame of the verse row, captured when "Ask AI" was chosen.
-    let verseFrame: CGRect
+    let onBack: () -> Void
     let onClose: () -> Void
 
-    @StateObject private var keyboard = KeyboardTopObserver()
     @FocusState private var inputFocused: Bool
-    @Environment(\.floatingTabBarReserve) private var tabBarReserve
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pillHeight: CGFloat = 44
-    @State private var panelHeight: CGFloat = 0
-    @State private var baselineHost: CGRect?
     @State private var sourcesOpen = false
     @State private var sourceHighlight: Int?
 
     private var fade: Animation { reduceMotion ? .linear(duration: 0.12) : .easeOut(duration: 0.18) }
 
     var body: some View {
-        GeometryReader { geo in
-            let host = geo.frame(in: .global)
-            let viewportTop = host.minY + geo.safeAreaInsets.top
-            let viewportBottom = host.maxY - geo.safeAreaInsets.bottom
-            let col = VerseAskPlacement.column(columnLeft: verseFrame.minX - host.minX + Theme.spacingMD,
-                                               columnWidth: verseFrame.width - Theme.spacingMD * 2,
-                                               viewportWidth: host.width)
-            let p = VerseAskPlacement.place(verseTop: verseFrame.minY, viewportTop: viewportTop,
-                                            viewportBottom: viewportBottom, keyboardTop: keyboard.top, bottomObstruction: tabBarReserve,
-                                            pillHeight: pillHeight, panelHeight: panelHeight)
-            ZStack(alignment: .topLeading) {
-                // Invisible dismiss layer: a tap or drag outside closes. It adds
-                // no visual and no layout; a dismissal never scrolls the page.
-                Color.black.opacity(0.0001)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onClose)
-                    .gesture(DragGesture(minimumDistance: 12).onChanged { _ in onClose() })
-                    .accessibilityHidden(true)
-
-                pill
-                    .frame(width: col.width)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pillHeight = $0 }
-                    .offset(x: col.left, y: p.pillTop - host.minY)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 4)))
-
-                if vm.hasPanel {
-                    panel(maxHeight: p.panelMaxHeight)
-                        .frame(width: col.width)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
-                        .offset(x: col.left, y: p.panelTop - host.minY)
-                        .transition(.opacity)
+        VStack(spacing: 0) {
+            VerseSheetPageHeader(title: "Ask AI", subtitle: vm.reference.uppercased(),
+                                 onBack: onBack, onClose: onClose)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.spacingMD) {
+                    Text(verbatim: vm.context.text)
+                        .font(.custom("Geist-Regular", size: 13, relativeTo: .footnote))
+                        .foregroundColor(Theme.textSecondary)
+                        .lineLimit(vm.hasPanel ? 2 : nil)
+                    panelBody
+                    if vm.answerText != nil {
+                        Rectangle().fill(Theme.borderGoldFaint).frame(height: 1).accessibilityHidden(true)
+                        copyButton
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.bottom, Theme.spacingMD)
             }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-            .animation(fade, value: vm.hasPanel)
-            .onChange(of: host, initial: true) { _, now in
-                // Rotation / horizontal resize: the captured verse frame is stale.
-                // Height-only changes (keyboard focus on iPad) are tolerated.
-                guard let base = baselineHost else { baselineHost = now; return }
-                if VerseAskPlacement.shouldClose(baseline: base, current: now) { onClose() }
-            }
+            .scrollDismissesKeyboard(.interactively)
+            // Below the scroll area, so the answer never runs under the field.
+            pill
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
         }
-        .ignoresSafeArea(.keyboard)
+        .warmBloomBackground()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Ask AI about \(vm.reference)")
-        .onKeyPress(.escape) { onClose(); return .handled }
-        .accessibilityAction(.escape) { onClose() }
+        .onKeyPress(.escape) { onBack(); return .handled }
+        .accessibilityAction(.escape) { onBack() }
         .task {
-            // One beat so the verse context menu has finished dismissing.
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            inputFocused = true
+            // One beat so the page swap and detent change have settled. Coming
+            // back to an answer leaves the keyboard down.
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            if vm.phase == .idle { inputFocused = true }
         }
         .onChange(of: vm.phase) { _, phase in announce(phase) }
     }
@@ -173,7 +100,8 @@ struct VerseAskOverlay: View {
         .padding(.trailing, 4)
         .padding(.vertical, 4)
         .frame(minHeight: 44)
-        .verseAskGlass(Capsule())
+        .background(Capsule().fill(Color.white.opacity(0.06)))
+        .overlay(Capsule().strokeBorder(Theme.borderGold, lineWidth: 1))
     }
 
     private var sendButton: some View {
@@ -199,53 +127,6 @@ struct VerseAskOverlay: View {
         .padding(.vertical, -4)
         .accessibilityLabel("Send question")
         .accessibilityHint(vm.isLoading ? "Waiting for an answer" : "")
-    }
-
-    // ── Response panel ───────────────────────────────────────────────────────
-    private func panel(maxHeight: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous)
-        return VStack(alignment: .leading, spacing: Theme.spacingSM) {
-            panelHeader
-            ScrollView(.vertical, showsIndicators: false) {
-                panelBody
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(maxHeight: max(0, maxHeight - 112))   // header + footer allowance; the panel scrolls, never clips
-            .fixedSize(horizontal: false, vertical: true)
-            if vm.answerText != nil {
-                Rectangle().fill(Theme.borderGoldFaint).frame(height: 1).accessibilityHidden(true)
-                copyButton
-            }
-        }
-        .padding(Theme.spacingMD)
-        .frame(maxHeight: maxHeight, alignment: .top)
-        .fixedSize(horizontal: false, vertical: true)
-        .verseAskGlass(shape)
-    }
-
-    private var panelHeader: some View {
-        HStack(spacing: Theme.spacingSM) {
-            Text("ASK AI")
-                .font(.inter(Theme.fontXS, weight: .semibold))
-                .tracking(1.4)
-                .foregroundColor(Theme.gold.opacity(0.7))
-            Text(vm.reference)
-                .font(.inter(Theme.fontXS))
-                .foregroundColor(Theme.textSecondary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Theme.textSecondary)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.trailing, -Theme.spacingSM)
-            .accessibilityLabel("Close Ask AI")
-        }
-        .frame(height: 28)
     }
 
     @ViewBuilder

@@ -91,7 +91,7 @@ disabled while the dropdown is open. This replaced a prior horizontal
 `DragGesture` swipe as the sole way to change chapters on this screen.
 
 ### Verse action sheet (iOS)
-Long-press (or secondary click) on a verse opens a bottom sheet, a compact form sheet on iPad: reference header, quick emoji reactions, a Select Verses / Adjust Passage row (five highlight swatches and Clear when the passages flag is off), and tiles for Add to Note, Ask AI, Friends' Highlights, Copy, Share and Send in Chat, each gated by its flag. Actions that open something run after the sheet has closed. It is disabled during verse selection, and the same actions are offered as VoiceOver row actions. Code: `Bible/VerseActionSheet.swift`.
+Long-press (or secondary click) on a verse opens a bottom sheet, a compact form sheet on iPad: reference header, quick emoji reactions, a Select Verses / Adjust Passage row (five highlight swatches and Clear when the passages flag is off), and tiles for Add to Note, Ask AI, Friends' Highlights, Copy, Share and Send in Chat, each gated by its flag. Friends' Highlights and Ask AI are sub-pages inside the sheet (Back returns to the tiles, close closes the sheet); Ask AI keeps its input pinned above the keyboard. Other actions that open something run after the sheet has closed. It is disabled during verse selection, and the same actions are offered as VoiceOver row actions. Code: `Bible/VerseActionSheet.swift`.
 
 ### Highlight Palette
 - `HighlightPicker`: six swatches (warm gold, red, green, teal, purple, cream)

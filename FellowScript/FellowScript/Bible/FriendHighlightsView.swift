@@ -1,6 +1,7 @@
 // Bible/FriendHighlightsView.swift -- task 20261227-joined-highlights-fellowship.
 // Design D2 (Fellowship panel): This verse / Chapter / Hidden. The iPhone sheet
-// and the iPad Highlights panel host the same content.
+// the verse action sheet's Friends page and the iPad Highlights panel host the
+// same content.
 
 import SwiftUI
 
@@ -492,6 +493,9 @@ struct FriendHighlightsSheet: View {
     @ObservedObject var friends: FriendHighlightsModel
     @Binding var detent: PresentationDetent
     var scrollToVerse: (Int) -> Void
+    /// Set when shown as a sub-page of the verse action sheet.
+    var onBack: (() -> Void)? = nil
+    var onClose: (() -> Void)? = nil
 
     private var verse: Int? { friends.focus?.verse }
 
@@ -519,28 +523,9 @@ struct FriendHighlightsSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button { friends.sheetPresented = false } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(Theme.goldLight)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(Theme.gold.opacity(0.12)))
-                        .overlay(Circle().stroke(Theme.borderGold, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close highlights")
-                Spacer()
-                VStack(spacing: 3) {
-                    Text(title).font(FellowshipStyle.bold(20)).foregroundColor(Theme.parchment)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(countLine).font(FellowshipStyle.semibold(10)).tracking(1.6).foregroundColor(Theme.textSecondary)
-                }
-                Spacer()
-                Color.clear.frame(width: 44, height: 44)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 18).padding(.bottom, 12)
+            VerseSheetPageHeader(title: title, subtitle: countLine, onBack: onBack,
+                                 closeLabel: onBack == nil ? "Close highlights" : "Close",
+                                 onClose: { if let onClose { onClose() } else { friends.sheetPresented = false } })
 
             ScrollView {
                 FriendHighlightsContent(

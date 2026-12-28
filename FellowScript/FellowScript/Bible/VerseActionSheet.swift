@@ -18,7 +18,8 @@ struct VerseTarget: Identifiable, Equatable {
     var reference: String { "\(book) \(chapter):\(verse)" }
 }
 
-/// Actions that present something of their own: they run after the sheet is gone.
+/// Tile actions. Friends and Ask AI swap to a sub-page; the rest present something
+/// of their own and run after the sheet is gone.
 enum VerseSheetAction {
     case selectVerses, friends, askAi, addToNote, share, sendInChat, moreReactions
 }
@@ -418,9 +419,12 @@ extension BibleReaderView {
 
     /// Opens the sheet for a verse. An open friends sheet closes first: the two
     /// are never stacked.
-    func openVerseSheet(verse: Int, text: String) {
+    func openVerseSheet(verse: Int, text: String, page: VerseSheetPage = .actions) {
         guard selection == nil, verseSheet == nil else { return }
         pressedVerse = nil
+        verseSheetPage = page
+        verseSheetExpanded = false
+        verseAskVM = page == .ask ? makeVerseAskViewModel(verse: verse, text: text) : nil
         let target = VerseTarget(book: vm.curBook, chapter: vm.curChapter, verse: verse, text: text)
         pendingVerseAction = nil
         if !embedded && friends.sheetPresented {
@@ -442,6 +446,37 @@ extension BibleReaderView {
         pendingVerseAction = nil
         verseAfterFriends = nil
         pressedVerse = nil
+        verseAskVM?.cancel()
+    }
+
+    // MARK: Sub-pages
+
+    func showFriendsPage(verse: Int) {
+        friends.focus = FriendVerseFocus(verse: verse)
+        friends.tab = .verse
+        friendsDetent = .medium
+        verseSheetPage = .friends
+        if !embedded { scrollToTopVerse = verse }
+    }
+
+    func showAskPage(_ target: VerseTarget) {
+        // Kept while the sheet is open, so Back then Ask AI shows the same answer.
+        if verseAskVM == nil { verseAskVM = makeVerseAskViewModel(verse: target.verse, text: target.text) }
+        if verseAskVM != nil { verseSheetPage = .ask }
+    }
+
+    func showVerseActions() {
+        if verseSheetPage == .friends { friends.focus = nil }
+        verseAskVM?.stopInFlight()
+        verseSheetPage = .actions
+    }
+
+    /// The sheet is gone: end the conversation and drop the friends outline.
+    private func endVerseSheetPages() {
+        verseAskVM?.cancel()
+        verseAskVM = nil
+        if verseSheetPage == .friends && !friends.sheetPresented { friends.focus = nil }
+        verseSheetPage = .actions
     }
 
     /// Phone only: brings the target verse to the top if the sheet would cover it.
@@ -461,13 +496,13 @@ extension BibleReaderView {
     }
 
     func runPendingVerseAction() {
+        endVerseSheetPages()
         guard let (action, target) = pendingVerseAction else { return }
         pendingVerseAction = nil
         guard target.book == vm.curBook, target.chapter == vm.curChapter else { return }
         switch action {
         case .selectVerses:  beginSelection(verse: target.verse)
-        case .friends:       openFriends(verse: target.verse)
-        case .askAi:         beginVerseAsk(verse: target.verse, text: target.text)
+        case .friends, .askAi: break   // sub-pages, handled without dismissing
         case .addToNote:     addVerseToNote(verse: target.verse, text: target.text)
         case .share:         shareVerse(verse: target.verse, text: target.text)
         case .sendInChat:    sendVerseInChat(verse: target.verse, text: target.text)
@@ -506,7 +541,13 @@ extension BibleReaderView {
                 copyVerse(text: target.text)
                 finishVerseSheet(nil, target)
             },
-            onAction: { finishVerseSheet($0, target) },
+            onAction: { action in
+                switch action {
+                case .friends: showFriendsPage(verse: target.verse)
+                case .askAi:   showAskPage(target)
+                default:       finishVerseSheet(action, target)
+                }
+            },
             onClose: { finishVerseSheet(nil, target) },
             onHeight: { verseSheetHeight = $0 })
     }
@@ -521,15 +562,8 @@ struct VerseActionSheetModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: reader.$verseSheet, onDismiss: { reader.runPendingVerseAction() }) { target in
-                reader.verseActionSheet(target)
-                    .frame(idealWidth: 420, idealHeight: reader.verseSheetHeight)
-                    .presentationSizing(.fitted)
-                    .presentationDetents([.height(reader.verseSheetHeight), .large])
-                    .presentationDragIndicator(.visible)
-                    // The shared warm bloom the app's other sheets use, out to the
-                    // home-indicator area.
-                    .presentationBackground { Color.clear.warmBloomBackground() }
-                    .presentationCornerRadius(Theme.radiusXL)
+                VerseSheetHost(reader: reader, target: target, page: reader.$verseSheetPage,
+                               expanded: reader.$verseSheetExpanded, friendsDetent: reader.$friendsDetent)
                     .onAppear {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { reader.revealVerseAboveSheet() }
                     }
