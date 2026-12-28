@@ -506,6 +506,11 @@ struct FriendHighlightsSheet: View {
 
     @EnvironmentObject private var appState: AppState
 
+    /// Height of the soft fade over the list's bottom edge, so a row cut off by
+    /// the detent reads as "more below". The content's bottom padding exceeds
+    /// it, so the last item is fully clear when scrolled to the end.
+    private static let bottomFade: CGFloat = 56
+
     private var countLine: String {
         let grouped = appState.capabilities.highlightPassagesEnabled
         let n: Int
@@ -540,7 +545,16 @@ struct FriendHighlightsSheet: View {
                         scrollToVerse(v)
                     })
                 .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+                .padding(.bottom, Self.bottomFade + 8)
+            }
+            // Masks the rows only; the warm bloom behind them is untouched.
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Self.bottomFade)
+                }
+                .ignoresSafeArea(edges: .bottom)
             }
         }
         .warmBloomBackground()
