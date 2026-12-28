@@ -24,6 +24,9 @@ final class NoteEditorHeaderLayoutUITests: XCTestCase {
     // MARK: - Helpers
 
     private func dismissSystemAlertIfPresent(_ app: XCUIApplication) {
+        // iOS's "Save Password?" panel after sign-in covers the tab bar.
+        let notNow = app.buttons["Not Now"]
+        if notNow.exists { notNow.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let alert = springboard.alerts.firstMatch
         guard alert.exists else { return }
