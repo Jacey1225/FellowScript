@@ -101,6 +101,12 @@ extension OnboardingCue {
             if p == .askPage { line += " No need to send a question." }
             return VerseCoachContent(title: line, body: "", hint: nil)
         }
+        // Selecting verses, the menu's controls are gone: say only how to get back
+        // to it. `verse.mark` is the exception; the colors are its step.
+        if p == .selection && id != VerseCueID.mark {
+            return VerseCoachContent(title: "Back to the verse menu", body: "",
+                                     hint: "Tap Cancel, then hold a verse")
+        }
         switch id {
         case VerseCueID.hold:
             return VerseCoachContent(title: "Press and hold a verse",

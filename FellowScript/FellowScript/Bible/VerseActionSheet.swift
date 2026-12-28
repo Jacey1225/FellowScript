@@ -595,6 +595,10 @@ struct VerseActionSheetModifier: ViewModifier {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { reader.revealVerseAboveSheet() }
                     }
             }
+            .onReceive(OnboardingEngine.shared.verseMenuClose) { _ in
+                reader.dropVerseSheet()
+                reader.cancelSelection()
+            }
             .onChange(of: vm.curChapter) { _, _ in reader.dropVerseSheet() }
             .onChange(of: vm.curBook) { _, _ in reader.dropVerseSheet() }
             .onChange(of: reader.versePresentation, initial: true) { _, p in

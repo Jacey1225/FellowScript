@@ -288,8 +288,7 @@ final class VerseWalkthroughUITests: XCTestCase {
         XCTAssertTrue(tap(app.buttons["Got it"]))
         RunLoop.current.run(until: Date().addingTimeInterval(2.0))
         shot("n50-after-got-it-in-sheet")
-        // Either the sheet closed itself or the user closes it.
-        if app.buttons["Copy"].exists { closeSheet(app) }
+        XCTAssertTrue(app.buttons["Copy"].waitForNonExistence(timeout: 5), "Got it closes the sheet")
         expect(app, "Part 2 of 2")
         let skip = app.buttons["Skip this step"]
         XCTAssertTrue(skip.isHittable, "friends card usable\n\(app.debugDescription)")
@@ -313,7 +312,7 @@ final class VerseWalkthroughUITests: XCTestCase {
         XCTAssertTrue(tap(app.buttons["Skip this step"]))
         XCTAssertTrue(tap(app.buttons["Skip this step"]))
         XCTAssertTrue(tap(app.buttons["Got it"]))
-        if app.buttons["Copy"].exists { closeSheet(app) }
+        XCTAssertTrue(app.buttons["Copy"].waitForNonExistence(timeout: 5), "Got it closes the sheet")
         XCTAssertTrue(tap(app.buttons["Skip this step"]))
         XCTAssertTrue(tap(app.buttons["Continue"]))
     }
@@ -390,7 +389,7 @@ final class VerseWalkthroughUITests: XCTestCase {
         expect(app, "Look further")
         XCTAssertTrue(tap(app.buttons["Skip this step"]))
         XCTAssertTrue(tap(app.buttons["Got it"]))
-        if app.buttons["Copy"].exists { closeSheet(app) }
+        XCTAssertTrue(app.buttons["Copy"].waitForNonExistence(timeout: 5), "Got it closes the sheet")
         XCTAssertTrue(tap(app.buttons["Skip this step"]))
         XCTAssertTrue(tap(app.buttons["Continue"]))
     }

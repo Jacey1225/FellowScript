@@ -135,6 +135,16 @@ final class OnboardingEngine: ObservableObject {
 
     var verseRings: Set<VerseRing> { content(.sheet)?.rings ?? [] }
 
+    /// The reader closes the verse menu (and any selection) when this fires.
+    let verseMenuClose = PassthroughSubject<Void, Never>()
+
+    /// "Got it" on the last verse card: advance, then clear the menu out of the
+    /// way of whatever comes next (on iPad the reader stays up, so nothing else would).
+    func finishVerseExtras() {
+        report(.verseExtrasSeen)
+        verseMenuClose.send()
+    }
+
     func updateLiveVerseOptions(_ options: VerseTourOptions?) {
         guard liveVerseOptions != options else { return }
         liveVerseOptions = options

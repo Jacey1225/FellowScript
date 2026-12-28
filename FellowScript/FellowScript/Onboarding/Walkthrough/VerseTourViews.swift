@@ -91,7 +91,9 @@ struct OnboardingInlineCoach: View {
 
     @ViewBuilder private func button(_ cue: OnboardingCue) -> some View {
         if let action = cue.actionTitle {
-            Button { engine.report(cue.advancesOn) } label: {
+            Button {
+                if cue.id == VerseCueID.more { engine.finishVerseExtras() } else { engine.report(cue.advancesOn) }
+            } label: {
                 Text(action)
                     .font(.custom("Geist-Bold", size: 14, relativeTo: .body))
                     .foregroundColor(Theme.ink)
@@ -193,6 +195,7 @@ final class VerseTourOfferCoordinator: ObservableObject {
 struct VerseTourOfferCard: View {
     @ObservedObject private var coordinator = VerseTourOfferCoordinator.shared
     @ObservedObject private var engine = OnboardingEngine.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // Always in the hierarchy so the .task runs while the card is hidden.
@@ -211,46 +214,72 @@ struct VerseTourOfferCard: View {
         .onDisappear { coordinator.leave() }
     }
 
+    /// At accessibility sizes the card is title and buttons only, with capped text,
+    /// so the first verses stay readable behind it. VoiceOver still reads the body.
     private var card: some View {
+        let compact = typeSize.isAccessibilitySize
+        let title = "Verses have a new menu"
         let verbs = engine.liveVerseOptions?.reactions == true ? "react, highlight" : "highlight"
+        let message = "Press and hold a verse to \(verbs), add a note and more. It takes about a minute."
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Verses have a new menu")
+            Text(title)
                 .font(.custom("Geist-Bold", size: 17, relativeTo: .headline))
                 .foregroundColor(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text("Press and hold a verse to \(verbs), add a note and more. It takes about a minute.")
-                .font(.custom("Geist-Regular", size: 14, relativeTo: .body))
-                .foregroundColor(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button { coordinator.dismiss() } label: {
-                    Text("Not now")
-                        .font(.custom("Geist-SemiBold", size: 15, relativeTo: .body))
-                        .foregroundColor(Theme.textPrimary)
-                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+                .accessibilityLabel(compact ? "\(title). \(message)" : title)
+            if !compact {
+                Text(message)
+                    .font(.custom("Geist-Regular", size: 14, relativeTo: .body))
+                    .foregroundColor(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // Stacked only when the two do not fit side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    notNowButton
+                    Spacer()
+                    showMeButton
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("verseTour.offer.dismiss")
-                Spacer()
-                Button { coordinator.start() } label: {
-                    Text("Show me")
-                        .font(.custom("Geist-Bold", size: 14, relativeTo: .body))
-                        .foregroundColor(Theme.ink)
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 44)
-                        .background(Capsule().fill(Theme.goldGradient))
+                VStack(alignment: .leading, spacing: 4) {
+                    showMeButton
+                    notNowButton
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("verseTour.offer.start")
             }
         }
-        .padding(16)
+        .padding(compact ? 12 : 16)
         .coachCardBackground()
         .frame(maxWidth: 420)
         .padding(.horizontal, 16)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
+    }
+
+    private var notNowButton: some View {
+        Button { coordinator.dismiss() } label: {
+            Text("Not now")
+                .font(.custom("Geist-SemiBold", size: 15, relativeTo: .body))
+                .foregroundColor(Theme.textPrimary)
+                .lineLimit(1)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("verseTour.offer.dismiss")
+    }
+
+    private var showMeButton: some View {
+        Button { coordinator.start() } label: {
+            Text("Show me")
+                .font(.custom("Geist-Bold", size: 14, relativeTo: .body))
+                .foregroundColor(Theme.ink)
+                .lineLimit(1)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(Theme.goldGradient))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("verseTour.offer.start")
     }
 }
 
