@@ -22,6 +22,8 @@ struct VerseAskPage: View {
         VStack(spacing: 0) {
             VerseSheetPageHeader(title: "Ask AI", subtitle: vm.reference.uppercased(),
                                  onBack: onBack, onClose: onClose)
+            OnboardingInlineCoach(place: .subPage)
+                .padding(.horizontal, 20).padding(.bottom, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.spacingMD) {
                     Text(verbatim: vm.context.text)

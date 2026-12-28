@@ -11,3 +11,7 @@ Sheets and menus use the app's warm-bloom background, `warmBloomBackground()` (a
 - Use the shared modifier. Do not copy its gradients into a new view.
 
 No web equivalent of this rule has been confirmed in code.
+
+## Coach and tour offer cards (iOS)
+
+Cards drawn over app content (walkthrough coach cards, tour offers) are solid. Use `coachCardBackground()` (`Onboarding/Walkthrough/OnboardingCoachOverlay.swift`), which puts the card gray over the warm bloom. Do not use a see-through fill: the text behind runs into the card's words.

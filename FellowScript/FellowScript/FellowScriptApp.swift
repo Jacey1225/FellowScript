@@ -199,6 +199,13 @@ struct FellowScriptApp: App {
     // already treats scenePhase as its one source of truth for
     // foreground/background transitions.
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // Task 20261228-verse-onboarding: decided once, before onboarding can
+        // run, so only people who had already finished it get the verse offer.
+        VerseTourOfferStore().decideIfNeeded()
+    }
+
     // Task 20261105-push-prompt-sheet: derives the push prompt sheet state from
     // UNUserNotificationCenter on every .active (never cached). Starts fully
     // suppressed (fail closed); ContentView installs the real suppression

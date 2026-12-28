@@ -133,6 +133,8 @@ struct WorkspaceView: View {
     @State private var showNewAgent = false
     @State private var newAgentRole = ""
     @GestureState private var splitDrag: CGFloat = 0
+    /// Portrait with a drawer (set from the geometry below).
+    @State private var isDrawerMode = false
 
     private var spring: Animation { .spring(response: WorkspaceLayout.springResponse, dampingFraction: WorkspaceLayout.springDamping) }
     private func animate(_ body: () -> Void) { withMotionAwareAnimation(spring, reduceMotion: reduceMotion, body) }
@@ -161,6 +163,7 @@ struct WorkspaceView: View {
                 dragOverlays
                 noticeToast
             }
+            .onChange(of: drawerMode, initial: true) { _, mode in isDrawerMode = mode }
             .coordinateSpace(name: workspaceSpace)
             .onPreferenceChange(DockFramesKey.self) { drag.dockFrames = $0 }
             .onPreferenceChange(PillFramesKey.self) { drag.pillFrames = $0 }
@@ -234,6 +237,14 @@ struct WorkspaceView: View {
         // Task 20261105-onboarding-redo: route the walkthrough's current cue to its screen.
         .onChange(of: onboarding.currentCue?.id) { _, _ in routeOnboarding() }
         .onAppear { routeOnboarding() }
+        // Task 20261228: the drawer held open for an unsaved note closes once
+        // the note is saved or discarded.
+        .onChange(of: noteDraftDirty) { _, dirty in
+            if !dirty, onboarding.drawerBlocksVerse { closeDrawerForVerse() }
+        }
+        .onChange(of: state.drawerOpen) { _, open in
+            if !open { onboarding.drawerBlocksVerse = false }
+        }
         .onAppear { state.setUser(appState.currentUser?.user_id) }
         .onChange(of: appState.currentUser?.user_id) { _, id in state.setUser(id) }
         .preferredColorScheme(.dark)
@@ -250,6 +261,24 @@ struct WorkspaceView: View {
             case .bible: state.select(.bible)
             case .account: break
             }
+        }
+        // Portrait: uncover the reader. On a cue change only, so a drawer the
+        // user reopens is left alone.
+        onboarding.drawerBlocksVerse = false
+        if dest == .bible, isDrawerMode, state.drawerOpen, state.layout.dock(of: .bible) != .right {
+            closeDrawerForVerse()
+        }
+    }
+
+    /// Never discards: an unsaved note keeps the drawer open, with no alert.
+    private func closeDrawerForVerse() {
+        let affected = state.layout.dock(of: .notes) == .right && state.layout.activeTab(in: .right) == .notes
+        switch NoteDraftGuard.decision(dirty: noteDraftDirty && affected) {
+        case .proceed:
+            onboarding.drawerBlocksVerse = false
+            animate { state.drawerOpen = false }
+        case .confirm:
+            onboarding.drawerBlocksVerse = true
         }
     }
 

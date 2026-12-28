@@ -326,7 +326,7 @@ final class VerseReactionSourcePinTests: XCTestCase {
                       "flag off must not render any badge")
         // Task 20261227-verse-action-sheet: the context menu became the action sheet.
         let sheet = try readSource("FellowScript/Bible/VerseActionSheet.swift")
-        XCTAssertTrue(sheet.contains("if reactionsOn { emojiRow }"), "emoji row only when flag on")
+        XCTAssertTrue(sheet.contains("if reactionsOn { emojiRow.verseCoachRing(.emojiRow) }"), "emoji row only when flag on")
         XCTAssertTrue(sheet.contains("reactionsOn ? vm.reaction(verse: verse) : nil"), "remove button only when flag on")
         XCTAssertTrue(sheet.contains("onAction(.moreReactions)"))
         XCTAssertTrue(sheet.contains("case .moreReactions: moreReactionsVerse = target.verse"))

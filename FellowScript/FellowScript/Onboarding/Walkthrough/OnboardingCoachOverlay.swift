@@ -126,7 +126,10 @@ private struct OnboardingCoachModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay {
-            if engine.state?.phase == .walking, let cue = engine.currentCue, surfaces.contains(cue.surface) {
+            // Verse cues draw on the reader only with no sheet or selection up;
+            // those host the inline coach instead.
+            if engine.state?.phase == .walking, let cue = engine.currentCue, surfaces.contains(cue.surface),
+               !VerseCueID.isVerse(cue.id) || engine.versePresentation == .closed {
                 OnboardingCoachLayer(cue: cue)
                     .transition(.opacity)
             }
@@ -234,10 +237,10 @@ struct OnboardingCoachCard: View {
         return ((cues.firstIndex(where: { $0.id == cue.id }) ?? 0) + 1, cues.count)
     }
     private var cueNumber: Int { progress.number }
-    private var partLine: String {
-        guard let s = engine.state else { return part.label }
-        if s.mode == .chatTour { return "Chat tour" }
-        return "\(part.label) · Part \(s.partNumber) of \(s.totalParts)"
+    private var partLine: String { engine.state == nil ? part.label : engine.partLine }
+    /// Verse cues: words for the closed-menu state.
+    private var content: VerseCoachContent {
+        engine.closedVerseContent ?? VerseCoachContent(title: cue.title, body: cue.body, hint: cue.hint)
     }
 
     var body: some View {
@@ -290,28 +293,24 @@ struct OnboardingCoachCard: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Skip this step")
                     .accessibilityHint(isChatTour ? "Leaves this step of the chat tour for later and moves on"
-                                                  : "Leaves \(part.label) for later and moves on")
+                                       : VerseCueID.isVerse(cue.id) ? "Moves on to the next step"
+                                       : "Leaves \(part.label) for later and moves on")
                 }
             }
         }
         .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.formCardRadius, style: .continuous)
-                .fill(Theme.bgPage.opacity(0.92))
-                .overlay(RoundedRectangle(cornerRadius: Theme.formCardRadius, style: .continuous).fill(Theme.cardGlassGray))
-        )
-        .overlay(RoundedRectangle(cornerRadius: Theme.formCardRadius, style: .continuous).strokeBorder(Theme.borderGray, lineWidth: 1))
+        .coachCardBackground()
         .accessibilityElement(children: .contain)
         .onAppear { announce() }
         .onChange(of: cue.id) { _, _ in announce() }
     }
 
     @ViewBuilder private var openContent: some View {
-        Text(cue.title).font(.fsCardHeading).foregroundColor(Theme.textPrimary)
+        Text(content.title).font(.fsCardHeading).foregroundColor(Theme.textPrimary)
             .accessibilityAddTraits(.isHeader)
-        Text(cue.body).font(.system(size: 14)).foregroundColor(Theme.textSecondary)
+        Text(content.body).font(.system(size: 14)).foregroundColor(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
-        if let hint = cue.hint {
+        if let hint = content.hint {
             Label(hint, systemImage: "hand.tap")
                 .font(.system(size: 13, weight: .semibold)).foregroundColor(Theme.gold)
         }
@@ -353,10 +352,25 @@ struct OnboardingCoachCard: View {
     }
 
     private func announce() {
+        let rotor = cue.id == VerseCueID.hold ? " Or choose Verse actions from the actions rotor." : ""
         let text = engine.gate == .open
-            ? "\(partLine), step \(cueNumber) of \(progress.total). \(cue.title). \(cue.hint ?? "")"
+            ? "\(partLine), step \(cueNumber) of \(progress.total). \(content.title). \(content.hint ?? "")\(rotor)"
             : "\(partLine). This one needs a subscription."
         UIAccessibility.post(notification: .announcement, argument: text)
+    }
+}
+
+// MARK: - Card surface
+
+extension View {
+    /// The surface of every coach and tour offer card: solid, so nothing behind
+    /// shows through the words. The app's warm bloom under the card gray.
+    func coachCardBackground() -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.formCardRadius, style: .continuous)
+        return background(Theme.cardGlassGray)
+            .warmBloomBackground()
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Theme.borderGray, lineWidth: 1))
     }
 }
 

@@ -39,6 +39,7 @@ struct ContentView: View {
     var body: some View {
         // Split in two: one modifier chain this long exceeds the type-checker budget.
         baseBody
+        .modifier(VerseTourWiring(options: liveVerseOptions, suppression: chatTourSuppression))
         // Task 20261204-voice-design-f: "Voice message not sent." after the chat went away mid-upload.
         .modifier(VoiceNoticeBanner())
         // Task 20261105-take-tour-prompt: lowest priority. The push sheet gets
@@ -436,6 +437,17 @@ struct ContentView: View {
                 || appState.pendingInviteToken != nil
                 || startup.updateAvailable != nil
         )
+    }
+
+    /// What the verse sheet offers, for the walkthrough (nil until loaded).
+    private var liveVerseOptions: VerseTourOptions? {
+        guard appState.capabilitiesLoaded else { return nil }
+        let c = appState.capabilities
+        return VerseTourOptions(reactions: c.isEnabled(VerseReactionEmoji.flagName),
+                                passages: c.highlightPassagesEnabled,
+                                friends: c.friendHighlightsEnabled,
+                                askAi: c.askAiEnabled && appState.currentUser != nil,
+                                sharing: c.sharedObjectsEnabled)
     }
 
     /// Inputs for the chat tour offer, in strict priority order (see ChatTourOfferSuppression).

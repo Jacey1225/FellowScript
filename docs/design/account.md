@@ -288,4 +288,17 @@ Own bio is edited inline (160 characters, plain text, no links; newlines collaps
 **Unavailable profile.** Tap sites never branch on why a profile can't be shown and never pre-fetch. The profile view alone calls `/profiles/{id}`. For an unknown, blocked or suspended user it shows the same message, "This profile isn't available.", with a Back button (any cached copy is dropped on iOS). A network failure keeps the cached copy and shows a retry state.
 
 ## Onboarding (iOS and iPad)
-New installs see welcome, a four-option "what would you like help with?" survey (tick all that apply, Skip allowed), then sign-in. After sign-in a coach card and spotlight guide the user through the real screens for only the picked topics, in fixed order: scheduled devotion, prayer reminder, study partner question, and note/highlight/chapter jump. A fixed add-a-friend part (Chat, Friends, gold +, send a request by username) always runs last, then a recap, then the existing notification and subscribe prompts. A step completes only when its real action succeeds; "Skip this step" is always available. Devotion and study partner steps show a "needs a subscription" card for free users. Account has "Replay onboarding", which never re-triggers the first-run prompts.
+New installs see welcome, a four-option "what would you like help with?" survey (tick all that apply, Skip allowed), then sign-in. After sign-in a coach card and spotlight guide the user through the real screens for the picked topics (plus the verse steps, which everyone gets), in fixed order: scheduled devotion, prayer reminder, study partner question, and note/verse menu/chapter jump. A fixed add-a-friend part (Chat, Friends, gold +, send a request by username) always runs last, then a recap, then the existing notification and subscribe prompts. A step completes only when its real action succeeds; "Skip this step" is always available. Devotion and study partner steps show a "needs a subscription" card for free users. Account has "Replay onboarding", which never re-triggers the first-run prompts.
+
+### Verse steps (iOS and iPad)
+Who sees them:
+- Every new user, whatever they pick on the survey, including Skip. With "I struggle with remembering what I learned" the steps are inside that part; otherwise a "Verse actions" part runs before friends. Never both (`versesForAllNewUsers = true`).
+- Existing users (onboarding already finished when this build first ran): one offer on the Bible tab, "Verses have a new menu" (Show me / Not now), counted when shown (`existingUserVerseOffer = false` hides it), and Account > Replay onboarding.
+
+The four steps (both switches are in `Onboarding/Walkthrough/VerseTour.swift`):
+1. Press and hold a verse (advances when the menu opens).
+2. Mark what stands out: any saved reaction or highlight.
+3. Look further: open Friends' Highlights or Ask AI and go Back. Omitted when neither is available. Nothing is sent.
+4. Also in this menu: Add to Note, Copy, Share (Send in Chat), "Got it".
+
+The card is laid out inside the verse sheet, its sub-pages and the selection bar, so it covers no control; on the reader it shows only with nothing up, so dismissing a sheet leaves a visible way back. "Skip this step" moves one step (skipping the first goes to the last) and keeps the chapter steps. Copy and gold rings follow the capability flags. In iPad portrait the Notes drawer closes to uncover the verse, but never with an unsaved note.

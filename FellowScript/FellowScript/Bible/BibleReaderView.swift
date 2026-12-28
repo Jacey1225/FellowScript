@@ -201,10 +201,12 @@ final class BibleViewModel: ObservableObject {
             do {
                 try await service.saveVerseReaction(userId: userId, book: book, chapter: chapter, verse: verse,
                                                     color: color, emoji: emoji)
+                OnboardingEngine.shared.report(.highlightSaved)
             } catch {
                 if let previous { highlights[key] = previous } else { highlights.removeValue(forKey: key) }
                 if let previousReaction { reactions[key] = previousReaction } else { reactions.removeValue(forKey: key) }
                 saveError = error.localizedDescription
+                OnboardingEngine.shared.reportFailure(.highlightSaved, message: "We couldn't save that reaction. Try again.")
             }
         }
     }
@@ -992,6 +994,8 @@ struct BibleReaderView: View {
         // wiring either — this screen has no text input of its own.
         .modifier(ReaderHighlightsModifier(reader: self, vm: vm, friends: friends, appState: appState))
         .modifier(VerseActionSheetModifier(reader: self, vm: vm))
+        // Task 20261228: one-time verse-menu offer, docked above the tab bar.
+        .modifier(VerseTourOfferDock(embedded: embedded, hidden: verseSheet != nil || selection != nil))
         .task {
             vm.onRangeChanged = { [weak vm, weak notesVM] keys in
                 guard let vm else { return }

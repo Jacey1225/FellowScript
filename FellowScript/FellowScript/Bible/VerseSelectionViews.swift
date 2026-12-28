@@ -76,6 +76,7 @@ struct VerseSelectionBar: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            OnboardingInlineCoach(place: .selection)
             ZStack {
                 VStack(spacing: 2) {
                     Text(reference)

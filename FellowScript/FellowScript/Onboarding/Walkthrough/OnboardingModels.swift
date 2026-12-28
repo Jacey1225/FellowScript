@@ -42,6 +42,9 @@ enum OnboardingTopic: String, CaseIterable, Codable, Identifiable {
 /// One walkthrough unit. Topics map 1:1; `.friend` is fixed for everyone.
 enum OnboardingPart: String, CaseIterable, Codable, Identifiable {
     case devotion, prayer, learn, remember, friend
+    /// The verse steps on their own (task 20261228-verse-onboarding): the
+    /// existing-user offer, and new users when `versesForAllNewUsers` is on.
+    case verses
     /// Standalone chat tour (task 20261106-chat-tour). Never part of a survey plan.
     case chat
     var id: String { rawValue }
@@ -54,6 +57,7 @@ enum OnboardingPart: String, CaseIterable, Codable, Identifiable {
         case .remember: return "Remember what you learn"
         case .friend:   return "Friends"
         case .chat:     return "Chat"
+        case .verses:   return "Verse actions"
         }
     }
 
@@ -63,9 +67,10 @@ enum OnboardingPart: String, CaseIterable, Codable, Identifiable {
         case .devotion: return "Scheduled a daily devotion"
         case .prayer:   return "Set a prayer reminder"
         case .learn:    return "Asked your study partner a question"
-        case .remember: return "First note, highlight, and chapter jump"
+        case .remember: return "Notes, verse actions and chapter jump"
         case .friend:   return "Sent a friend request"
         case .chat:     return "Took the chat tour"
+        case .verses:   return "Learned the verse menu"
         }
     }
 
@@ -78,6 +83,7 @@ enum OnboardingPart: String, CaseIterable, Codable, Identifiable {
         case .remember: return "Notes and highlights"
         case .friend:   return "Add a friend"
         case .chat:     return "Chat tour"
+        case .verses:   return "Verse actions"
         }
     }
 
@@ -89,6 +95,7 @@ enum OnboardingPart: String, CaseIterable, Codable, Identifiable {
         case .remember: return "Notes and Bible tabs"
         case .friend:   return "Chat → Friends → +"
         case .chat:     return "Account → Chat tour"
+        case .verses:   return "Press and hold a verse"
         }
     }
 
@@ -109,6 +116,8 @@ enum OnboardingEvent: String, Codable {
     case agentsSegmentShown, agentChatOpened, agentReplyReceived
     // remember
     case noteEditorOpened, noteSaved, highlightSaved, chapterMenuOpened, chapterNavigated
+    // verse menu (task 20261228): sheet up, Back from a sub-page, "Got it".
+    case verseSheetOpened, verseSubPageReturned, verseExtrasSeen
     // friend
     case addFriendSheetOpened, friendRequestSent
     // chat tour (task 20261106-chat-tour). Reported only after the real action succeeded.
@@ -221,29 +230,11 @@ struct OnboardingCue: Equatable, Identifiable {
                       body: "Try “What does grace mean, and where does the Bible first use it?” The more specific you are, the deeper it goes.",
                       hint: "Send your question", advancesOn: .agentReplyReceived),
             ]
+        case .verses:
+            // Fail closed, like .chat: no known options.
+            return verseCues(options: .none)
         case .remember:
-            return [
-                .init(id: "remember.notes", surface: .root, destination: .notes, anchor: .newNoteButton,
-                      title: "Write it down while it is fresh",
-                      body: "One line is enough. Add a verse so you can find it again later.",
-                      hint: "Tap + to start a note", advancesOn: .noteEditorOpened),
-                .init(id: "remember.note", surface: .noteEditor, destination: nil, anchor: nil,
-                      title: "Type a line, then save",
-                      body: "Your note is saved to your account when you tap Save.",
-                      hint: "Type a line, then tap Save", advancesOn: .noteSaved),
-                .init(id: "remember.highlight", surface: .root, destination: .bible, anchor: .bibleVerses,
-                      title: "Press and hold a verse",
-                      body: "Tap a color, or choose Select Verses first. Use a color for each kind of thing you want to remember.",
-                      hint: "Tap & hold, then highlight", advancesOn: .highlightSaved),
-                .init(id: "remember.chapterMenu", surface: .root, destination: .bible, anchor: .chapterTitle,
-                      title: "Find your way back",
-                      body: "Tap the chapter title to jump to any book. Swipe left or right to move between chapters.",
-                      hint: "Tap the chapter title", advancesOn: .chapterMenuOpened),
-                .init(id: "remember.navigate", surface: .root, destination: .bible, anchor: .chapterTitle,
-                      title: "Pick a chapter",
-                      body: "Choose any book and chapter to jump there.",
-                      hint: "Choose a chapter", advancesOn: .chapterNavigated),
-            ]
+            return rememberCues(options: .none)
         case .friend:
             return [
                 .init(id: "friend.open", surface: .root, destination: .chat, anchor: .friendsPlusButton,
@@ -256,6 +247,30 @@ struct OnboardingCue: Equatable, Identifiable {
                       hint: "Then tap Send Request", advancesOn: .friendRequestSent),
             ]
         }
+    }
+
+    static func rememberCues(options: VerseTourOptions) -> [OnboardingCue] {
+        let notes: [OnboardingCue] = [
+            .init(id: "remember.notes", surface: .root, destination: .notes, anchor: .newNoteButton,
+                  title: "Write it down while it is fresh",
+                  body: "One line is enough. Add a verse so you can find it again later.",
+                  hint: "Tap + to start a note", advancesOn: .noteEditorOpened),
+            .init(id: "remember.note", surface: .noteEditor, destination: nil, anchor: nil,
+                  title: "Type a line, then save",
+                  body: "Your note is saved to your account when you tap Save.",
+                  hint: "Type a line, then tap Save", advancesOn: .noteSaved),
+        ]
+        let chapter: [OnboardingCue] = [
+            .init(id: "remember.chapterMenu", surface: .root, destination: .bible, anchor: .chapterTitle,
+                  title: "Find your way back",
+                  body: "Tap the chapter title to jump to any book. Swipe left or right to move between chapters.",
+                  hint: "Tap the chapter title", advancesOn: .chapterMenuOpened),
+            .init(id: "remember.navigate", surface: .root, destination: .bible, anchor: .chapterTitle,
+                  title: "Pick a chapter",
+                  body: "Choose any book and chapter to jump there.",
+                  hint: "Choose a chapter", advancesOn: .chapterNavigated),
+        ]
+        return notes + verseCues(options: options) + chapter
     }
 }
 

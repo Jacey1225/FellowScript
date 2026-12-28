@@ -29,6 +29,16 @@ final class OnboardingEngine: ObservableObject {
     /// Global frames of spotlight targets, reported by `.onboardingAnchor(_:)`.
     @Published private(set) var anchorFrames: [OnboardingAnchorID: CGRect] = [:]
 
+    /// Verse steps (task 20261228): what the sheet offers right now (nil until
+    /// capabilities load), what the reader has up, and the iPad drawer state.
+    @Published private(set) var liveVerseOptions: VerseTourOptions?
+    @Published private(set) var versePresentation: VersePresentation = .closed
+    @Published private(set) var verseInPassage = false
+    /// An unsaved note keeps the portrait Notes drawer over the verse.
+    @Published var drawerBlocksVerse = false
+    private var verseStore: OnboardingProgressStore
+    private let verseOfferStore: VerseTourOfferStore
+
     static let uiTestEnableArgument = "UI-TESTING-WALKTHROUGH"
     private var store: OnboardingProgressStore
     /// Chat tour progress slot (task 20261106-chat-tour); separate from `store`.
@@ -54,6 +64,10 @@ final class OnboardingEngine: ObservableObject {
         var chat = store
         chat.slot = OnboardingProgressStore.chatTourKey
         self.chatStore = chat
+        var verse = store
+        verse.slot = OnboardingProgressStore.verseTourKey
+        self.verseStore = verse
+        self.verseOfferStore = VerseTourOfferStore(defaults: store.defaults, arguments: arguments)
         // First-run data wins; a chat-tour slot is only read when nothing else is live.
         if let first = store.load() {
             self.state = first
@@ -63,6 +77,8 @@ final class OnboardingEngine: ObservableObject {
             self.state = normalized
             // Re-save only when the resume normalization actually changed something.
             if normalized != saved { chat.save(normalized) }
+        } else if let saved = verse.load() {
+            self.state = saved
         } else {
             self.state = nil
         }
@@ -79,6 +95,64 @@ final class OnboardingEngine: ObservableObject {
     var isRecap: Bool { state?.phase == .recap }
     var isReplay: Bool { state?.mode == .replay }
     var isChatTour: Bool { state?.mode == .chatTour }
+
+    var partLine: String {
+        guard let s = state, let part = s.currentPart else { return "" }
+        switch s.mode {
+        case .chatTour: return "Chat tour"
+        case .verseTour: return part.label
+        case .firstRun, .replay: return "\(part.label) · Part \(s.partNumber) of \(s.totalParts)"
+        }
+    }
+
+    /// Frozen options AND the live flags.
+    var verseOptions: VerseTourOptions {
+        let frozen = state?.verseOptions ?? .none
+        return liveVerseOptions.map { frozen.and($0) } ?? frozen
+    }
+
+    private func content(_ presentation: VersePresentation) -> VerseCoachContent? {
+        guard let id = currentCue?.id, VerseCueID.isVerse(id) else { return nil }
+        return OnboardingCue.verseContent(id, options: verseOptions, presentation: presentation,
+                                          inPassage: verseInPassage)
+    }
+
+    /// Words for the inline coach at `place`.
+    func verseContent(at place: OnboardingInlineCoach.Place) -> VerseCoachContent? {
+        switch place {
+        case .sheet: return content(.sheet)
+        case .selection: return content(.selection)
+        case .subPage: return content(versePresentation == .askPage ? .askPage : .friendsPage)
+        }
+    }
+
+    /// Words for the card on the reader, shown only with nothing up over it.
+    var closedVerseContent: VerseCoachContent? {
+        guard var c = content(.closed) else { return nil }
+        if drawerBlocksVerse { c.hint = "Save or close your note to reach the verse" }
+        return c
+    }
+
+    var verseRings: Set<VerseRing> { content(.sheet)?.rings ?? [] }
+
+    func updateLiveVerseOptions(_ options: VerseTourOptions?) {
+        guard liveVerseOptions != options else { return }
+        liveVerseOptions = options
+        if let s = state, normalized(s) != s { commit(s) }
+    }
+
+    func updateVersePresentation(_ presentation: VersePresentation, inPassage: Bool) {
+        if versePresentation != presentation { versePresentation = presentation }
+        if verseInPassage != inPassage { verseInPassage = inPassage }
+    }
+
+    /// The offer's "Show me". No-ops while any flow exists.
+    func startVerseTour() {
+        guard state == nil else { return }
+        var s = OnboardingFlowState(verseTour: .pending)
+        s.begin()
+        commit(s)
+    }
 
     /// Prefilled prompt for the devotion form while that part is running.
     var starterPromptIfActive: String? {
@@ -153,6 +227,10 @@ final class OnboardingEngine: ObservableObject {
 
     func report(_ event: OnboardingEvent) {
         guard var s = state, s.phase == .walking, gate == .open else { return }
+        // Opening the menu or going Back is cheap: it counts only on its own
+        // step, so it never jumps over the note or highlight steps.
+        if event == .verseSheetOpened, s.currentCue?.id != VerseCueID.hold { return }
+        if event == .verseSubPageReturned, s.currentCue?.id != VerseCueID.page { return }
         errorMessage = nil
         guard s.apply(event) != .ignored else { return }
         commit(s)
@@ -206,17 +284,32 @@ final class OnboardingEngine: ObservableObject {
 
     // MARK: Internals
 
-    private func commit(_ new: OnboardingFlowState?) {
+    /// Captures the verse options once they are known, and passes over
+    /// `verse.page` when neither sub-page is available any more.
+    private func normalized(_ state: OnboardingFlowState) -> OnboardingFlowState {
+        var s = state
+        guard s.mode != .chatTour, s.phase != .pending, let live = liveVerseOptions else { return s }
+        if s.verseOptions == nil { s.setVerseOptions(live) }
+        if !live.hasSubPage { s.passVersePage() }
+        return s
+    }
+
+    private func commit(_ proposed: OnboardingFlowState?) {
+        var new = proposed.map(normalized)
+        if VerseCueID.isVerse(new?.currentCue?.id) { verseOfferStore.recordStarted() }
+        // The offer's tour has no recap: it ends on "Got it".
+        if new?.mode == .verseTour, new?.phase == .recap {
+            verseOfferStore.recordCompleted()
+            new = nil
+        }
         let previousMode = state?.mode
         state = new
-        if let new {
-            if new.mode == .chatTour { chatStore.save(new) } else { store.save(new) }
-        } else if previousMode == .chatTour {
-            chatStore.save(nil)   // ending a chat tour never touches the first-run slot
-        } else {
-            store.save(nil)
+        switch new?.mode ?? previousMode {
+        case .chatTour: chatStore.save(new)   // ending one never touches the first-run slot
+        case .verseTour: verseStore.save(new)
+        default: store.save(new)
         }
-        if new == nil { anchorFrames = [:]; errorMessage = nil }
+        if new == nil { anchorFrames = [:]; errorMessage = nil; drawerBlocksVerse = false }
         refreshGate()
     }
 

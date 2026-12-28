@@ -215,11 +215,13 @@ final class TourPromptEngineWiringTests: XCTestCase {
     private var defaults: UserDefaults!
 
     override func setUp() {
+        VerseTourSwitches.versesForAllNewUsers = false   // VerseAudienceTests covers on
         super.setUp()
         suiteName = "TourPromptEngineTests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
     }
     override func tearDown() {
+        VerseTourSwitches.versesForAllNewUsers = true
         defaults.removePersistentDomain(forName: suiteName)
         super.tearDown()
     }

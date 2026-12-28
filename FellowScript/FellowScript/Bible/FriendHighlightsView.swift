@@ -531,6 +531,10 @@ struct FriendHighlightsSheet: View {
             VerseSheetPageHeader(title: title, subtitle: countLine, onBack: onBack,
                                  closeLabel: onBack == nil ? "Close highlights" : "Close",
                                  onClose: { if let onClose { onClose() } else { friends.sheetPresented = false } })
+            if onBack != nil {
+                OnboardingInlineCoach(place: .subPage)
+                    .padding(.horizontal, 20).padding(.bottom, 8)
+            }
 
             ScrollView {
                 FriendHighlightsContent(

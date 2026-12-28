@@ -45,11 +45,12 @@ final class VerseActionSheetRegressionTests: XCTestCase {
         XCTAssertTrue(s[start.lowerBound...].prefix(2500).contains("OnboardingEngine.shared.reportFailure(.highlightSaved"))
     }
 
-    func test_onboardingHighlightStep_noLongerNamesTheRemovedMenu() throws {
+    @MainActor func test_onboardingHighlightStep_noLongerNamesTheRemovedMenu() throws {
         let s = try source("FellowScript/Onboarding/Walkthrough/OnboardingModels.swift")
         XCTAssertFalse(s.contains("Choose Highlight"))
         XCTAssertFalse(s.contains("then Highlight\""))
-        XCTAssertTrue(s.contains(#"hint: "Tap & hold, then highlight", advancesOn: .highlightSaved"#))
+        let hold = OnboardingCue.verseContent(VerseCueID.hold, options: .none, presentation: .closed)
+        XCTAssertEqual(hold.title, "Press and hold a verse")
     }
 
     // MARK: Ask AI page: Back cancels, keeps the question and answer

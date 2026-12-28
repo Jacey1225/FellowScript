@@ -438,10 +438,12 @@ final class VerseActionSheetUITests: XCTestCase {
         // The walkthrough is persisted and would resume in later tests: always
         // finish it off.
         addTeardownBlock {
-            for _ in 0..<4 {
+            for _ in 0..<8 {
                 let skip = app.buttons["Skip this step"]
-                if !skip.waitForExistence(timeout: 3) { break }
-                skip.tap()
+                let gotIt = app.buttons["Got it"]
+                if skip.waitForExistence(timeout: 3) { skip.tap() }
+                else if gotIt.exists { gotIt.tap() }
+                else { break }
             }
             let done = app.buttons["Continue"]
             if done.waitForExistence(timeout: 3) { done.tap() }
@@ -464,10 +466,8 @@ final class VerseActionSheetUITests: XCTestCase {
         XCTAssertTrue(step.waitForExistence(timeout: 15), app.debugDescription)
         shot("onboarding-highlight-step-\(passagesOn)")
 
-        // iPad portrait: the Notes drawer from the previous cue is still open
-        // over a scrim that covers the reader. Close it first, as a user would.
+        // iPad portrait: the walkthrough closes the Notes drawer itself.
         if isPad {
-            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.7)).tap()
             XCTAssertTrue(app.buttons["Notes tab"].waitForNonExistence(timeout: 5), "drawer closed")
         }
         openSheet(app, 1)   // the spotlighted verse
@@ -481,7 +481,7 @@ final class VerseActionSheetUITests: XCTestCase {
             }
         }
         app.buttons["Blue"].tap()
-        XCTAssertTrue(app.staticTexts["Find your way back"].waitForExistence(timeout: 8),
+        XCTAssertTrue(app.staticTexts["Open the menu again"].waitForExistence(timeout: 8),
                       "highlight advances the walkthrough\n\(app.debugDescription)")
         shot("onboarding-advanced-\(passagesOn)")
     }

@@ -137,8 +137,7 @@ struct ChatTourOfferCard: View {
             }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: Theme.formCardRadius, style: .continuous).fill(Theme.cardGlassGray))
-        .overlay(RoundedRectangle(cornerRadius: Theme.formCardRadius, style: .continuous).strokeBorder(Theme.borderGray, lineWidth: 1))
+        .coachCardBackground()
         .accessibilityElement(children: .contain)
     }
 }

@@ -20,6 +20,9 @@ import XCTest
 
 final class OnboardingFlowStateTests: XCTestCase {
 
+    override func setUp() { super.setUp(); VerseTourSwitches.versesForAllNewUsers = false }
+    override func tearDown() { VerseTourSwitches.versesForAllNewUsers = true; super.tearDown() }
+
     private func complete(_ part: OnboardingPart, in s: inout OnboardingFlowState) {
         for cue in part.cues { s.apply(cue.advancesOn) }
     }
@@ -40,7 +43,8 @@ final class OnboardingFlowStateTests: XCTestCase {
 
     func testEveryPartHasUniqueCueIdsAndOnlyFriendsAreUnpicked() {
         var ids = Set<String>()
-        for part in OnboardingPart.allCases {
+        // `.verses` repeats the verse cues of `.remember` on purpose.
+        for part in OnboardingPart.allCases where part != .verses {
             XCTAssertFalse(part.cues.isEmpty)
             for c in part.cues { XCTAssertTrue(ids.insert(c.id).inserted, "duplicate cue id \(c.id)") }
         }
@@ -150,9 +154,11 @@ final class OnboardingEngineTests: XCTestCase {
         super.setUp()
         suiteName = "OnboardingEngineTests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
+        VerseTourSwitches.versesForAllNewUsers = false   // see OnboardingFlowStateTests
     }
 
     override func tearDown() {
+        VerseTourSwitches.versesForAllNewUsers = true
         defaults.removePersistentDomain(forName: suiteName)
         super.tearDown()
     }

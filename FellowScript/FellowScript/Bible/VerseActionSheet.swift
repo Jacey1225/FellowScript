@@ -59,10 +59,12 @@ struct VerseActionSheet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                header
-                if reactionsOn { emojiRow }
+                OnboardingInlineCoach(place: .sheet)
+                // Read before the coach: Close stays VoiceOver's first stop.
+                header.accessibilitySortPriority(1)
+                if reactionsOn { emojiRow.verseCoachRing(.emojiRow) }
                 if let reaction { removeReactionButton(reaction) }
-                if passagesOn { selectRow } else { swatches }
+                if passagesOn { selectRow.verseCoachRing(.selectRow) } else { swatches.verseCoachRing(.swatches) }
                 actionGrid
             }
             .padding(.horizontal, 20)
@@ -284,6 +286,8 @@ struct VerseActionSheet: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(VersePressStyle())
+                .verseCoachRing(tile.title == "Ask AI" ? .askTile
+                                : tile.title.hasPrefix("Friends") ? .friendsTile : nil)
                 .accessibilityLabel(tile.label)
                 .accessibilityIdentifier(tile.title)
             }
@@ -465,10 +469,32 @@ extension BibleReaderView {
         if verseAskVM != nil { verseSheetPage = .ask }
     }
 
+    /// Back from a sub-page (the only caller).
     func showVerseActions() {
+        if verseSheetPage != .actions { OnboardingEngine.shared.report(.verseSubPageReturned) }
         if verseSheetPage == .friends { friends.focus = nil }
         verseAskVM?.stopInFlight()
         verseSheetPage = .actions
+    }
+
+    /// What the walkthrough's verse cards should treat as up. A pending action
+    /// that opens something else counts, so the reader card does not flash.
+    var versePresentation: VersePresentation {
+        if selection != nil || pendingVerseAction?.0 == .selectVerses { return .selection }
+        if verseSheet != nil {
+            switch verseSheetPage {
+            case .actions: return .sheet
+            case .friends: return friendsOn ? .friendsPage : .sheet
+            case .ask:     return .askPage
+            }
+        }
+        if moreReactionsVerse != nil || pendingVerseAction?.0 == .moreReactions { return .sheet }
+        return .closed
+    }
+
+    var verseTargetInPassage: Bool {
+        guard passagesOn, let target = verseSheet else { return false }
+        return chapterRuns()[target.verse]?.isPassage == true
     }
 
     /// The sheet is gone: end the conversation and drop the friends outline.
@@ -565,11 +591,18 @@ struct VerseActionSheetModifier: ViewModifier {
                 VerseSheetHost(reader: reader, target: target, page: reader.$verseSheetPage,
                                expanded: reader.$verseSheetExpanded, friendsDetent: reader.$friendsDetent)
                     .onAppear {
+                        OnboardingEngine.shared.report(.verseSheetOpened)
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { reader.revealVerseAboveSheet() }
                     }
             }
             .onChange(of: vm.curChapter) { _, _ in reader.dropVerseSheet() }
             .onChange(of: vm.curBook) { _, _ in reader.dropVerseSheet() }
-            .onDisappear { reader.dropVerseSheet() }
+            .onChange(of: reader.versePresentation, initial: true) { _, p in
+                OnboardingEngine.shared.updateVersePresentation(p, inPassage: reader.verseTargetInPassage)
+            }
+            .onDisappear {
+                reader.dropVerseSheet()
+                OnboardingEngine.shared.updateVersePresentation(.closed, inPassage: false)
+            }
     }
 }

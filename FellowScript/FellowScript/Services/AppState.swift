@@ -86,6 +86,8 @@ final class AppState: ObservableObject {
     @Published private(set) var capabilities: FSCapabilities = .allOff
     private var capabilitiesFetchedAt: Date = .distantPast
     private var capabilitiesSeq = 0
+    /// True once this session has had a real capabilities answer.
+    @Published private(set) var capabilitiesLoaded = false
 
     /// Task 20260929-group-invite-links: the invite token the user arrived with
     /// (Universal Link / custom scheme). Mirrored into the Keychain by
@@ -237,6 +239,7 @@ final class AppState: ObservableObject {
         guard let uid = currentUser?.user_id, isAuthenticated else {
             capabilitiesSeq += 1
             capabilities = .allOff
+            capabilitiesLoaded = false
             return
         }
         if !force, Date().timeIntervalSince(capabilitiesFetchedAt) < 15 { return }
@@ -246,10 +249,12 @@ final class AppState: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             let fetched: FSCapabilities
-            do { fetched = try await self.service.fetchCapabilities() } catch { fetched = .allOff }
+            var ok = true
+            do { fetched = try await self.service.fetchCapabilities() } catch { fetched = .allOff; ok = false }
             // Drop a stale result (sign-out, different user, or a newer fetch).
             guard seq == self.capabilitiesSeq, self.currentUser?.user_id == uid else { return }
             self.capabilities = fetched
+            if ok { self.capabilitiesLoaded = true }
             if !fetched.termsCurrent { self.termsReacceptRequired = true }
         }
     }
