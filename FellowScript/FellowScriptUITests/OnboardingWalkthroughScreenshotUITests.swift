@@ -72,5 +72,8 @@ final class OnboardingWalkthroughScreenshotUITests: XCTestCase {
         XCTAssertTrue(recapTitle.waitForExistence(timeout: 10), "expected the recap after skipping every part")
         shot(app, "06-recap-all-skipped")
         XCTAssertTrue(app.buttons["Continue"].exists)
+        // End the flow: a saved recap would cover the app for later UI tests.
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(recapTitle.waitForNonExistence(timeout: 10))
     }
 }
