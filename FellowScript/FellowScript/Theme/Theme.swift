@@ -47,7 +47,7 @@ enum Theme {
     static let borderGoldDim   = Color(hex: "#D4922A").opacity(0.18)
     static let borderGoldFaint = Color(hex: "#D4922A").opacity(0.12)
     static let borderDanger    = Color(hex: "#DC3232").opacity(0.25)
-    // iPad note cards / highlight rows: neutral translucent gray (no brown tint).
+    // Note card surface (see noteCardSurface): neutral translucent gray (no brown tint).
     static let cardGlassGray   = Color(hex: "#9A9A9A").opacity(0.16)
     static let borderGray      = Color.white.opacity(0.14)
 
@@ -238,6 +238,19 @@ extension View {
                     lineWidth: lineWidth
                 )
         }
+    }
+}
+
+// ── Note card surface ─────────────────────────────────────────────────────────
+// The Notes list card look (neutral grey glass, thin light edge), shared by the
+// note cards, every text input and the chat bubbles. `border` carries state
+// (focus, error, sent); `base` puts an opaque fill underneath for controls that
+// float over scrolling content, so text never shows through them.
+extension View {
+    func noteCardSurface<S: InsettableShape>(_ shape: S, border: Color = Theme.borderGray,
+                                             borderWidth: CGFloat = 1, base: Color = .clear) -> some View {
+        background(shape.fill(Theme.cardGlassGray).background(shape.fill(base)))
+            .overlay(shape.strokeBorder(border, lineWidth: borderWidth).allowsHitTesting(false))
     }
 }
 

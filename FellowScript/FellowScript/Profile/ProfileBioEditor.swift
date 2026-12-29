@@ -34,9 +34,8 @@ struct ProfileBioEditor: View {
                 .foregroundColor(Theme.parchment)
                 .tint(Theme.gold)
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusSM).fill(Theme.fieldFill))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusSM)
-                    .stroke(vm.draftRemaining < 0 ? Theme.error : (focused ? Theme.gold : Theme.fieldBorder), lineWidth: 1))
+                .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radiusSM),
+                                 border: vm.draftRemaining < 0 ? Theme.error : (focused ? Theme.gold : Theme.borderGray))
                 .textInputAutocapitalization(.sentences)
                 .accessibilityLabel("Bio")
                 .disabled(vm.isSavingBio)

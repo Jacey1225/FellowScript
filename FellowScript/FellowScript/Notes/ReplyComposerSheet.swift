@@ -152,7 +152,7 @@ struct ReplyComposerInline: View {
                 }
             }
             .padding(Theme.spacingMD)
-            .glassCard(cornerRadius: 20)
+            .noteCardSurface(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
             if let errorMessage {
                 Text(errorMessage)

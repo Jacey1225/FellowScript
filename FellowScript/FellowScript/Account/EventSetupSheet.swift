@@ -205,8 +205,7 @@ struct EventSetupSheet: View {
                         }
                         .padding(.horizontal, 14)
                         .frame(minHeight: Theme.formFieldHeight)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.fieldFill))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.fieldBorder, lineWidth: 1))
+                        .noteCardSurface(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .accessibilityLabel("Group, \(selectedGroupLabel)")
                     Text("Optionally tie this devotion's notes to one of your groups.")

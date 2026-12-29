@@ -151,8 +151,7 @@ struct WebCheckoutSection: View {
                 .multilineTextAlignment(.center)
                 .font(.body.weight(.semibold)).foregroundColor(Theme.textPrimary)
                 .frame(minHeight: Theme.formFieldHeight)
-                .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.fieldFill))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.fieldBorder, lineWidth: 1))
+                .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 .onChange(of: seatText) { _, t in
                     let digits = t.filter(\.isNumber)
                     if digits != t { seatText = digits; return }

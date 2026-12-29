@@ -117,17 +117,15 @@ struct AnnouncementBannerTile: View {
     }
 }
 
-/// Part B: translucent field surface. No fill color at all (the page shows
-/// through), a hairline white border, and a gold border while focused. Text
-/// sits on the solid page surface so AA contrast is unchanged.
+/// Part B: field surface. The note card surface, with a gold border while
+/// focused.
 struct AnnouncementTranslucentField: ViewModifier {
     var focused: Bool = false
     func body(content: Content) -> some View {
         content
-            .background(Color.clear)
+            .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous),
+                             border: focused ? Theme.gold : Theme.borderGray, borderWidth: focused ? 1.5 : 1)
             .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .stroke(focused ? Theme.gold : Color.white.opacity(0.28), lineWidth: focused ? 1.5 : 1))
             .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }

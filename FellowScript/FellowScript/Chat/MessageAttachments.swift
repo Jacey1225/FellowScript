@@ -450,8 +450,7 @@ struct GifSearchSheet: View {
         }
         .padding(.horizontal, Theme.spacingMD)
         .padding(.vertical, 10)
-        .background(Color.white.opacity(0.05))
-        .overlay(Capsule().stroke(Theme.borderGoldDim, lineWidth: 1))
+        .noteCardSurface(Capsule())
         .clipShape(Capsule())
         .accessibilityLabel("Search GIFs")
     }

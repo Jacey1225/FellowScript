@@ -1086,8 +1086,7 @@ struct AgentChatView: View {
                 .lineLimit(1...4)
                 .padding(.horizontal, 20)
                 .frame(minHeight: 52)
-                .background(Ember.card)
-                .overlay(Capsule().stroke(Ember.borderStrong, lineWidth: 1))
+                .noteCardSurface(Capsule(), base: Theme.bgPage)
                 .clipShape(Capsule())
                 .submitLabel(.send)
                 .onSubmit(sendMessage)
@@ -1097,7 +1096,7 @@ struct AgentChatView: View {
             Button(action: sendMessage) {
                 let empty = inputText.isEmpty || vm.isThinking
                 ZStack {
-                    Circle().fill(empty ? AnyShapeStyle(Ember.card2) : AnyShapeStyle(Ember.primaryGradient))
+                    Circle().fill(empty ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Ember.primaryGradient))
                     Image(systemName: vm.isThinking ? "circle.dotted" : "arrow.up")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundColor(empty ? Ember.secondary : Ember.ink)
@@ -1105,7 +1104,7 @@ struct AgentChatView: View {
                         .motionAwareAnimation(vm.isThinking ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: vm.isThinking, reduceMotion: reduceMotion)
                 }
                 .frame(width: 52, height: 52)
-                .overlay(Circle().stroke(empty ? Ember.borderStrong : .clear, lineWidth: 1))
+                .noteCardSurface(Circle(), border: empty ? Theme.borderGray : .clear, base: Theme.bgPage)
             }
             .disabled(inputText.isEmpty || vm.isThinking)
             .accessibilityLabel(vm.isThinking ? "Waiting for agent response" : "Send message")

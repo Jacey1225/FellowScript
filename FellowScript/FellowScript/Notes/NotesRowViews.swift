@@ -50,8 +50,7 @@ struct NotesSearchField: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 42)
-        .background(Capsule().fill(Theme.parchment.opacity(0.06)))
-        .overlay(Capsule().stroke(Theme.parchment.opacity(0.12), lineWidth: 1))
+        .noteCardSurface(Capsule())
         .motionAwareAnimation(.easeOut(duration: 0.18), value: text.isEmpty, reduceMotion: reduceMotion)
     }
 }
@@ -130,8 +129,7 @@ struct NoteRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.cardGlassGray))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).stroke(Theme.borderGray, lineWidth: 1))
+        .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     @ViewBuilder

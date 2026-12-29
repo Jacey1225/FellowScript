@@ -1466,8 +1466,7 @@ struct ChatSearchField: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 42)
-        .background(Capsule().fill(Theme.parchment.opacity(0.06)))
-        .overlay(Capsule().stroke(Theme.parchment.opacity(0.12), lineWidth: 1))
+        .noteCardSurface(Capsule())
     }
 }
 

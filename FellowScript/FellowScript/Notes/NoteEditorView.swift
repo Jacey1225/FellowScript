@@ -427,7 +427,7 @@ struct NoteEditorView: View {
                         // above is untouched (same sibling order, no conditional
                         // wrapping it) so SwiftUI never recreates the UIViewRepresentable.
                         .padding(Theme.spacingMD)
-                        .glassCard(cornerRadius: 20)
+                        .noteCardSurface(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .padding(.horizontal, Theme.spacingMD)
                         .padding(.top, Theme.spacingSM)
                         // Extra bottom space (outside the card) so the last line can

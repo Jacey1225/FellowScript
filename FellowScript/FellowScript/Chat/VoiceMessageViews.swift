@@ -47,10 +47,7 @@ struct VoiceMicButton: View {
                 .font(.system(size: 36 * 0.4, weight: .semibold))
                 .foregroundColor(Theme.gold)
                 .frame(width: 36, height: 36)
-                .background(Color.white.opacity(0.05))
-                .overlay(Circle().stroke(Theme.borderGoldDim, lineWidth: 1))
-                .clipShape(Circle())
-                .topEdgeHighlight(Circle())
+                .noteCardSurface(Circle(), base: Theme.bgPage)
         }
         .buttonStyle(.plain)
         .frame(width: 44, height: 44)

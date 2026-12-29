@@ -265,8 +265,7 @@ extension AccountView {
                     }
                     .padding(.horizontal, 14)
                     .frame(minHeight: Theme.formFieldHeight)
-                    .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.fieldFill))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.fieldBorder, lineWidth: 1))
+                    .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Timezone: \(timezone)")

@@ -652,8 +652,7 @@ private struct NewRoomPage: View {
                 .font(.system(size: Theme.fontBody))
                 .foregroundColor(Theme.textPrimary)
                 .padding(.horizontal, 14).frame(minHeight: 48)
-                .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.fieldFill))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).stroke(Theme.fieldBorder, lineWidth: 1))
+                .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 .onChange(of: form.name) { _, new in
                     if new.count > RoomForm.maxNameLength { form.name = String(new.prefix(RoomForm.maxNameLength)) }
                 }
@@ -755,7 +754,7 @@ private struct RenameRoomSheet: View {
                     .textInputAutocapitalization(.words)
                     .font(.system(size: Theme.fontBody)).foregroundColor(Theme.textPrimary)
                     .padding(.horizontal, 14).frame(minHeight: 48)
-                    .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.fieldFill))
+                    .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                     .onChange(of: text) { _, new in
                         if new.count > RoomForm.maxNameLength { text = String(new.prefix(RoomForm.maxNameLength)) }
                     }

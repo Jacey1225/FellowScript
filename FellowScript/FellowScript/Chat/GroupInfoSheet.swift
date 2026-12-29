@@ -503,9 +503,7 @@ struct GroupInfoSheet: View {
                         .foregroundColor(Theme.parchment)
                         .padding(.horizontal, Theme.spacingSM)
                         .frame(minHeight: 44)
-                        .background(Theme.cardBg)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
-                        .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.borderGoldDim, lineWidth: 1))
+                        .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius))
                         .disabled(vm.savingName)
                         .onChange(of: draftName) { _, v in if v.count > 255 { draftName = String(v.prefix(255)) } }
                         .onSubmit { saveName() }

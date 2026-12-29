@@ -110,9 +110,8 @@ struct FSCodeField: View {
                             .font(.system(size: 24, weight: .semibold, design: .monospaced))
                             .foregroundColor(Theme.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: 56)
-                            .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.fieldFill))
-                            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                                .strokeBorder(active ? Theme.gold : Theme.fieldBorder, lineWidth: active ? 1.5 : 1))
+                            .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous),
+                                             border: active ? Theme.gold : Theme.borderGray, borderWidth: active ? 1.5 : 1)
                     }
                 }
                 .allowsHitTesting(false)

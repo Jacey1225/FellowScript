@@ -397,10 +397,8 @@ struct EmberRenameDialog: View {
                 .font(.inter(17)).foregroundColor(Ember.parchment).tint(Ember.amberLight)
                 .focused($focused)
                 .padding(.horizontal, 14).frame(height: 48)
-                .background(Ember.strip)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14)
-                    .stroke(error != nil ? Ember.errorRule : (focused ? Ember.amberLight : Ember.border), lineWidth: 1))
+                .noteCardSurface(RoundedRectangle(cornerRadius: 14),
+                                 border: error != nil ? Ember.errorRule : (focused ? Ember.amberLight : Theme.borderGray))
                 .submitLabel(.done)
                 .onSubmit(save)
                 .disabled(saving)

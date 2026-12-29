@@ -3280,8 +3280,7 @@ struct ChatThreadView: View {
                 .lineLimit(1...4)
                 .padding(.horizontal, Theme.spacingMD)
                 .padding(.vertical, Theme.spacingSM)
-                .background(Color.white.opacity(0.05))
-                .overlay(Capsule().stroke(Theme.borderGoldDim, lineWidth: 1))
+                .noteCardSurface(Capsule(), base: Theme.bgPage)
                 .clipShape(Capsule())
                 .focused($composerFocused)
                 .submitLabel(.send)
@@ -3295,10 +3294,10 @@ struct ChatThreadView: View {
             Button(action: sendMessage) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(Theme.ink)
+                    .foregroundColor(canSend ? Theme.ink : Theme.textSecondary)
                     .frame(width: 38, height: 38)
-                    .background(canSend ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.gold.opacity(0.35)))
-                    .clipShape(Circle())
+                    .background { if canSend { Circle().fill(Theme.goldGradient) } }
+                    .noteCardSurface(Circle(), border: canSend ? .clear : Theme.borderGray, base: Theme.bgPage)
             }
             .disabled(!canSend)
             .onboardingAnchor(.composerSend)
@@ -3392,10 +3391,8 @@ struct ChatThreadView: View {
                 .foregroundColor(Theme.gold)
                 .rotationEffect(.degrees(showAttachSheet && !reduceMotion ? 45 : 0))
                 .frame(width: 36, height: 36)
-                .background(showAttachSheet ? Theme.gold.opacity(0.16) : Color.white.opacity(0.05))
-                .overlay(Circle().stroke(Theme.borderGoldDim, lineWidth: 1))
-                .clipShape(Circle())
-                .topEdgeHighlight(Circle())
+                .background(showAttachSheet ? Theme.gold.opacity(0.16) : .clear, in: Circle())
+                .noteCardSurface(Circle(), base: Theme.bgPage)
         }
         .buttonStyle(.plain)
         .frame(width: 44, height: 44)
@@ -4274,8 +4271,7 @@ struct SessionCreatorSheet: View {
             .accessibilityLabel(removeLabel)
         }
         .padding(.leading, 14)
-        .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.fieldFill))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.fieldBorder, lineWidth: 1))
+        .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     private func addRow(text: Binding<String>, placeholder: String, field: String, addLabel: String, action: @escaping () -> Void) -> some View {
@@ -4296,8 +4292,7 @@ struct SessionCreatorSheet: View {
         }
         .padding(.leading, 14)
         .frame(minHeight: Theme.formFieldHeight)
-        .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.fieldFill))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.fieldBorder, lineWidth: 1))
+        .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     @ViewBuilder private var actionBar: some View {

@@ -115,14 +115,10 @@ struct FSField: View {
         .padding(.horizontal, 14)
         .padding(.vertical, multiline ? 12 : 0)
         .frame(minHeight: multiline ? 120 : Theme.formFieldHeight, alignment: multiline ? .topLeading : .center)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .fill(isError ? Theme.dangerBg : (isDisabled ? Theme.fieldFill.opacity(0.4) : Theme.fieldFill))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .strokeBorder(borderColor, lineWidth: (focused || isError) ? 1.5 : 1)
-        )
+        .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+            .fill(isError ? Theme.dangerBg : .clear))
+        .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous),
+                         border: borderColor, borderWidth: (focused || isError) ? 1.5 : 1)
         .shadow(color: focused ? Theme.gold.opacity(0.12) : .clear, radius: 3)
         .contentShape(Rectangle())
         .onTapGesture { focused = true }
@@ -134,7 +130,7 @@ struct FSField: View {
         if isError { return Theme.errorStrong }
         if focused { return Theme.gold }
         if isDisabled { return Theme.borderGray }
-        return Theme.fieldBorder
+        return Theme.borderGray
     }
 
     @ViewBuilder private var footer: some View {

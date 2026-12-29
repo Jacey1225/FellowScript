@@ -64,8 +64,7 @@ struct NotificationRemindersCard: View {
             }
             .padding(.horizontal, 14)
             .frame(minHeight: Theme.formFieldHeight)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.fieldFill))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.fieldBorder, lineWidth: 1))
+            .noteCardSurface(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .onboardingAnchor(isPrayer ? .prayerTime : nil)
             // Onboarding only: accept the time already shown (a real re-save).
             if isPrayer, onboarding.currentCue?.id == "prayer.time" {

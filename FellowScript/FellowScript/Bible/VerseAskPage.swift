@@ -102,8 +102,7 @@ struct VerseAskPage: View {
         .padding(.trailing, 4)
         .padding(.vertical, 4)
         .frame(minHeight: 44)
-        .background(Capsule().fill(Color.white.opacity(0.06)))
-        .overlay(Capsule().strokeBorder(Theme.borderGold, lineWidth: 1))
+        .noteCardSurface(Capsule())
     }
 
     private var sendButton: some View {
