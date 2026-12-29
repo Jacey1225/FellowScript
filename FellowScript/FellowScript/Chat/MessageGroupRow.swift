@@ -401,19 +401,14 @@ struct MessageGroupRow: View {
         }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .background(
-            isVoice
-                ? Color.clear
-                : (group.isOutgoing
-                    ? Theme.gold.opacity(0.18)
-                    : Color.white.opacity(0.06))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.radiusLG)
-                .stroke(isVoice ? Color.clear : (group.isOutgoing ? Theme.borderGoldDim : Theme.borderGoldFaint), lineWidth: 1)
-        )
+        // Note card surface both ways; a gold edge marks a sent message.
+        .background {
+            if !isVoice {
+                Color.clear.noteCardSurface(RoundedRectangle(cornerRadius: Theme.radiusLG),
+                                            border: group.isOutgoing ? Theme.borderGold : Theme.borderGray)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: Theme.radiusLG))
-        .fsTopEdgeHighlight(RoundedRectangle(cornerRadius: Theme.radiusLG), unless: isVoice)
         .overlay(
             RoundedRectangle(cornerRadius: Theme.radiusLG)
                 .stroke(Theme.gold, lineWidth: 2)

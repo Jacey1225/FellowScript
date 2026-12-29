@@ -1196,11 +1196,7 @@ struct AgentMessageBubble: View {
                         .messageLinkOpener()
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
-                        .background(Ember.card2)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 22)
-                                .stroke(Ember.borderStrong, lineWidth: 1)
-                        )
+                        .noteCardSurface(RoundedRectangle(cornerRadius: 22), border: Theme.borderGold)
                         .clipShape(RoundedRectangle(cornerRadius: 22))
                         .frame(maxWidth: UIScreen.main.bounds.width * 0.78, alignment: .trailing)
                 } else {
