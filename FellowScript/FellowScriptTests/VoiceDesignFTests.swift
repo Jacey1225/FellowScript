@@ -360,7 +360,7 @@ final class VoiceDesignFTests: XCTestCase {
     func test_bubbleChrome_isDroppedForVoice_andKeptContainForVoiceOver() throws {
         let row = try source("Chat/MessageGroupRow.swift")
         XCTAssertTrue(row.contains("let isVoice = message.attachmentKindEnum == .voice"))
-        XCTAssertTrue(row.contains(".fsTopEdgeHighlight(RoundedRectangle(cornerRadius: Theme.radiusLG), unless: isVoice)"))
+        XCTAssertTrue(row.contains("if !isVoice {\n                Color.clear.noteCardSurface("), "no bubble behind the orb")
         XCTAssertTrue(row.contains(".fsBubbleAccessibility(isVoice: message.attachmentKindEnum == .voice"))
         let views = try source("Chat/VoiceMessageViews.swift")
         XCTAssertTrue(views.contains("accessibilityElement(children: .contain).accessibilityLabel(label)"))
