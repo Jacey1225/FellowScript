@@ -63,7 +63,7 @@ export default function Privacy() {
 
       <main style={S.main}>
         <h1 style={S.pageTitle}>Privacy Policy</h1>
-        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: December 27, 2026</p>
+        <p style={S.effectiveDate}>Effective Date: June 1, 2025 &nbsp;&middot;&nbsp; Last Updated: December 28, 2026</p>
 
         {/* 1 */}
         <div style={S.section}>
@@ -188,6 +188,7 @@ export default function Privacy() {
             <li style={S.li}><strong style={S.strong}>With other users:</strong> Content you mark as "public" (notes) is visible to your connections. Private content is visible only to you. When "Share my highlights" is on, friends you have added can see the verses you highlight, their colors and reactions, and may be notified of new highlights; when it is off, only you can see them. New accounts start with it on; accounts created before this setting start with it off until you choose. Blocked users never see your highlights. Your username is visible to friends and group members.</li>
             <li style={S.li}><strong style={S.strong}>Infrastructure providers:</strong> We use Amazon Web Services (AWS) for cloud hosting and video calling infrastructure. AWS processes data on our behalf under a data processing agreement and may not use your data for their own purposes.</li>
             <li style={S.li}><strong style={S.strong}>AI provider:</strong> Conversations with Ask AI, scheduled devotion prompts, and notification prompt content are sent to OpenRouter (our AI infrastructure provider) to generate responses. OpenRouter processes this data under their privacy policy. We do not send personally identifiable account information (name, email) to OpenRouter alongside AI queries.</li>
+            <li style={S.li}><strong style={S.strong}>Web search provider:</strong> To find sources for an answer, Ask AI may send the text of your question (up to the first 380 characters) to Tavily, a web search service, which processes it under its own privacy policy. We do not send your name, email, or account ID with it. Because the question is sent as you typed it, anything personal you include in it is sent too.</li>
             <li style={S.li}><strong style={S.strong}>Payment processors:</strong> On the web, subscription and one-time payments are processed by <strong style={S.strong}>Stripe</strong>, which receives your email address and payment method details directly — we never see or store your full card number. On iOS, purchases are processed entirely by <strong style={S.strong}>Apple's App Store</strong> (StoreKit) under Apple's own privacy policy.</li>
             <li style={S.li}><strong style={S.strong}>Sign-in providers:</strong> If you choose to sign in with <strong style={S.strong}>Apple</strong> or <strong style={S.strong}>Google</strong>, that provider authenticates you and shares a stable account identifier (and, on first authorization only, your name/email) with us, governed by Apple's or Google's own privacy policy.</li>
             <li style={S.li}><strong style={S.strong}>Apple push notifications:</strong> Push notification delivery is facilitated by Apple's APNs infrastructure. Apple receives your device token and notification payload to deliver notifications. Apple's handling of this data is governed by Apple's Privacy Policy.</li>
