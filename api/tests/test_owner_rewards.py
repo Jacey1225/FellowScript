@@ -1059,7 +1059,7 @@ def test_apple(client):
     sync_sig = client.post(f"/rewards/{sync_owner}/apple/claim", headers=ip_hdr(stoken)).json()
     saved_decode = ow.apple_service.decode_jws
     ow.apple_service.decode_jws = lambda jws: {
-        "environment": "Sandbox", "originalTransactionId": "otx_sync", "transactionId": "t_sync_1",
+        "bundleId": "com.fellowscript.app", "environment": "Sandbox", "originalTransactionId": "otx_sync", "transactionId": "t_sync_1",
         "productId": prod, "expiresDate": 4102444800000, "offerType": 2, "offerIdentifier": "invite_reward_50",
         "appAccountToken": sync_sig["nonce"]}
     try:

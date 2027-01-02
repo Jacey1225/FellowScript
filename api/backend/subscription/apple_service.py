@@ -2,8 +2,8 @@
 
 StoreKit 2 verifies transactions cryptographically ON DEVICE and hands the app a
 signed JWS. The app forwards that JWS here; we verify Apple's signature chain
-(x5c, rooted at the pinned Apple Root CA - G3) before trusting any claim in the
-payload, then read the product, original transaction id, and expiry to record
+(x5c, see ``decode_jws``) before trusting any claim in the payload, check that it
+is for this app (``is_own_bundle``, called by the payment routes), then read the product, original transaction id, and expiry to record
 the subscription. This same verified decode also gates App Store Server
 Notifications (POST /subscriptions/apple/notifications), which is otherwise
 unauthenticated by design (Apple's servers can't carry a user session — same
@@ -52,6 +52,10 @@ at+qIxUCMG1mihDK1A3UT82NQz60imOlM27jbdoXt2QfyFMm+YhidDkLF1vLUagM
 6BgD56KyKA==
 -----END CERTIFICATE-----"""
 _APPLE_ROOT_CA_G3 = x509.load_pem_x509_certificate(_APPLE_ROOT_CA_G3_PEM, default_backend())
+
+# Apple's marker extensions on the App Store signing certificates.
+LEAF_MARKER_OID = x509.ObjectIdentifier("1.2.840.113635.100.6.11.1")
+INTERMEDIATE_MARKER_OID = x509.ObjectIdentifier("1.2.840.113635.100.6.2.1")
 
 # App Store Connect product id → member_count. Must match the products created
 # in App Store Connect and StoreKitManager on iOS. One fixed-price product per
@@ -135,54 +139,61 @@ def _cert_signed_by(cert: "x509.Certificate", issuer_public_key) -> bool:
         return False
 
 
+class ChainError(ValueError):
+    """A JWS header or certificate chain that does not have Apple's App Store
+    shape. ``reason`` is a fixed word, safe to log."""
+
+    def __init__(self, message: str, reason: str = "unverifiable"):
+        super().__init__(message)
+        self.reason = reason
+
+
 def _verify_x5c_chain(x5c: list[str]) -> "x509.Certificate":
-    """Verify a JWS header's ``x5c`` certificate chain roots at the pinned
-    Apple Root CA - G3, and return the leaf certificate (whose public key
-    signs the JWS itself) on success.
+    """Verify a JWS header's ``x5c`` chain and return the leaf certificate
+    (whose public key signs the JWS itself).
 
-    ``x5c`` is ordered leaf-first; Apple's chains omit the root, so the last
-    entry is normally the intermediate (Apple Worldwide Developer Relations /
-    App Store Server) cert, not the root itself.
+    Requirements follow Apple's app-store-server-library: exactly three
+    certificates (leaf, intermediate, root), the root being the pinned Apple
+    Root CA - G3, each signed by the next, the leaf and intermediate carrying
+    Apple's App Store marker extensions, and the intermediate being a CA.
+    Chaining to the Apple root is not enough on its own: developers hold the
+    private keys of other certificates Apple issues.
 
-    Raises ValueError if the chain is empty, expired, or does not chain to
-    the pinned root.
+    Raises ValueError (``ChainError`` for a shape failure).
     """
-    if not x5c:
-        raise ValueError("JWS header missing x5c certificate chain")
+    if not isinstance(x5c, list) or len(x5c) != 3:
+        raise ChainError("JWS header x5c must hold exactly three certificates", "chain")
 
-    try:
-        chain = [x509.load_der_x509_certificate(base64.b64decode(c), default_backend()) for c in x5c]
-    except Exception as e:
-        raise ValueError("Malformed x5c certificate in JWS header") from e
+    chain = [x509.load_der_x509_certificate(base64.b64decode(c, validate=True), default_backend())
+             for c in x5c]
+    leaf, intermediate, root = chain
+
+    if root.fingerprint(hashes.SHA256()) != _APPLE_ROOT_CA_G3.fingerprint(hashes.SHA256()):
+        raise ChainError("Apple JWS certificate chain does not root at Apple Root CA - G3", "root")
 
     now = datetime.now(timezone.utc)
     for cert in chain:
         if not (cert.not_valid_before_utc <= now <= cert.not_valid_after_utc):
-            raise ValueError("Certificate in Apple JWS chain is expired or not yet valid")
+            raise ChainError("Certificate in Apple JWS chain is expired or not yet valid")
 
     # Each cert must be signed by the next one up the chain.
     for child, issuer in zip(chain, chain[1:]):
         if not _cert_signed_by(child, issuer.public_key()):
-            raise ValueError("Apple JWS certificate chain is not internally consistent")
+            raise ChainError("Apple JWS certificate chain is not internally consistent")
 
-    # The top of the supplied chain must itself be the pinned root, or be
-    # directly signed by it — never trust a self-declared/unpinned root.
-    top = chain[-1]
-    if top.fingerprint(hashes.SHA256()) != _APPLE_ROOT_CA_G3.fingerprint(hashes.SHA256()):
-        if not _cert_signed_by(top, _APPLE_ROOT_CA_G3.public_key()):
-            raise ValueError("Apple JWS certificate chain does not root at Apple Root CA - G3")
+    try:
+        leaf.extensions.get_extension_for_oid(LEAF_MARKER_OID)
+        intermediate.extensions.get_extension_for_oid(INTERMEDIATE_MARKER_OID)
+        is_ca = intermediate.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+    except x509.ExtensionNotFound as e:
+        raise ChainError("Apple JWS certificate chain is missing a required extension") from e
+    if not is_ca:
+        raise ChainError("Apple JWS intermediate certificate is not a CA", "intermediate")
 
-    return chain[0]
+    return leaf
 
 
-def decode_jws(jws: str) -> dict:
-    """Verify a StoreKit / App Store Server JWS (``header.payload.signature``)
-    against Apple's x5c certificate chain, rooted at the pinned Apple Root CA -
-    G3, and return the decoded payload only if the signature is valid.
-
-    Raises ValueError if the token is malformed, the certificate chain does
-    not verify, or the signature itself is invalid.
-    """
+def _decode_verified(jws: str) -> dict:
     parts = (jws or "").split(".")
     if len(parts) != 3:
         raise ValueError("Malformed JWS")
@@ -190,9 +201,9 @@ def decode_jws(jws: str) -> dict:
 
     header = json.loads(_b64url_decode(header_b64))
     if header.get("alg") != "ES256":
-        raise ValueError(f"Unsupported/unexpected JWS algorithm: {header.get('alg')!r}")
+        raise ChainError(f"Unsupported/unexpected JWS algorithm: {header.get('alg')!r}", "chain")
 
-    leaf = _verify_x5c_chain(header.get("x5c") or [])
+    leaf = _verify_x5c_chain(header.get("x5c"))
 
     signature = _b64url_decode(sig_b64)
     if len(signature) != 64:
@@ -207,7 +218,38 @@ def decode_jws(jws: str) -> dict:
     except InvalidSignature as e:
         raise ValueError("Apple JWS signature verification failed") from e
 
-    return json.loads(_b64url_decode(payload_b64))
+    payload = json.loads(_b64url_decode(payload_b64))
+    if not isinstance(payload, dict):
+        raise ValueError("Apple JWS payload is not an object")
+    return payload
+
+
+def decode_jws(jws: str) -> dict:
+    """Verify a StoreKit / App Store Server JWS (``header.payload.signature``)
+    and return the decoded payload only if the ES256 signature and the
+    certificate chain (see ``_verify_x5c_chain``) are valid.
+
+    This proves Apple signed the payload, not that it is for this app: callers
+    must also check ``is_own_bundle``.
+
+    Raises ValueError for any failure, including anything unparsable.
+    """
+    try:
+        return _decode_verified(jws)
+    except ValueError:
+        raise
+    except Exception as e:
+        raise ValueError("Unverifiable Apple JWS") from e
+
+
+def is_own_bundle(bundle_id: object) -> bool:
+    """True if ``bundle_id`` names this app (``APPLE_BUNDLE_ID``). Refuses
+    everything while the variable is unset."""
+    expected = os.getenv("APPLE_BUNDLE_ID", "")
+    if not expected:
+        logger.error("APPLE_BUNDLE_ID is not set; refusing Apple signed data")
+        return False
+    return bundle_id == expected
 
 
 # ── Promotional-offer signing (owner rewards) ────────────────────────────────

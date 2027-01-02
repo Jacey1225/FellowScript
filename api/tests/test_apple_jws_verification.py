@@ -1,33 +1,16 @@
-"""Tests for the Apple StoreKit JWS signature-verification fix (security audit
-finding 1, CRITICAL): api/backend/subscription/apple_service.py::decode_jws()
-used to decode a StoreKit/App Store Server JWS payload WITHOUT verifying its
-signature, so:
-  - POST /subscriptions/apple/sync (authenticated) let any user forge their
-    own transaction payload and grant themselves a paid plan for free.
-  - POST /subscriptions/apple/notifications (unauthenticated by design, like
-    the Stripe webhook) let anyone forge an App Store Server Notification to
-    activate/cancel/refund an arbitrary account's subscription, keyed only by
-    a guessable apple_original_transaction_id.
+"""Apple App Store JWS verification: the certificate chain and bundle id rules on
+POST /subscriptions/apple/sync and /apple/notifications (task
+20270102-apple-jws-chain).
 
-decode_jws() now verifies the JWS header's x5c certificate chain against a
-pinned copy of Apple's Root CA - G3 before trusting any claim in the payload.
-This file proves, at both the crypto layer (unit) and the API layer
-(integration), that:
-  1. A syntactically valid JWS whose chain roots at a trusted CA and whose
-     signature is valid is accepted (using a synthetic root swapped in for
-     the pinned Apple root, since we don't have Apple's private key).
-  2. A tampered payload (valid chain/signature over different bytes) is
-     rejected.
-  3. A chain that does not root at the pinned Apple Root CA - G3 (i.e. any
-     self-signed/attacker-controlled chain) is rejected, using the REAL
-     pinned root — this is the actual forgery scenario in the finding.
-  4. Malformed JWS strings are rejected.
-  5. The forged-payload rejection actually prevents plan creation via
-     POST /subscriptions/apple/sync, and prevents a forged App Store Server
-     Notification from touching a real subscription via
-     POST /subscriptions/apple/notifications.
+The forged-receipt case: ``decode_jws`` used to accept ANY chain ending at Apple
+Root CA - G3, so whoever held the private key of any Apple-issued certificate
+could sign a transaction and get a paid plan. Apple's chain is now required to be
+exactly leaf, intermediate, root, with the App Store marker extensions and a CA
+intermediate, and the payload must be for this app.
 
-Run with: cd api && ../.venv/bin/python tests/test_apple_jws_verification.py
+A throwaway root CA replaces the pinned Apple root in this process only.
+
+Run:  cd api && ../.venv/bin/python tests/test_apple_jws_verification.py
 """
 import _pathfix  # noqa: F401
 
@@ -41,9 +24,10 @@ os.environ.setdefault("AWS_EC2_METADATA_DISABLED", "true")
 os.environ.setdefault("AWS_ACCESS_KEY_ID", "dummy")
 os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "dummy")
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
+os.environ.setdefault("APPLE_ALLOW_SANDBOX", "true")
+os.environ["APPLE_BUNDLE_ID"] = "com.fellowscript.app"
 
 from cryptography import x509  # noqa: E402
-from cryptography.hazmat.backends import default_backend  # noqa: E402
 from cryptography.hazmat.primitives import hashes  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature  # noqa: E402
@@ -54,6 +38,11 @@ from fastapi.testclient import TestClient  # noqa: E402
 import main as main_module  # noqa: E402
 from backend.subscription import apple_service  # noqa: E402
 from db import DBManager  # noqa: E402
+
+BUNDLE = "com.fellowscript.app"
+# Written out, not imported, so this file also runs against the unfixed code.
+LEAF_OID = x509.ObjectIdentifier("1.2.840.113635.100.6.11.1")
+INTERMEDIATE_OID = x509.ObjectIdentifier("1.2.840.113635.100.6.2.1")
 
 PASSED, FAILED = [], []
 
@@ -67,172 +56,315 @@ def check(label: str, cond: bool, detail: str = ""):
         print(f"  FAIL {label}  -- {detail}")
 
 
-# ── Synthetic Apple-shaped cert chain (root + leaf, EC P-256, same shape as
-#    Apple's real x5c chain) so we can construct fully valid JWS payloads
-#    without Apple's private key. ────────────────────────────────────────────
+# -- a fake Apple chain ------------------------------------------------------
 
 def _b64url(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 
 
-def _make_root():
-    key = ec.generate_private_key(ec.SECP256R1(), default_backend())
-    subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test Root CA")])
+def _key():
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+def _cert(name, key, issuer_name, issuer_key, *, ca, oid=None, expired=False):
     now = datetime.now(timezone.utc)
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(subject).issuer_name(issuer)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(days=1))
-        .not_valid_after(now + timedelta(days=3650))
-        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
-        .sign(key, hashes.SHA256(), default_backend())
-    )
-    return key, cert
+    builder = (x509.CertificateBuilder()
+               .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)]))
+               .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, issuer_name)]))
+               .public_key(key.public_key()).serial_number(x509.random_serial_number())
+               .not_valid_before(now - timedelta(days=30))
+               .not_valid_after(now + timedelta(days=-1 if expired else 30))
+               .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True))
+    if oid:
+        builder = builder.add_extension(x509.UnrecognizedExtension(oid, b"\x05\x00"), critical=False)
+    return builder.sign(issuer_key, hashes.SHA256())
 
 
-def _make_leaf(root_key, root_cert):
-    key = ec.generate_private_key(ec.SECP256R1(), default_backend())
-    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test Leaf (App Store Server)")])
-    now = datetime.now(timezone.utc)
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(subject).issuer_name(root_cert.subject)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(days=1))
-        .not_valid_after(now + timedelta(days=365))
-        .sign(root_key, hashes.SHA256(), default_backend())
-    )
-    return key, cert
+def _sign(key, certs, payload, alg="ES256") -> str:
+    x5c = [base64.b64encode(c.public_bytes(Encoding.DER)).decode() for c in certs]
+    signing = f"{_b64url(json.dumps({'alg': alg, 'x5c': x5c}).encode())}.{_b64url(json.dumps(payload).encode())}"
+    r, s = decode_dss_signature(key.sign(signing.encode("ascii"), ec.ECDSA(hashes.SHA256())))
+    return f"{signing}.{_b64url(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}"
 
 
-def _der_b64(cert) -> str:
-    return base64.b64encode(cert.public_bytes(Encoding.DER)).decode()
+class Chain:
+    def __init__(self, *, leaf_oid=True, intermediate_oid=True, intermediate_ca=True,
+                 expired=None, root=None):
+        if root:
+            self.root_key, self.root = root
+        else:
+            self.root_key = _key()
+            self.root = _cert("root", self.root_key, "root", self.root_key, ca=True,
+                              expired=expired == "root")
+        self.mid_key, self.key = _key(), _key()
+        self.mid = _cert("mid", self.mid_key, "root", self.root_key, ca=intermediate_ca,
+                         oid=INTERMEDIATE_OID if intermediate_oid else None, expired=expired == "mid")
+        self.leaf = _cert("leaf", self.key, "mid", self.mid_key, ca=False,
+                          oid=LEAF_OID if leaf_oid else None, expired=expired == "leaf")
+        self.certs = [self.leaf, self.mid, self.root]
+
+    def jws(self, payload, certs=None, key=None, alg="ES256"):
+        return _sign(key or self.key, self.certs if certs is None else certs, payload, alg)
+
+    def forgeries(self):
+        """What the holder of an ordinary certificate under the Apple root can
+        build: name -> (signing key, x5c)."""
+        dev_key, own_key = _key(), _key()
+        # A developer-style end-entity certificate, with no marker extensions.
+        dev = _cert("developer", dev_key, "mid", self.mid_key, ca=False)
+        dev_root = _cert("developer2", dev_key, "root", self.root_key, ca=False)
+        own = _cert("own", own_key, "developer", dev_key, ca=False)
+        own_marked = _cert("own", own_key, "developer", dev_key, ca=False, oid=LEAF_OID)
+        own_root = _cert("own", own_key, "developer2", dev_key, ca=False, oid=LEAF_OID)
+        return {
+            "end-entity cert as leaf": (dev_key, [dev, self.mid, self.root]),
+            "end-entity cert as leaf, root omitted": (dev_key, [dev, self.mid]),
+            "leaf issued by a non-CA cert": (own_key, [own, dev, self.mid, self.root]),
+            "marked leaf issued by a non-CA cert": (own_key, [own_marked, dev, self.mid, self.root]),
+            "marked leaf under a non-CA cert, three certs": (own_key, [own_root, dev_root, self.root]),
+        }
 
 
-def _build_jws(leaf_key, x5c_certs: list, payload: dict, header_extra: dict | None = None) -> str:
-    header = {"alg": "ES256", "x5c": [_der_b64(c) for c in x5c_certs]}
-    if header_extra:
-        header.update(header_extra)
-    header_b64 = _b64url(json.dumps(header).encode())
-    payload_b64 = _b64url(json.dumps(payload).encode())
-    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
-    der_sig = leaf_key.sign(signing_input, ec.ECDSA(hashes.SHA256()))
-    r, s = decode_dss_signature(der_sig)
-    raw_sig = r.to_bytes(32, "big") + s.to_bytes(32, "big")
-    sig_b64 = _b64url(raw_sig)
-    return f"{header_b64}.{payload_b64}.{sig_b64}"
-
-
-def main():
-    root_key, root_cert = _make_root()
-    leaf_key, leaf_cert = _make_leaf(root_key, root_cert)
-
-    real_payload = {
+def txn(otxn, **over):
+    payload = {
+        "bundleId": BUNDLE,
         "productId": "com.fellowscript.access.two",
-        "originalTransactionId": "1000000000000001",
-        "transactionId": "1000000000000001",
+        "originalTransactionId": otxn,
+        "transactionId": otxn,
         "expiresDate": int((datetime.now(timezone.utc) + timedelta(days=30)).timestamp() * 1000),
         "environment": "Production",
     }
+    payload.update(over)
+    return {k: v for k, v in payload.items() if v is not None}
 
-    print("=== 1. Valid chain + valid signature is ACCEPTED (synthetic root pinned in place of Apple's) ===")
-    valid_jws = _build_jws(leaf_key, [leaf_cert], real_payload)
-    orig_root = apple_service._APPLE_ROOT_CA_G3
-    apple_service._APPLE_ROOT_CA_G3 = root_cert
+
+def new_txn_id() -> str:
+    return str(uuid.uuid4().int % 10**15)
+
+
+def rows(otxn):
+    db = DBManager()
     try:
-        decoded = apple_service.decode_jws(valid_jws)
-        check("valid JWS decodes to the original payload",
-              decoded.get("originalTransactionId") == real_payload["originalTransactionId"], str(decoded))
-
-        print("\n=== 2. Tampered payload (valid chain/signature, different bytes) is REJECTED ===")
-        header_b64, _, sig_b64 = valid_jws.split(".")
-        tampered_payload = dict(real_payload)
-        tampered_payload["productId"] = "com.fellowscript.access.eight"  # attacker tries to upgrade the product
-        tampered_b64 = _b64url(json.dumps(tampered_payload).encode())
-        tampered_jws = f"{header_b64}.{tampered_b64}.{sig_b64}"
-        try:
-            apple_service.decode_jws(tampered_jws)
-            check("tampered-payload JWS is rejected", False, "decode_jws did not raise")
-        except ValueError as e:
-            check("tampered-payload JWS is rejected", "signature" in str(e).lower(), str(e))
+        db.cur.execute("SELECT status, current_period_end FROM subscriptions "
+                       "WHERE apple_original_transaction_id = %s", (otxn,))
+        found = db.cur.fetchall()
+        db.conn.commit()
+        return found
     finally:
-        apple_service._APPLE_ROOT_CA_G3 = orig_root
+        db.close()
 
-    print("\n=== 3. Chain rooted at an attacker-controlled CA (NOT the real pinned Apple root) is REJECTED ===")
-    # This is the actual forgery scenario in the finding: an attacker with no
-    # access to Apple's private key builds their own self-signed chain.
-    forged_jws = _build_jws(leaf_key, [leaf_cert], real_payload)
+
+def refused(jws) -> tuple[bool, str]:
     try:
-        apple_service.decode_jws(forged_jws)  # verified against the REAL pinned Apple root this time
-        check("forged chain (unrelated to real Apple root) is rejected", False, "decode_jws did not raise")
+        apple_service.decode_jws(jws)
     except ValueError as e:
-        check("forged chain (unrelated to real Apple root) is rejected",
-              "root" in str(e).lower() or "chain" in str(e).lower(), str(e))
+        return True, str(e)
+    except Exception as e:  # noqa: BLE001 - a non-ValueError is itself a defect
+        return False, f"raised {type(e).__name__}, not ValueError"
+    return False, "decode_jws accepted it"
 
-    print("\n=== 4. Malformed JWS strings are rejected ===")
-    for bad, label in [
-        ("not-a-jws", "wrong segment count"),
-        ("", "empty string"),
-        ("a.b", "two segments"),
-        ("a.b.c.d", "four segments"),
-    ]:
+
+# -- unit ---------------------------------------------------------------------
+
+def test_decode(good):
+    print("\n=== decode_jws: accepted shape ===")
+    for env in ("Production", "Sandbox"):
+        p = txn("1", environment=env)
         try:
-            apple_service.decode_jws(bad)
-            check(f"malformed JWS rejected ({label})", False, "did not raise")
-        except ValueError:
-            check(f"malformed JWS rejected ({label})", True)
+            check(f"well-formed {env} chain accepted", apple_service.decode_jws(good.jws(p)) == p)
+        except ValueError as e:
+            check(f"well-formed {env} chain accepted", False, str(e))
 
-    print("\n=== 5. Empty x5c header is rejected ===")
-    header_b64 = _b64url(json.dumps({"alg": "ES256", "x5c": []}).encode())
-    payload_b64 = _b64url(json.dumps(real_payload).encode())
-    no_chain_jws = f"{header_b64}.{payload_b64}.{_b64url(b'x' * 64)}"
+    print("\n=== decode_jws: forged receipts (the reported flaw) ===")
+    for name, (key, certs) in good.forgeries().items():
+        ok, why = refused(good.jws(txn("1"), certs=certs, key=key))
+        check(f"forged, {name}: refused", ok, why)
+
+    print("\n=== decode_jws: rejection matrix ===")
+    head, _, sig = good.jws(txn("1")).split(".")
+    tampered = f"{head}.{_b64url(json.dumps(txn('1', productId='com.fellowscript.access.eight')).encode())}.{sig}"
+    cases = {
+        "tampered payload": tampered,
+        "two certificates": good.jws(txn("1"), certs=good.certs[:2]),
+        "one certificate": good.jws(txn("1"), certs=good.certs[:1]),
+        "four certificates": good.jws(txn("1"), certs=good.certs + [good.root]),
+        "no certificates": good.jws(txn("1"), certs=[]),
+        "chain from another root": Chain().jws(txn("1")),
+        "signed by a key other than the leaf": good.jws(txn("1"), key=_key()),
+        "algorithm not ES256": good.jws(txn("1"), alg="RS256"),
+        "payload not an object": good.jws(["x"]),
+        "garbage": "a.b.c",
+        "header is not an object": f"{_b64url(b'[1]')}.{_b64url(b'{}')}.{_b64url(b'x' * 64)}",
+        "x5c not a list": f"{_b64url(json.dumps({'alg': 'ES256', 'x5c': 'abc'}).encode())}.e30.{_b64url(b'x' * 64)}",
+        "x5c not certificates": f"{_b64url(json.dumps({'alg': 'ES256', 'x5c': [1, 2, 3]}).encode())}.e30.{_b64url(b'x' * 64)}",
+        "empty string": "",
+        "two segments": "a.b",
+        "four segments": "a.b.c.d",
+    }
+    for label, jws in cases.items():
+        ok, why = refused(jws)
+        check(f"{label}: refused with ValueError", ok, why)
+
+    for label, kwargs in {
+        "leaf without marker": {"leaf_oid": False},
+        "intermediate without marker": {"intermediate_oid": False},
+        "intermediate not a CA": {"intermediate_ca": False},
+        "expired leaf": {"expired": "leaf"},
+        "expired intermediate": {"expired": "mid"},
+        "expired root": {"expired": "root"},
+    }.items():
+        chain = Chain(**kwargs)
+        apple_service._APPLE_ROOT_CA_G3 = chain.root
+        ok, why = refused(chain.jws(txn("1")))
+        check(f"{label}: refused with ValueError", ok, why)
+    apple_service._APPLE_ROOT_CA_G3 = good.root
+
+
+# -- routes -------------------------------------------------------------------
+
+def signup(client):
+    name = f"applejws_{uuid.uuid4().hex[:8]}"
+    r = client.post("/signup", json={"username": name, "email": f"{name}@example.com",
+                                     "plain_pass": "TestPass123!", "terms_accepted": True},
+                    headers={"cf-connecting-ip": f"198.51.100.{uuid.uuid4().int % 250 + 1}"})
+    assert r.status_code == 201, r.text
+    return r.json()["user_id"], {"session": r.cookies.get("session")}
+
+
+def sync(client, uid, cookies, jws):
+    return client.post("/subscriptions/apple/sync", json={"user_id": uid, "jws": jws}, cookies=cookies)
+
+
+def notify(client, good, ntype, payload=None, *, data="default", inner=None, certs=None, key=None):
+    if data == "default":
+        data = {"bundleId": BUNDLE}
+        if payload is not None or inner is not None:
+            data["signedTransactionInfo"] = inner or good.jws(payload, certs=certs, key=key)
+    body = {"notificationType": ntype}
+    if data is not None:
+        body["data"] = data
+    return client.post("/subscriptions/apple/notifications",
+                       json={"signedPayload": good.jws(body, certs=certs, key=key)})
+
+
+def test_routes_forged(client, good):
+    print("\n=== routes: forged receipts grant nothing and change nothing ===")
+    uid, cookies = signup(client)
+    for name, (key, certs) in good.forgeries().items():
+        otxn = new_txn_id()
+        r = sync(client, uid, cookies, good.jws(txn(otxn), certs=certs, key=key))
+        check(f"sync, {name}: 400 and no row", r.status_code == 400 and not rows(otxn),
+              f"{r.status_code} {r.text} {rows(otxn)}")
+
+    otxn = new_txn_id()
+    r = sync(client, uid, cookies, good.jws(txn(otxn)))
+    assert r.status_code == 200 and rows(otxn), r.text
+    before = rows(otxn)
+    for name, (key, certs) in good.forgeries().items():
+        for ntype in ("REFUND", "DID_RENEW"):
+            r = notify(client, good, ntype,
+                       txn(otxn, expiresDate=int((datetime.now(timezone.utc) + timedelta(days=3000)).timestamp() * 1000)),
+                       certs=certs, key=key)
+            check(f"notification {ntype}, {name}: 400 and unchanged",
+                  r.status_code == 400 and rows(otxn) == before, f"{r.status_code} {r.text} {rows(otxn)}")
+        inner = good.jws(txn(otxn), certs=certs, key=key)
+        r = notify(client, good, "REFUND", inner=inner)
+        check(f"genuine envelope, forged transaction, {name}: 400 and unchanged",
+              r.status_code == 400 and rows(otxn) == before, f"{r.status_code} {r.text} {rows(otxn)}")
+    client.delete(f"/user/{uid}", cookies=cookies)
+
+
+def test_routes_legitimate(client, good, env):
+    print(f"\n=== routes: legitimate {env} purchase, renewal, expiry, refund, revoke ===")
+    uid, cookies = signup(client)
+    later = int((datetime.now(timezone.utc) + timedelta(days=60)).timestamp() * 1000)
+    for ending in ("EXPIRED", "REFUND", "REVOKE", "GRACE_PERIOD_EXPIRED"):
+        otxn = new_txn_id()
+        r = sync(client, uid, cookies, good.jws(txn(otxn, environment=env)))
+        check(f"{env} purchase syncs and creates the plan",
+              r.status_code == 200 and [x[0] for x in rows(otxn)] == ["active"], f"{r.status_code} {r.text}")
+        old_end = rows(otxn)[0][1] if rows(otxn) else None
+        r = notify(client, good, "DID_RENEW", txn(otxn, environment=env, expiresDate=later))
+        check(f"{env} renewal notification extends the plan",
+              r.status_code == 200 and rows(otxn) and rows(otxn)[0][1] > old_end, f"{r.status_code} {r.text} {rows(otxn)}")
+        r = notify(client, good, ending, txn(otxn, environment=env))
+        check(f"{env} {ending} notification removes the plan",
+              r.status_code == 200 and not rows(otxn), f"{r.status_code} {r.text} {rows(otxn)}")
+
+    otxn = new_txn_id()
+    assert sync(client, uid, cookies, good.jws(txn(otxn, environment=env))).status_code == 200
+    past = int((datetime.now(timezone.utc) - timedelta(days=1)).timestamp() * 1000)
+    r = sync(client, uid, cookies, good.jws(txn(otxn, environment=env, expiresDate=past)))
+    check(f"{env} expired transaction on sync removes the plan",
+          r.status_code == 200 and r.json() == {"status": "expired"} and not rows(otxn), f"{r.status_code} {r.text}")
+    client.delete(f"/user/{uid}", cookies=cookies)
+
+
+def test_routes_bundle(client, good):
+    print("\n=== routes: bundle id, data-less and failed-inner notifications ===")
+    uid, cookies = signup(client)
+    for label, bundle in (("wrong bundle", "com.other.app"), ("missing bundle", None)):
+        otxn = new_txn_id()
+        r = sync(client, uid, cookies, good.jws(txn(otxn, bundleId=bundle)))
+        check(f"sync, {label}: 400 and no row", r.status_code == 400 and not rows(otxn), f"{r.status_code} {r.text}")
+
+    otxn = new_txn_id()
+    assert sync(client, uid, cookies, good.jws(txn(otxn))).status_code == 200
+    before = rows(otxn)
+
+    def unchanged(label, r, status):
+        check(f"{label}: {status}, unchanged", r.status_code == status and rows(otxn) == before,
+              f"{r.status_code} {r.text} {rows(otxn)}")
+
+    for label, bundle in (("wrong", "com.other.app"), ("missing", None)):
+        data = {"signedTransactionInfo": good.jws(txn(otxn))}
+        if bundle:
+            data["bundleId"] = bundle
+        unchanged(f"notification data bundle {label}", notify(client, good, "REFUND", data=data), 400)
+        unchanged(f"notification transaction bundle {label}",
+                  notify(client, good, "REFUND", txn(otxn, bundleId=bundle)), 400)
+    unchanged("notification data not an object", notify(client, good, "REFUND", data="nonsense"), 400)
+    unchanged("unreadable inner transaction", notify(client, good, "REFUND", inner="a.b.c"), 400)
+    unchanged("inner transaction from another root",
+              notify(client, good, "REFUND", inner=Chain().jws(txn(otxn))), 400)
+    unchanged("summary notification without data", notify(client, good, "RENEWAL_EXTENSION", data=None), 200)
+    unchanged("TEST notification without a transaction", notify(client, good, "TEST"), 200)
+    r = client.post("/subscriptions/apple/notifications", json={})
+    unchanged("empty notification body", r, 400)
+
+    del os.environ["APPLE_BUNDLE_ID"]
     try:
-        apple_service.decode_jws(no_chain_jws)
-        check("missing x5c chain rejected", False, "did not raise")
-    except ValueError as e:
-        check("missing x5c chain rejected", "x5c" in str(e).lower(), str(e))
+        check("is_own_bundle refuses everything while APPLE_BUNDLE_ID is unset",
+              not apple_service.is_own_bundle(BUNDLE) and not apple_service.is_own_bundle("")
+              and not apple_service.is_own_bundle(None))
+        other = new_txn_id()
+        r = sync(client, uid, cookies, good.jws(txn(other)))
+        check("sync with APPLE_BUNDLE_ID unset: 400 and no row", r.status_code == 400 and not rows(other),
+              f"{r.status_code} {r.text}")
+        unchanged("notification with APPLE_BUNDLE_ID unset", notify(client, good, "REFUND", txn(otxn)), 400)
+    finally:
+        os.environ["APPLE_BUNDLE_ID"] = BUNDLE
+    client.delete(f"/user/{uid}", cookies=cookies)
 
-    # ── Route-level: forged JWS must never grant a plan or touch a real one ──
-    print("\n=== 6. POST /subscriptions/apple/sync rejects a forged JWS (400), grants no plan ===")
-    with TestClient(main_module.app) as client:
-        uname = f"applejws_{uuid.uuid4().hex[:8]}"
-        r = client.post("/signup", json={
-            "username": uname, "email": f"{uname}@example.com",
-            "plain_pass": "TestPass123!", "terms_accepted": True,
-        })
-        check("test user signup succeeds", r.status_code == 201, str(r.status_code))
-        uid = r.json().get("user_id")
-        token = r.cookies.get("session")
-        cookies = {"session": token}
 
-        forged_sync_jws = _build_jws(leaf_key, [leaf_cert], real_payload)
-        rs = client.post("/subscriptions/apple/sync", json={"user_id": uid, "jws": forged_sync_jws}, cookies=cookies)
-        check("forged apple/sync JWS is rejected with 400", rs.status_code == 400, str(rs.status_code) + " " + rs.text)
+def main():
+    good = Chain()
 
-        rp = client.get(f"/subscriptions/user/{uid}", cookies=cookies)
-        # No plan should have been created from the forged transaction —
-        # either a 404 (no plan) or a plan whose provider isn't apple/txn isn't ours.
-        if rp.status_code == 200:
-            body = rp.json()
-            check("no plan was created from the forged transaction",
-                  body.get("apple_original_transaction_id") != real_payload["originalTransactionId"], str(body))
-        else:
-            check("no plan was created from the forged transaction", rp.status_code in (404, 200), str(rp.status_code))
+    print("=== the real pinned Apple root refuses a self-made chain ===")
+    ok, why = refused(good.jws(txn("1")))
+    check("chain from an unpinned root: refused", ok, why)
 
-        print("\n=== 7. POST /subscriptions/apple/notifications rejects a forged signedPayload (400) ===")
-        outer_note_payload = {
-            "notificationType": "DID_RENEW",
-            "data": {"signedTransactionInfo": forged_sync_jws},
-        }
-        forged_notification_jws = _build_jws(leaf_key, [leaf_cert], outer_note_payload)
-        rn = client.post("/subscriptions/apple/notifications", json={"signedPayload": forged_notification_jws})
-        check("forged apple/notifications payload is rejected with 400",
-              rn.status_code == 400, str(rn.status_code) + " " + rn.text)
-
-        client.delete(f"/user/{uid}", cookies=cookies)
+    real_root = apple_service._APPLE_ROOT_CA_G3
+    apple_service._APPLE_ROOT_CA_G3 = good.root
+    try:
+        test_decode(good)
+        with TestClient(main_module.app) as client:
+            test_routes_forged(client, good)
+            for env in ("Production", "Sandbox"):
+                test_routes_legitimate(client, good, env)
+            test_routes_bundle(client, good)
+    finally:
+        apple_service._APPLE_ROOT_CA_G3 = real_root
 
     print(f"\n{'='*60}")
     if FAILED:
@@ -241,9 +373,8 @@ def main():
             print(f"  X {label} -- {detail}")
         print("STATUS: FAIL")
         raise SystemExit(1)
-    else:
-        print(f"RESULT: {len(PASSED)} passed, 0 failed")
-        print("STATUS: ALL PASS")
+    print(f"RESULT: {len(PASSED)} passed, 0 failed")
+    print("STATUS: ALL PASS")
 
 
 if __name__ == "__main__":

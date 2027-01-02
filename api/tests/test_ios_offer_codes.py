@@ -1172,7 +1172,7 @@ def test_reward_crediting(client):
     check("no promo_redemptions row at issue time", redeems == 0)
 
     def payload(txn, **over):
-        p = {"environment": "Production", "originalTransactionId": f"otx_{uid[:8]}", "transactionId": txn,
+        p = {"bundleId": "com.fellowscript.app", "environment": "Production", "originalTransactionId": f"otx_{uid[:8]}", "transactionId": txn,
              "productId": INDIVIDUAL, "expiresDate": 4102444800000, "offerType": 3, "offerIdentifier": REF}
         p.update(over)
         return p
@@ -1236,14 +1236,14 @@ def test_reward_crediting(client):
     notx = f"otx_note_{uuid.uuid4().hex[:8]}"
     give_sub(nid, "apple", "individual", otxn=notx)
     ntxn = f"t_{uuid.uuid4().hex[:8]}"
-    ntxn_payload = {"environment": "Production", "originalTransactionId": notx, "transactionId": ntxn,
+    ntxn_payload = {"bundleId": "com.fellowscript.app", "environment": "Production", "originalTransactionId": notx, "transactionId": ntxn,
                     "productId": INDIVIDUAL, "expiresDate": 4102444800000, "offerType": 3,
                     "offerIdentifier": REF}
     saved_decode = ow.apple_service.decode_jws
 
     def dec(jws):
         if jws == "outer":
-            return {"notificationType": "OFFER_REDEEMED", "data": {"signedTransactionInfo": "inner"}}
+            return {"notificationType": "OFFER_REDEEMED", "data": {"bundleId": "com.fellowscript.app", "signedTransactionInfo": "inner"}}
         return ntxn_payload
     ow.apple_service.decode_jws = dec
     try:
@@ -1305,7 +1305,7 @@ def test_hook_failure_semantics(client):
     otx = f"otx_{uuid.uuid4().hex[:8]}"
     saved_decode = ow.apple_service.decode_jws
     ow.apple_service.decode_jws = lambda jws: {
-        "environment": "Production", "originalTransactionId": otx, "transactionId": "tboom",
+        "bundleId": "com.fellowscript.app", "environment": "Production", "originalTransactionId": otx, "transactionId": "tboom",
         "productId": INDIVIDUAL, "expiresDate": 4102444800000, "offerType": 3, "offerIdentifier": REF}
     try:
         rs = client.post("/subscriptions/apple/sync", json={"user_id": uid, "jws": "x"}, headers=hdr(tok))
@@ -1318,7 +1318,7 @@ def test_hook_failure_semantics(client):
     # next sync completes it
     saved_decode = ow.apple_service.decode_jws
     ow.apple_service.decode_jws = lambda jws: {
-        "environment": "Production", "originalTransactionId": otx, "transactionId": "tboom",
+        "bundleId": "com.fellowscript.app", "environment": "Production", "originalTransactionId": otx, "transactionId": "tboom",
         "productId": INDIVIDUAL, "expiresDate": 4102444800000, "offerType": 3, "offerIdentifier": REF}
     try:
         client.post("/subscriptions/apple/sync", json={"user_id": uid, "jws": "x"}, headers=hdr(tok))

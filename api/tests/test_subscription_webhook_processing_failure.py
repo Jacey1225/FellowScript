@@ -196,9 +196,9 @@ def test_apple_expired_not_silently_dropped():
 
     def fake_decode_jws(jws):
         if jws == "ENVELOPE":
-            return {"notificationType": "EXPIRED", "data": {"signedTransactionInfo": "TXNINFO"}}
+            return {"notificationType": "EXPIRED", "data": {"bundleId": "com.fellowscript.app", "signedTransactionInfo": "TXNINFO"}}
         if jws == "TXNINFO":
-            return {"originalTransactionId": otxn}
+            return {"bundleId": "com.fellowscript.app", "originalTransactionId": otxn}
         raise ValueError("unexpected JWS in test")
 
     orig_decode_jws = apple_service.decode_jws
@@ -228,9 +228,9 @@ def test_happy_path_regression():
 
     def fake_decode_jws(jws):
         if jws == "ENVELOPE":
-            return {"notificationType": "DID_RENEW", "data": {"signedTransactionInfo": "TXNINFO"}}
+            return {"notificationType": "DID_RENEW", "data": {"bundleId": "com.fellowscript.app", "signedTransactionInfo": "TXNINFO"}}
         if jws == "TXNINFO":
-            return {"originalTransactionId": otxn, "expiresDate": None}
+            return {"bundleId": "com.fellowscript.app", "originalTransactionId": otxn, "expiresDate": None}
         raise ValueError("unexpected JWS in test")
 
     orig_decode_jws = apple_service.decode_jws

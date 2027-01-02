@@ -370,6 +370,9 @@ async def apple_sync(req: AppleSyncRequest, current_user: str = Depends(get_curr
         payload = apple_service.decode_jws(req.jws)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid transaction")
+    if not apple_service.is_own_bundle(payload.get("bundleId")):
+        logger.warning("Rejected Apple sync for user %s: transaction is not for this app", req.user_id)
+        raise HTTPException(status_code=400, detail="Invalid transaction")
 
     # StoreKit reports EVERY active entitlement on the device (Transaction.
     # currentEntitlements) on each launch, including fabricated ones from
@@ -428,6 +431,11 @@ async def apple_notifications(request: Request) -> dict:
 
     Register this URL in App Store Connect. The signed payload is decoded and the
     matching plan updated by original transaction id.
+
+    Payloads without ``data`` (summary and similar shapes) are acknowledged and
+    change nothing. A ``data`` for another app, or a signed transaction inside
+    it that fails verification, is a logged 400 rather than an acknowledgement,
+    so a genuine event is redelivered instead of silently dropped.
     """
     try:
         body   = await request.json()
@@ -436,13 +444,22 @@ async def apple_notifications(request: Request) -> dict:
         raise HTTPException(status_code=400, detail="Invalid notification")
 
     ntype = note.get("notificationType")
-    data  = note.get("data") or {}
-    txn   = {}
+    data  = note.get("data")
+    if not data:
+        return {"received": True}
+    if not isinstance(data, dict) or not apple_service.is_own_bundle(data.get("bundleId")):
+        logger.warning("Rejected Apple notification %r: not for this app", ntype)
+        raise HTTPException(status_code=400, detail="Invalid notification")
+    txn = {}
     if data.get("signedTransactionInfo"):
         try:
             txn = apple_service.decode_jws(data["signedTransactionInfo"])
         except Exception:
-            txn = {}
+            logger.warning("Rejected Apple notification %r: transaction failed verification", ntype)
+            raise HTTPException(status_code=400, detail="Invalid notification")
+        if not apple_service.is_own_bundle(txn.get("bundleId")):
+            logger.warning("Rejected Apple notification %r: transaction is not for this app", ntype)
+            raise HTTPException(status_code=400, detail="Invalid notification")
     otxn = str(txn.get("originalTransactionId") or "")
     if not otxn:
         return {"received": True}
