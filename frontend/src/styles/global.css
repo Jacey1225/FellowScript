@@ -1771,6 +1771,19 @@ body {
   user-select: none;
 }
 
+/* Live notes and autosave (task 20270101-collab-note-editing) */
+.note-status { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; font-size: 0.72rem; color: rgba(242,242,242,0.55); white-space: nowrap; }
+.note-banner { padding: 0.5rem 0.85rem; font-size: 0.74rem; line-height: 1.5; color: rgba(242,242,242,0.7); background: rgba(255,198,26,0.08); border-bottom: 1px solid rgba(255,255,255,0.09); }
+.note-banner-btn { background: none; border: none; color: var(--gold); cursor: pointer; font: inherit; text-decoration: underline; padding: 0.2rem 0.4rem; }
+.note-recovery { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.5rem 0.6rem; padding: 0.7rem; border-radius: 14px; font-size: 0.76rem; color: var(--parchment); background: rgba(255,198,26,0.08); border: 1px solid rgba(255,198,26,0.3); flex-shrink: 0; }
+.note-recovery-text { max-height: 9em; overflow-y: auto; white-space: pre-wrap; word-break: break-word; user-select: text; color: rgba(242,242,242,0.7); }
+.note-access-lost { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; flex: 1; padding: 2rem 1rem; text-align: center; overflow-y: auto; color: rgba(242,242,242,0.7); }
+.note-access-lost h3 { margin: 0; font-size: 0.9rem; color: var(--parchment); }
+.note-sync-marker { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 0.4rem; font-size: 0.62rem; font-weight: 400; color: var(--gold); }
+.note-draft-row.ant-card { display: flex; align-items: center; margin: 0.4rem 0.6rem 0; padding: 0.5rem 0.65rem; border-radius: 14px; flex-shrink: 0; }
+.note-draft-open { flex: 1; min-width: 0; text-align: left; background: none; border: none; cursor: pointer; color: var(--parchment); font: inherit; font-size: 0.82rem; padding: 0; }
+.note-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* Verse bar */
 .note-editor-verse-bar {
   display: flex;

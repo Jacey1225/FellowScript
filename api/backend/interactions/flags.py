@@ -16,7 +16,10 @@ Reader rules:
 
 Registry: ``register()`` declares a flag's attributes. ``no_canary`` flags
 accept only off/on; ``exposed_in_capabilities`` flags appear in
-``GET /app/capabilities`` ``features``. Later tasks add a flag with one
+``GET /app/capabilities`` ``features``. ``testflight_only`` flags are off
+unless the caller passes ``testflight=True``, meaning the SESSION proved a
+TestFlight install (backend/interactions/testflight.py); a caller with no
+session context gets off. Later tasks add a flag with one
 ``register()`` call (the DDL seed list is only a convenience, the writer
 upserts).
 
@@ -63,13 +66,16 @@ class FlagSpec:
     name: str
     no_canary: bool = False
     exposed_in_capabilities: bool = True
+    testflight_only: bool = False
 
 
 _REGISTRY: dict[str, FlagSpec] = {}
 
 
-def register(name: str, *, no_canary: bool = False, exposed_in_capabilities: bool = True) -> FlagSpec:
-    spec = FlagSpec(name=name, no_canary=no_canary, exposed_in_capabilities=exposed_in_capabilities)
+def register(name: str, *, no_canary: bool = False, exposed_in_capabilities: bool = True,
+             testflight_only: bool = False) -> FlagSpec:
+    spec = FlagSpec(name=name, no_canary=no_canary, exposed_in_capabilities=exposed_in_capabilities,
+                    testflight_only=testflight_only)
     _REGISTRY[name] = spec
     invalidate()
     return spec
@@ -199,6 +205,13 @@ register("ask_ai_evidence_gate", exposed_in_capabilities=False)
 register("friend_highlights")
 register("highlight_passages")
 
+# Live group-note editing (task 20270101-collab-note-editing): gates the note WebSocket, CRDT storage
+# and the live rules on PUT /notes. Exposed in capabilities. Ships OFF; never flipped by the pipeline.
+register("live_notes", testflight_only=True)
+# Autosave in the note editors (same task): a client capability only; off means today's Save
+# button. Independent of live_notes. Ships OFF; never flipped by the pipeline.
+register("note_autosave", testflight_only=True)
+
 
 def _load_snapshot() -> dict[str, tuple[str, frozenset[str]]]:
     db = DBManager()
@@ -240,10 +253,12 @@ def get_snapshot() -> dict[str, tuple[str, frozenset[str]]]:
     return snap
 
 
-def _evaluate(snap, name: str, user_id: str | None) -> bool:
+def _evaluate(snap, name: str, user_id: str | None, testflight: bool = False) -> bool:
     spec = _REGISTRY.get(name)
     row = snap.get(name)
     if spec is None or row is None:
+        return False
+    if spec.testflight_only and testflight is not True:
         return False
     state, canary = row
     if state == "on":
@@ -255,15 +270,26 @@ def _evaluate(snap, name: str, user_id: str | None) -> bool:
     return False
 
 
-def is_enabled(name: str, user_id: str | None = None) -> bool:
-    return _evaluate(get_snapshot(), name, user_id)
+def is_enabled(name: str, user_id: str | None = None, *, testflight: bool = False) -> bool:
+    return _evaluate(get_snapshot(), name, user_id, testflight)
 
 
-def evaluate_all(user_id: str | None = None, *, exposed_only: bool = False) -> dict[str, bool]:
+def is_active(name: str) -> bool:
+    """True when the flag is on for anyone (``on``, or canary with a non-empty list)."""
+    spec = _REGISTRY.get(name)
+    row = get_snapshot().get(name)
+    if spec is None or row is None:
+        return False
+    state, canary = row
+    return state == "on" or (state == "canary" and not spec.no_canary and bool(canary))
+
+
+def evaluate_all(user_id: str | None = None, *, exposed_only: bool = False,
+                 testflight: bool = False) -> dict[str, bool]:
     """One snapshot read, every registered flag evaluated for ``user_id``."""
     snap = get_snapshot()
     return {
-        name: _evaluate(snap, name, user_id)
+        name: _evaluate(snap, name, user_id, testflight)
         for name, spec in _REGISTRY.items()
         if spec.exposed_in_capabilities or not exposed_only
     }

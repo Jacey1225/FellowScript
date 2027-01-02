@@ -29,6 +29,8 @@ WRITE_FLAG = "content_encryption_write"
 F_NOTE_TITLE = "notes.title"
 F_NOTE_TEXT = "notes.text"
 F_NOTE_THEME = "notes.theme"
+F_NOTE_CRDT_SNAPSHOT = "note_crdt.snapshot"
+F_NOTE_CRDT_UPDATE = "note_crdt_updates.payload"
 F_MESSAGE_TEXT = "messages.text"
 F_THREAD_MESSAGE_TEXT = "thread_messages.text"
 F_THREAD_ROOT_PREVIEW = "threads.root_preview"
@@ -43,6 +45,7 @@ ALL_FIELDS = (
     F_NOTE_TITLE, F_NOTE_TEXT, F_NOTE_THEME, F_MESSAGE_TEXT, F_THREAD_MESSAGE_TEXT,
     F_THREAD_ROOT_PREVIEW, F_AGENT_CONTENT, F_REPORT_SNIPPET, F_REPORT_DETAIL,
     F_THREAD_TITLE, F_AGENT_CHAT_TITLE, F_AGENT_CHAT_SUMMARY,
+    F_NOTE_CRDT_SNAPSHOT, F_NOTE_CRDT_UPDATE,
 )
 
 # table -> {column: field}. The id column is always ``_id``. This registry is the
@@ -50,6 +53,8 @@ ALL_FIELDS = (
 # script (docs/architecture/backend.md has the written IN/OUT scope table).
 TABLE_COLUMNS: dict[str, dict[str, str]] = {
     "notes": {"title": F_NOTE_TITLE, "text": F_NOTE_TEXT, "theme": F_NOTE_THEME},
+    "note_crdt": {"snapshot": F_NOTE_CRDT_SNAPSHOT},
+    "note_crdt_updates": {"payload": F_NOTE_CRDT_UPDATE},
     "messages": {"text": F_MESSAGE_TEXT},
     "thread_messages": {"text": F_THREAD_MESSAGE_TEXT},
     "threads": {"root_preview": F_THREAD_ROOT_PREVIEW, "title": F_THREAD_TITLE},

@@ -183,6 +183,16 @@ TASK_ADDED_DDL = (
     "highlight_sharing",
     "friend_highlights",
     "highlight_passages",
+    # Task 20270101-collab-note-editing: the four note_crdt* tables and their index.
+    "note_crdt",
+    # Same task: notes.revision/client_key/unannounced_at and their index.
+    "ADD COLUMN IF NOT EXISTS revision",
+    "ADD COLUMN IF NOT EXISTS client_key",
+    "ADD COLUMN IF NOT EXISTS unannounced_at",
+    "idx_notes_client_key",
+    # Task 20270102-collab-testflight-gate: verified sessions and the conflict-copy mark.
+    "session_testflight",
+    "ADD COLUMN IF NOT EXISTS conflict_copy",
 )
 
 

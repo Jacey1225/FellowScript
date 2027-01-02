@@ -549,6 +549,7 @@ Writes encrypt only while the feature flag `content_encryption_write` (off/on on
 | Table.column | Decision | Reason |
 |---|---|---|
 | notes.title, notes.text | IN | the content |
+| note_crdt.snapshot, note_crdt_updates.payload | IN | live-note CRDT state holds the same content as notes.text (collab-notes-protocol.md section 8) |
 | notes.theme | IN | LLM-derived free text about the note (never read back) |
 | messages.text | IN | the content (group and DM) |
 | messages.attachment_meta | OUT | provider id/url and file name metadata, no authored text; stays queryable |
@@ -605,3 +606,14 @@ No code path logs or raises content: `ContentDecryptError` carries field, row id
 ### iOS and web
 
 No API request or response schema changed (no edit under `api/schemas/` or any route signature; routes still return plaintext content), so neither client needs a change; the Swift code under `FellowScript/FellowScript/` and `frontend/` were not touched. Search results keep the same fields and order; the only visible change is that `%` / `_` in a search are literal.
+
+## TestFlight-only features (task 20270102-collab-testflight-gate)
+
+Flags registered `testflight_only` (`live_notes`, `note_autosave`) are on only for a session that
+proved a TestFlight install: `POST /app/testflight` (`routes/app_capabilities.py`) verifies the
+StoreKit 2 AppTransaction JWS (`backend/interactions/testflight_proof.py`) and stores the result by
+session token hash (`session_testflight`, `backend/interactions/testflight.py`). `flags.is_enabled`
+and `evaluate_all` answer off unless the caller passes `testflight=True`, so a new call site without
+session context fails closed. Optional setting `TESTFLIGHT_BUILDS` (no boot check; empty means
+nobody). Rules for saves from other clients, conflict copies and limits:
+`collab-notes-protocol.md` sections 8, 10 and 11.

@@ -50,6 +50,8 @@ protocol DataServiceProtocol {
     func logout() async throws
     /// Task 20261002-shared-foundation: GET /app/capabilities. Throws on any failure.
     func fetchCapabilities() async throws -> FSCapabilities
+    /// Task 20270102-collab-testflight-gate: proves a TestFlight install for this session.
+    func sendTestFlightProof() async
     // Task 20261010-reaction-highlight-push: GET/PUT /notification/{id}/push-preferences.
     func fetchFriendHighlightPush(userId: String) async throws -> Bool
     func setFriendHighlightPush(userId: String, enabled: Bool) async throws
@@ -447,6 +449,7 @@ extension DataServiceProtocol {
 // Task 20261002-shared-foundation: default so existing conformers keep
 // compiling; throws (callers map to FSCapabilities.allOff), never invents "on".
 extension DataServiceProtocol {
+    func sendTestFlightProof() async {}
     func fetchCapabilities() async throws -> FSCapabilities {
         throw AppError.networkError("Capabilities unavailable.")
     }

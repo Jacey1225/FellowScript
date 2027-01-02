@@ -244,7 +244,7 @@ def main():
                   and notes[n_on]["title"] == "Secret title" and notes[n_on]["text"] == "Secret body about Jericho"
                   and notes[n_esc]["title"] == "enc:v1:user typed this" and notes[n_esc]["text"] == "enc:p:and this",
                   r.text[:300])
-        shape_keys = {"user", "title", "text", "public", "group_id", "is_reply", "timestamp", "created_at", "verses", "replies"}
+        shape_keys = {"user", "title", "text", "public", "group_id", "is_reply", "timestamp", "created_at", "revision", "verses", "replies"}
         r = client.get(f"/notes/{uid_a}", headers=H(tok_a))
         body = r.json()
         check("GET /notes response shape unchanged (top-level keys + per-note keys, ciphertext and plaintext rows alike)",
@@ -371,7 +371,7 @@ def main():
         check("replies and other users' notes are excluded (SQL scope intact)", reply not in res and other_user_note not in res)
         check("ordering is newest first (created_at DESC)", list(res) == [ids[5], ids[1], ids[0]], str(list(res)))
         check("search result carries plaintext and the unchanged per-note shape",
-              res[ids[0]]["title"] == "Alpha Psalm" and set(res[ids[0]]) == {"user", "title", "text", "public", "group_id", "is_reply", "timestamp", "created_at", "verses", "replies"},
+              res[ids[0]]["title"] == "Alpha Psalm" and set(res[ids[0]]) == {"user", "title", "text", "public", "group_id", "is_reply", "timestamp", "created_at", "revision", "verses", "replies"},
               str(res[ids[0]]))
         check("no enc: markers in the search response", "enc:v1:" not in r.text)
         r = client.get(f"/notes/{uid_s}/search", params={"q": "100%"}, headers=H(tok_s))

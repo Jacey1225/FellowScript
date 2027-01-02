@@ -29,6 +29,7 @@ import Seo from '../components/Seo.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { isDesktopApp } from '../lib/desktopScope.js';
 import { webSafeReaderPath } from '../lib/pendingPurchase.js';
+import { clearAllNoteData } from '../lib/noteStore.js';
 import { API } from '../config.js';
 import { useDeclineFriendRequest } from '../hooks/useDeclineFriendRequest.js';
 import { handleBlockedResponse, showUpgradePrompt } from '../lib/upgradePrompt.js';
@@ -809,7 +810,7 @@ export default function Account() {
     setDeleteLoading(true);
     try {
       const res = await fetch(`${API}/user/${user.user_id}`, { method: 'DELETE' });
-      if (res.ok || res.status === 204) { signOut(); navigate('/signin'); }
+      if (res.ok || res.status === 204) { signOut(); clearAllNoteData(user.user_id); navigate('/signin'); }
       else { setDeleteMsg({ type: 'error', text: 'Delete failed. Please try again.' }); }
     } catch {
       setDeleteMsg({ type: 'error', text: 'Could not reach the server.' });
@@ -1540,7 +1541,7 @@ export default function Account() {
           </Button>
           <DeleteAccountDialog open={deleteOpen} username={profileData?.username || user?.username} userId={user?.user_id}
             onClose={() => setDeleteOpen(false)} onError={(text) => setDeleteMsg({ type: 'error', text })}
-            onDeleted={() => { setDeleteOpen(false); signOut(); navigate('/signin'); }} />
+            onDeleted={() => { setDeleteOpen(false); signOut(); clearAllNoteData(user?.user_id); navigate('/signin'); }} />
         </Card>
       </Content>
       {undo.snackbar}

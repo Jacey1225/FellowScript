@@ -18,6 +18,74 @@ extension NotesListView {
     // results. Clearing search (NotesViewModel.isSearchActive false again)
     // falls straight back through to the untouched original list path below.
     var notesTab: some View {
+        VStack(spacing: 0) {
+            newDraftRows
+            notesTabContent
+        }
+    }
+
+    /// Notes that were never created on the server, for this segment.
+    private var newDrafts: [NoteDraft] {
+        guard draftsVersion >= 0, !vm.isSearchActive else { return [] }
+        let userId = appState.currentUser?.user_id ?? ""
+        return NoteDraftStore.shared.drafts(userId: userId)
+            .filter { ($0.noteId == nil || orphaned($0)) && $0.unsent && $0.groupId == (vm.currentGroupId ?? "")
+                && !NoteDraftStore.shared.openKeys.contains($0.key) }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    /// A new group note whose text never reached the server and whose empty
+    /// server copy is not listed, with live editing off: still shown as a draft.
+    private func orphaned(_ draft: NoteDraft) -> Bool {
+        guard let id = draft.noteId, !draft.groupId.isEmpty, !vm.isLoading else { return false }
+        return !appState.capabilities.isEnabled("live_notes") && vm.notes[id] == nil
+    }
+
+    @ViewBuilder private var newDraftRows: some View {
+        ForEach(newDrafts, id: \.key) { draft in
+            HStack(spacing: Theme.spacingSM) {
+                Button { openDraft(draft) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(draft.content.title.isEmpty ? "Untitled" : draft.content.title)
+                            .font(.system(size: Theme.fontSM, weight: .bold))
+                            .foregroundColor(Theme.parchment)
+                            .lineLimit(1)
+                        Label(draft.refusal == nil ? "Draft · Not synced" : "Draft · Not saved",
+                              systemImage: draft.refusal == nil ? "wifi.slash" : "exclamationmark.octagon")
+                            .font(.system(size: Theme.fontXS))
+                            .foregroundColor(draft.refusal == nil ? Theme.gold : Theme.error)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button { draftToDiscard = draft } label: {
+                    Image(systemName: "trash").foregroundColor(Theme.textGoldMuted).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Discard draft")
+            }
+            .padding(12)
+            .noteCardSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .padding(.horizontal, embedded ? 12 : 20)
+            .padding(.top, Theme.spacingSM)
+        }
+    }
+
+    private func openDraft(_ draft: NoteDraft) {
+        editingNote = nil; editingId = nil; editingGroupId = draft.groupId
+        inlineDraft = nil; inlineIsReply = false
+        var content = NoteDraftContent(title: draft.content.title, bodyHTML: draft.content.html,
+                                       verses: draft.content.verses.map { NoteDraftVerse(book: $0.book, chapter: $0.chapter, verse: $0.verse) },
+                                       isPublic: draft.isPublic)
+        // An orphaned draft saves as a new note.
+        var target = draft
+        target.noteId = nil
+        content.syncDraft = target
+        restoredDraft = content
+        showEditor = true
+    }
+
+    private var notesTabContent: some View {
         Group {
             if vm.isSearchActive {
                 if vm.searchResults.isEmpty {
@@ -122,6 +190,7 @@ extension NotesListView {
 
     @ViewBuilder
     func noteListRow(id: String, note: FSNote, items: [(String, FSNote)], enablePagination: Bool) -> some View {
+                // `draftsVersion` re-reads the markers when a draft changes.
                 NoteRow(note: note, card: embedded,
                         onSend: embedded && canSendInChat(note) ? { sendInChat(note) } : nil,
                         onEdit: embedded && canEdit(note) ? {
@@ -130,7 +199,8 @@ extension NotesListView {
                         onDelete: embedded && canDelete(note) ? {
                             let uid = appState.currentUser?.user_id ?? ""
                             Task { await vm.deleteNote(id: id, userId: uid, isOwnNote: true) }
-                        } : nil)
+                        } : nil,
+                        marker: draftsVersion >= 0 ? NoteDraftStore.shared.marker(noteId: id, userId: appState.currentUser?.user_id ?? "") : nil)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: embedded ? 12 : 20, bottom: 6, trailing: embedded ? 12 : 20))

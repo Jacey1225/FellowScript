@@ -1,0 +1,33 @@
+"""Server limits and timings for live note editing (protocol section 7).
+Plain module constants: tests shorten the timings by assigning to them."""
+
+PROTOCOL_VERSION = 1
+
+MAX_UPDATE_BYTES = 512 * 1024
+MAX_FRAME_BYTES = 1024 * 1024
+MAX_STATE_BYTES = 3 * 1024 * 1024   # welcome frame stays under the iOS 4 MB limit
+MESSAGES_PER_SECOND = 20.0
+MESSAGE_BURST = 40
+MAX_OVER_RATE = 100                 # refused messages in a row before closing 4429
+MAX_CONNECTIONS_PER_USER_NOTE = 5
+MAX_CONNECTIONS_PER_USER = 25
+MAX_QUEUED_FRAMES = 500
+MAX_QUEUED_BYTES = 8 * 1024 * 1024
+
+HELLO_TIMEOUT_SECONDS = 10.0
+PING_SECONDS = 25.0
+SILENCE_TIMEOUT_SECONDS = 60.0
+SEND_TIMEOUT_SECONDS = 10.0
+SWEEP_SECONDS = 0.5
+ACCESS_RECHECK_SECONDS = 3.0
+
+MATERIALIZE_IDLE_SECONDS = 2.0
+MATERIALIZE_MAX_SECONDS = 5.0
+PENDING_WORD_SETTLE_SECONDS = 10.0
+
+COMPACT_UPDATES = 200
+COMPACT_BYTES = 1024 * 1024
+
+ACTIVITY_WINDOW_SECONDS = 15 * 60
+
+PRESENCE_HOLD_SECONDS = 8.0         # a departure is not announced for this long

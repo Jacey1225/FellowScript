@@ -391,6 +391,7 @@ struct AccountView: View {
                     // confirmed success; surface an alert otherwise.
                     do {
                         try await appState.service.deleteUser(userId: uid)
+                        NoteDraftStore.shared.removeAll(userId: uid)
                         await MainActor.run { appState.signOut() }
                     } catch {
                         await MainActor.run {

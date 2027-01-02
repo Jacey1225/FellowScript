@@ -33,6 +33,74 @@ private var kBaseAttrs: [NSAttributedString.Key: Any] {
     [.font: kBodyFont, .foregroundColor: kTextColor]
 }
 
+// ── Live-note styles (task 20270101-collab-note-editing) ─────────────────────
+
+enum NoteTextStyling {
+    static func attributes(for style: NoteStyle) -> [NSAttributedString.Key: Any] {
+        var attributes = kBaseAttrs
+        if style.b && style.i { attributes[.font] = kBoldItalic }
+        else if style.b { attributes[.font] = kBoldFont }
+        else if style.i { attributes[.font] = kItalicFont }
+        if let hex = style.c, let color = color(hex: hex) { attributes[.foregroundColor] = color }
+        if style.u { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if style.s { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+        if style.h { attributes[.backgroundColor] = kHighlight }
+        return attributes
+    }
+
+    static func style(of attributes: [NSAttributedString.Key: Any]) -> NoteStyle {
+        var style = NoteStyle()
+        let traits = (attributes[.font] as? UIFont ?? kBodyFont).fontDescriptor.symbolicTraits
+        style.b = traits.contains(.traitBold)
+        style.i = traits.contains(.traitItalic)
+        style.u = (attributes[.underlineStyle] as? Int ?? 0) != 0
+        style.s = (attributes[.strikethroughStyle] as? Int ?? 0) != 0
+        var alpha: CGFloat = 0
+        (attributes[.backgroundColor] as? UIColor ?? kClearColor).getRed(nil, green: nil, blue: nil, alpha: &alpha)
+        style.h = alpha > 0.05
+        if let color = attributes[.foregroundColor] as? UIColor {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 1
+            color.getRed(&r, green: &g, blue: &b, alpha: &a)
+            if !(abs(r - 244/255) < 0.06 && abs(g - 228/255) < 0.06 && abs(b - 193/255) < 0.06) {
+                let byte = { (v: CGFloat) in Int((min(max(v, 0), 1) * 255).rounded()) }
+                style.c = String(format: "#%02x%02x%02x", byte(r), byte(g), byte(b))
+                if byte(a) < 255 { style.c! += String(format: "%02x", byte(a)) }
+            }
+        }
+        return style
+    }
+
+    static func color(hex: String) -> UIColor? {
+        let digits = hex.dropFirst()
+        guard hex.hasPrefix("#"), digits.count == 6 || digits.count == 8, let value = UInt64(digits, radix: 16) else { return nil }
+        let full = digits.count == 6 ? (value << 8) | 0xFF : value
+        return UIColor(red: CGFloat((full >> 24) & 0xFF) / 255, green: CGFloat((full >> 16) & 0xFF) / 255,
+                       blue: CGFloat((full >> 8) & 0xFF) / 255, alpha: CGFloat(full & 0xFF) / 255)
+    }
+
+    /// Line separators become the protocol's "\n"; every replacement keeps the length.
+    static func runs(of text: NSAttributedString) -> [NoteTextRun] {
+        var runs: [NoteTextRun] = []
+        text.enumerateAttributes(in: NSRange(location: 0, length: text.length), options: []) { attributes, range, _ in
+            let piece = (text.string as NSString).substring(with: range)
+                .replacingOccurrences(of: "\r", with: "\n", options: .literal)
+                .replacingOccurrences(of: "\u{2028}", with: "\n", options: .literal)
+                .replacingOccurrences(of: "\u{2029}", with: "\n", options: .literal)
+                .replacingOccurrences(of: "\u{FFFC}", with: " ", options: .literal)
+            let style = style(of: attributes)
+            if runs.last?.style == style { runs[runs.count - 1].text += piece }
+            else { runs.append(NoteTextRun(text: piece, style: style)) }
+        }
+        return runs
+    }
+
+    static func attributed(_ runs: [NoteTextRun]) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        for run in runs { out.append(NSAttributedString(string: run.text, attributes: attributes(for: run.style))) }
+        return out
+    }
+}
+
 // ── Plain-text bodies ────────────────────────────────────────────────────────
 
 /// Scheduled devotion notes are stored as plain text with real newlines (no
@@ -56,10 +124,13 @@ func htmlToAttributedString(_ rawHTML: String) -> NSAttributedString {
 
     // Inject a <style> block so the parsed HTML starts with theme-appropriate
     // base appearance before we overlay our own attributes below.
+    // The family must be the system one the editor types in. The only bundled
+    // Lora face is SemiBold, which reads back as bold: naming it saved plain
+    // text as <b> and lost the difference between bold, italic and plain.
     let styled = """
     <html><head><meta charset="UTF-8">
     <style>
-      body { font-family: "Lora", Georgia, serif; font-size: \(Int(kBodySize))px;
+      body { font-family: -apple-system; font-size: \(Int(kBodySize))px;
              color: rgba(244,228,193,0.78); background: transparent;
              line-height: 1.85; }
       b, strong { font-weight: bold; } 
@@ -171,6 +242,10 @@ final class RichTextEditorController: ObservableObject {
     @Published var hasCustomColor: Bool = false
 
     weak var textView: UITextView?
+    /// A change the user made (typing or a format button). Never fired by loading.
+    var onUserEdit: (() -> Void)?
+    /// Set for live notes, so undo only ever touches this user's own edits.
+    var liveUndo: UndoManager?
 
     // ── Format actions ────────────────────────────────────────────────────────
 
@@ -369,6 +444,7 @@ final class RichTextEditorController: ObservableObject {
 
         htmlOutput = currentHTML()
         refreshFormatState()
+        if sel.length > 0 { onUserEdit?() }
     }
 }
 
@@ -379,13 +455,16 @@ struct RichTextEditorView: UIViewRepresentable {
     let controller:  RichTextEditorController
     var initialHTML: String = ""   // pre-load existing note content during makeUIView
     var placeholder: String = "Start writing…"
+    var isEditable: Bool = true
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> UITextView {
         print("[RTE] makeUIView — initialHTML.count=\(initialHTML.count)")
-        let tv = UITextView()
+        let tv = NoteTextView()
+        tv.controller         = controller
         tv.delegate           = context.coordinator
+        tv.isEditable         = isEditable
         tv.backgroundColor    = .clear
         tv.textColor          = kTextColor
         tv.tintColor          = kGold
@@ -430,6 +509,7 @@ struct RichTextEditorView: UIViewRepresentable {
         if controller.textView !== tv {
             controller.textView = tv
         }
+        if tv.isEditable != isEditable { tv.isEditable = isEditable }
         if context.coordinator.ignoreNextUpdate {
             context.coordinator.ignoreNextUpdate = false
             return
@@ -478,6 +558,7 @@ struct RichTextEditorView: UIViewRepresentable {
                 }
             }
             parent.controller.refreshFormatState()
+            parent.controller.onUserEdit?()
         }
 
         func textViewDidChangeSelection(_ tv: UITextView) {
@@ -485,6 +566,11 @@ struct RichTextEditorView: UIViewRepresentable {
             parent.controller.refreshFormatState()
         }
     }
+}
+
+final class NoteTextView: UITextView {
+    weak var controller: RichTextEditorController?
+    override var undoManager: UndoManager? { controller?.liveUndo ?? super.undoManager }
 }
 
 // ── Read-only HTML renderer ────────────────────────────────────────────────────

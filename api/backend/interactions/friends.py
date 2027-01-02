@@ -550,6 +550,8 @@ class FriendsManager(DBManager):
             "LEFT JOIN LATERAL ("
             "  SELECT _id, title, text, timestamp FROM notes "
             "  WHERE user_id = uf.friend_id AND is_reply = FALSE "
+            "    AND unannounced_at IS NULL "  # a new note still being typed
+            "    AND NOT conflict_copy "
             "    AND group_id IS NOT NULL "
             "    AND EXISTS ("
             "      SELECT 1 FROM groups g "
@@ -569,7 +571,8 @@ class FriendsManager(DBManager):
             # lets the card tell "their latest note is private to the viewer" from "shared".
             "LEFT JOIN LATERAL ("
             "  SELECT timestamp FROM notes "
-            "  WHERE user_id = uf.friend_id AND is_reply = FALSE "
+            "  WHERE user_id = uf.friend_id AND is_reply = FALSE AND unannounced_at IS NULL "
+            "  AND NOT conflict_copy "
             "  ORDER BY timestamp DESC LIMIT 1"
             ") pn ON TRUE "
             "WHERE uf.user_id = %s "

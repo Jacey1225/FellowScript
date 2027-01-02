@@ -85,6 +85,11 @@ struct NotesListView: View {
     @State var handoffDraft: VerseNoteDraft? = nil
     /// Draft restored after a rotation re-mount (see NoteDraftStash).
     @State var restoredDraft: NoteDraftContent? = nil
+    /// Bumped when drafts on the device change, so rows and markers re-read them.
+    @State var draftsVersion = 0
+    @State var draftToDiscard: NoteDraft? = nil
+    @State var showRecoveries = false
+    @State private var offeredRecoveries: Set<String> = []
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -285,13 +290,38 @@ struct NotesListView: View {
                 note:      editingNote,
                 noteId:    editingId,
                 groupId:   editingGroupId,
-                isReadOnly: false
-            ) { saved in
-                let uid = appState.currentUser?.user_id ?? ""
-                let ok = await vm.saveNote(saved, editingId: editingId, userId: uid, authorUsername: appState.currentUser?.username ?? "")
-                if ok { return nil }
-                return vm.failedSaveMessage()
+                isReadOnly: false,
+                onSave: { saved in
+                    let uid = appState.currentUser?.user_id ?? ""
+                    let ok = await vm.saveNote(saved, editingId: editingId, userId: uid, authorUsername: appState.currentUser?.username ?? "")
+                    if ok { return nil }
+                    return vm.failedSaveMessage()
+                },
+                restoredDraft: restoredDraft
+            )
+        }
+        .onChange(of: showEditor) { _, open in
+            if !open && !embedded { restoredDraft = nil }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NoteSyncEvent.name)) { note in
+            guard let event = NoteSyncEvent.from(note) else { return }
+            vm.apply(event, userId: appState.currentUser?.user_id ?? "", username: appState.currentUser?.username ?? "")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NoteDraftStore.changed)) { _ in
+            draftsVersion += 1
+            offerRecoveries()
+        }
+        .onAppear { offerRecoveries() }
+        .sheet(isPresented: $showRecoveries) {
+            NoteRecoverySheet(userId: appState.currentUser?.user_id ?? "")
+        }
+        .confirmationDialog("Discard this draft?", isPresented: Binding(
+            get: { draftToDiscard != nil }, set: { if !$0 { draftToDiscard = nil } }
+        ), titleVisibility: .visible, presenting: draftToDiscard) { draft in
+            Button("Discard", role: .destructive) {
+                NoteDraftStore.shared.removeDraft(draft.key, userId: appState.currentUser?.user_id ?? "")
             }
+            Button("Keep", role: .cancel) {}
         }
         // "Subscribe" on the upgrade prompt: close any note sheets so the Account tab shows.
         .onReceive(NotificationCenter.default.publisher(for: .fsOpenSubscriptionPlans)) { _ in
@@ -326,5 +356,15 @@ struct NotesListView: View {
         } message: {
             Text(vm.saveError ?? "")
         }
+    }
+
+    /// Unsent text from a note the user can no longer open, shown once here.
+    private func offerRecoveries() {
+        guard shownTab == .notes, !showEditor else { return }
+        let ids = Set(NoteDraftStore.shared.recoveries(userId: appState.currentUser?.user_id ?? "")
+            .filter { vm.notes[$0.noteId] == nil && !vm.isLoading }.map(\.id))
+        guard !ids.subtracting(offeredRecoveries).isEmpty else { return }
+        offeredRecoveries.formUnion(ids)
+        showRecoveries = true
     }
 }

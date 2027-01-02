@@ -64,6 +64,8 @@ struct NoteRow: View {
     var onSend: (() -> Void)? = nil
     var onEdit: (() -> Void)? = nil
     var onDelete: (() -> Void)? = nil
+    /// "Not synced" / "Not saved" for a note with unsent text on this device.
+    var marker: String? = nil
 
     // Author chip shows only for group-segment notes with a successfully
     // captured author username — never for Personal notes (always the
@@ -82,7 +84,14 @@ struct NoteRow: View {
     private var showsEditableIndicator: Bool { !note.group_id.isEmpty && note.public }
 
     var body: some View {
-        if card { cardBody } else { phoneBody }
+        if let marker {
+            VStack(alignment: .leading, spacing: 4) {
+                if card { cardBody } else { phoneBody }
+                Label(marker, systemImage: marker == "Not saved" ? "exclamationmark.octagon" : "wifi.slash")
+                    .font(.system(size: Theme.fontXS))
+                    .foregroundColor(marker == "Not saved" ? Theme.error : Theme.gold)
+            }
+        } else if card { cardBody } else { phoneBody }
     }
 
     private var cardBody: some View {

@@ -1,8 +1,9 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { message } from 'antd';
 import { API } from '../config.js';
 import { blockedFromBody, showUpgradePrompt } from '../lib/upgradePrompt.js';
 import { verseRefLabel, unwrapNotesEnvelope } from '../utils.js';
+import { subscribeNoteEvents } from '../lib/noteStore.js';
 
 // Shows a friendly upgrade prompt when the backend rejects a create with 403
 // (free-tier limit reached). Returns true if it handled a limit response.
@@ -339,6 +340,29 @@ export function useNotes({ user, curBook, curChapter, vsValue }) {
     }
     return [];
   }, [user, currentGroupId]);
+
+  // Autosave and live editing write outside saveNote; keep the lists in step.
+  useEffect(() => {
+    let timer;
+    const off = subscribeNoteEvents(({ type, noteId, groupId, note }) => {
+      if (type === 'group-changed' || groupId) {
+        if (groupId !== currentGroupId) return;
+        // The server's stored copy trails the live document by a few seconds.
+        clearTimeout(timer);
+        loadGroupNotes(groupId);
+        timer = setTimeout(() => loadGroupNotes(groupId), 3000);
+        return;
+      }
+      setAllNotes(prev => {
+        const next = { ...prev };
+        if (type === 'deleted') delete next[noteId];
+        else next[noteId] = { ...prev[noteId], ...note };
+        notesCache.current[''] = next;
+        return next;
+      });
+    });
+    return () => { off(); clearTimeout(timer); };
+  }, [currentGroupId, loadGroupNotes]);
 
   // ── Filter / sort ─────────────────────────────────────────────────────────
 

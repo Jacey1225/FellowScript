@@ -249,6 +249,12 @@ struct FellowScriptApp: App {
         return TourPromptCoordinator(store: TourPromptStore(defaults: defaults, arguments: args))
     }
 
+    private func startNoteSync() {
+        NoteSyncCenter.shared.start(userId: appState.currentUser?.user_id ?? "",
+                                    autosave: appState.capabilities.isEnabled("note_autosave"),
+                                    liveNotes: appState.capabilities.isEnabled("live_notes"))
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -257,6 +263,13 @@ struct FellowScriptApp: App {
                 .environmentObject(tourPrompt)
                 .environment(\.fsCapabilities, appState.capabilities)
                 .preferredColorScheme(.dark)
+                // Autosave drafts left on the device are sent for their own user only.
+                .onAppear { startNoteSync() }
+                .onChange(of: appState.currentUser?.user_id) { _, _ in startNoteSync() }
+                .onChange(of: appState.capabilities) { _, _ in startNoteSync() }
+                .onReceive(NotificationCenter.default.publisher(for: NoteSyncEnvironment.gateRechecked)) { _ in
+                    appState.refreshCapabilities(force: true)
+                }
                 .onReceive(NotificationCenter.default.publisher(for: .apnsTokenReceived)) { note in
                     if let token = note.object as? String {
                         appState.registerDeviceToken(token)
@@ -332,6 +345,7 @@ struct FellowScriptApp: App {
         // foreground isn't observably wasteful either.
         .onChange(of: scenePhase) { phase in
             if phase == .active {
+                startNoteSync()
                 appState.requestPushNotifications()
                 // Task 20261105-push-prompt-sheet: re-derive the prompt state
                 // from the live authorization status (never cached).

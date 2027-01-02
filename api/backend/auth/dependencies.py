@@ -1,7 +1,7 @@
 import logging
 
 from fastapi import Request, Response, HTTPException, WebSocket
-from backend.auth.sessions import SessionManager, SESSION_TTL_SECONDS
+from backend.auth.sessions import SessionManager, SESSION_TTL_SECONDS, _hash_token
 from db import DBManager
 
 SESSION_COOKIE = "session"
@@ -51,6 +51,13 @@ def get_current_user(request: Request, response: Response = None) -> str:
     if max_age is not None:
         set_session_cookie(response, token, max_age)
     return user_id
+
+
+def get_session_hash(request: Request) -> str | None:
+    """The caller's session key, for per-session state. NOT authentication: use
+    it only next to ``get_current_user``/``require_match``, which validate it."""
+    token = request.cookies.get(SESSION_COOKIE)
+    return _hash_token(token) if token else None
 
 
 def require_match(field_name: str = "user_id"):

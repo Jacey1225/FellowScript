@@ -20,6 +20,8 @@ struct NoteDraftContent: Equatable {
     var bodyHTML: String
     var verses: [NoteDraftVerse]
     var isPublic: Bool
+    /// Set for autosaved and live notes: reopen the same note, revision and client key.
+    var syncDraft: NoteDraft? = nil
 }
 
 /// Draft content plus the NotesListView context needed to reopen the editor.

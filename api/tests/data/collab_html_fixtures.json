@@ -1,0 +1,15 @@
+{
+  "comment": "HTML <-> live-note body runs. 'runs' is what the server reads from 'html'; 'canonical' is what it writes back. Reading 'canonical' gives 'runs' again. Shared by server and client tests.",
+  "cases": [
+    {"name": "empty", "html": "", "runs": [], "canonical": ""},
+    {"name": "plain text with newlines", "html": "one\ntwo\r\n\r\nthree", "runs": [["one\ntwo\n\nthree", {}]], "canonical": "one<br>two<br><br>three"},
+    {"name": "entities and astral", "html": "a &lt; b &amp; c 😀 👨‍👩‍👧", "runs": [["a < b & c 😀 👨‍👩‍👧", {}]], "canonical": "a &lt; b &amp; c 😀 👨‍👩‍👧"},
+    {"name": "ios serializer", "html": "<b><em>Hi</em></b> <u>there</u><br><mark>lit</mark>", "runs": [["Hi", {"b": true, "i": true}], [" ", {}], ["there", {"u": true}], ["\n", {}], ["lit", {"h": true}]], "canonical": "<b><em>Hi</em></b> <u>there</u><br><mark>lit</mark>"},
+    {"name": "ios colour", "html": "<span style=\"color:rgba(255,0,0,0.78)\">r</span>", "runs": [["r", {"c": "#ff0000c7"}]], "canonical": "<span style=\"color:rgba(255,0,0,0.780)\">r</span>"},
+    {"name": "web font and rgb colour", "html": "<font color=\"#F87171\">a</font><span style=\"color: rgb(1, 2, 3);\">b</span>", "runs": [["a", {"c": "#f87171"}], ["b", {"c": "#010203"}]], "canonical": "<span style=\"color:#f87171\">a</span><span style=\"color:#010203\">b</span>"},
+    {"name": "web div lines", "html": "a<div>b</div><div><br></div><div>c<br></div>", "runs": [["a\nb\n\nc", {}]], "canonical": "a<br>b<br><br>c"},
+    {"name": "paragraphs and aliases", "html": "<p><strong>x</strong></p><p><i>y</i> <del>z</del></p>", "runs": [["x", {"b": true}], ["\n", {}], ["y", {"i": true}], [" ", {}], ["z", {"s": true}]], "canonical": "<b>x</b><br><em>y</em> <s>z</s>"},
+    {"name": "trailing break", "html": "x<br>", "runs": [["x\n", {}]], "canonical": "x<br>"},
+    {"name": "unsafe markup dropped", "html": "<script>alert(1)</script><a href=\"javascript:x\" onclick=\"y\">link</a><img src=x onerror=z><span style=\"color:url(x)\">ok</span>", "runs": [["linkok", {}]], "canonical": "linkok"}
+  ]
+}

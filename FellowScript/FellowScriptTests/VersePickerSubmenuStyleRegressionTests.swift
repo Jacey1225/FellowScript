@@ -150,9 +150,11 @@ final class VersePickerSubmenuStyleRegressionTests: XCTestCase {
         let overlay = String(wiring[overlayRange.lowerBound...])
         XCTAssertTrue(overlay.contains("let ref = VerseRef(book: book, chapter: chapter, verse: verse)"),
                       "onSelect must construct the same VerseRef as before")
-        XCTAssertTrue(overlay.contains("if !verseList.contains(where: { $0.book == book && $0.chapter == chapter && $0.verse == verse }) {"),
+        XCTAssertTrue(overlay.contains("addVerse(ref)"),
+                      "onSelect must add through addVerse, which dedupes and handles live notes")
+        XCTAssertTrue(overlay.contains("guard !verseList.contains(where: { $0.label == v.label }) else { return }"),
                       "onSelect must preserve the existing dedupe check before appending")
-        XCTAssertTrue(overlay.contains("verseList.append(ref)"),
+        XCTAssertTrue(overlay.contains("verseList.append(v)"),
                       "onSelect must append the deduped VerseRef to verseList, same storage as before")
         XCTAssertTrue(overlay.contains("closeVersePicker()"),
                       "onSelect must close the submenu after appending")

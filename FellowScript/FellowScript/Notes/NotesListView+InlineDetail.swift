@@ -38,6 +38,7 @@ extension NotesListView {
     func detailView(for note: FSNote, inline: Bool) -> NoteDetailView {
         NoteDetailView(
             note:     note,
+            liveEnabled: appState.capabilities.isEnabled("live_notes"),
             userId:   appState.currentUser?.user_id ?? "",
             username: appState.currentUser?.username ?? "",
             service:  vm.service,

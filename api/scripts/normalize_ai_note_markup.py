@@ -36,6 +36,8 @@ _MARKER_RE = re.compile(r"\*\*|__|`|\]\(|(?m:^[ \t]{0,3}#{1,6}[ \t])|(?<![\w*])\
 _FIELD = content_store.F_NOTE_TEXT
 _SELECT = (
     "SELECT _id, text FROM notes WHERE summary_dedupe_key IS NOT NULL "
+    # Live notes: notes.text is a copy of the CRDT document and must not be edited here.
+    "AND NOT EXISTS (SELECT 1 FROM note_crdt c WHERE c._id = notes._id) "
     "AND (%s::uuid IS NULL OR _id > %s::uuid) ORDER BY _id LIMIT %s"
 )
 
@@ -49,7 +51,8 @@ def _rewrite(db, note_id, stored_old, new_plain, apply) -> str:
     if not apply:
         return "changed"
     db.cur.execute(
-        "UPDATE notes SET text = %s WHERE _id = %s AND text = %s",
+        "UPDATE notes SET text = %s, revision = revision + 1 WHERE _id = %s AND text = %s "
+        "AND NOT EXISTS (SELECT 1 FROM note_crdt c WHERE c._id = notes._id)",
         (content_store.seal(note_id, _FIELD, new_plain), note_id, stored_old),
     )
     ok = db.cur.rowcount == 1
@@ -118,7 +121,8 @@ def run_rollback(db, path, *, apply) -> dict:
                 continue
             if apply:
                 db.cur.execute(
-                    "UPDATE notes SET text = %s WHERE _id = %s AND text = %s",
+                    "UPDATE notes SET text = %s, revision = revision + 1 WHERE _id = %s AND text = %s "
+                    "AND NOT EXISTS (SELECT 1 FROM note_crdt c WHERE c._id = notes._id)",
                     (content_store.seal(rec["id"], _FIELD, rec["old"]), rec["id"], row[0]),
                 )
                 db.conn.commit()

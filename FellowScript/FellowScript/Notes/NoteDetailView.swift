@@ -9,6 +9,11 @@ import SwiftUI
 // ── Note detail sheet ─────────────────────────────────────────────────────────
 struct NoteDetailView: View {
     let note:   FSNote
+    /// `live_notes` is on: a group note on this page follows edits as they happen.
+    var liveEnabled: Bool               = false
+    @StateObject private var reader = LiveNoteReader()
+    /// The note as it is now (autosaved or live), else the copy it was opened with.
+    private var shown: FSNote { reader.note ?? note }
 
     // ── Reply data-layer wiring (task 20260828-note-reply-continuation-ios) ──
     // Defaulted (not required) so every existing call site/test that only
@@ -60,12 +65,12 @@ struct NoteDetailView: View {
     // AccountView's `@ObservedObject var store = StoreKitManager.shared`
     // singleton-consumption pattern). One shared instance across this screen
     // and BibleReaderView is what makes starting playback on one screen stop
-    // the other's in-flight speech (architecture step 2). `note.id` (not a
+    // the other's in-flight speech (architecture step 2). `shown.id` (not a
     // fixed constant like BibleReaderView's) so two different notes opened
     // in sequence are correctly treated as different dictation sources —
     // though in practice only one NoteDetailView is ever visible at a time.
     @ObservedObject private var speechController = SpeechController.shared
-    private var dictationSource: String { "note-\(note.id)" }
+    private var dictationSource: String { "note-\(shown.id)" }
     private var isSpeakingNote: Bool { speechController.isSpeaking(for: dictationSource) }
     // Not `private` (unlike NoteEditorView's analogous @State vars) so
     // FellowScriptTests can assert on it directly after simulating an Edit
@@ -101,28 +106,30 @@ struct NoteDetailView: View {
     // open question, reading aloud is available to any viewer regardless of
     // edit permission.
     internal func toggleDictation() {
-        speechController.toggle(note.textForSpeech, source: dictationSource)
+        speechController.toggle(shown.textForSpeech, source: dictationSource)
     }
 
     // Gates the toolbar Edit pill (task 20260829-notes-edit-author-gate,
     // extended by 20260903-notes-public-repurpose step 5): this view
     // previously showed Edit unconditionally, despite already having both
-    // `note.username` (the author, used by NoteRow's showsAuthorChip) and
+    // `shown.username` (the author, used by NoteRow's showsAuthorChip) and
     // `username` (the viewer, passed in from the call site) available to
     // compare. A group note is editable by its author, OR by any group
     // member (mirroring the server's update_note non-owner branch) when the
     // note's own `public` flag grants group-edit permission; a personal note
     // (no group_id) needs no check — always self-authored already.
-    // Deny-by-default: an empty/undecoded `note.username` or `username` for
+    // Deny-by-default: an empty/undecoded `shown.username` or `username` for
     // a group note hides Edit rather than assuming authorship, mirroring
     // NoteRow.showsAuthorChip's same fallback -- the public-flag branch below
     // is purely additive on top of that, never a way around it.
     internal var canEdit: Bool {
-        if readOnly { return false }
-        guard !note.group_id.isEmpty else { return true }
-        if note.public { return true }
-        guard !note.username.isEmpty, !username.isEmpty else { return false }
-        return note.username == username
+        if readOnly || reader.accessLost { return false }
+        // Live: the server's answer, once there is one.
+        if let session = reader.session, session.everSynced { return session.canEdit }
+        guard !shown.group_id.isEmpty else { return true }
+        if shown.public { return true }
+        guard !shown.username.isEmpty, !username.isEmpty else { return false }
+        return shown.username == username
     }
 
     // Task 20260905-profile-photo: mirrors NoteRow.showsAuthorChip's own
@@ -131,7 +138,7 @@ struct NoteDetailView: View {
     // it) or a note authored by the viewer themself shows no chip at all,
     // never a placeholder or a redundant "you" label.
     internal var showsParentAuthorChip: Bool {
-        !note.username.isEmpty && note.username != username
+        !shown.username.isEmpty && shown.username != username
     }
 
     // Per-reply Edit gate (task 20260904-reply-edit-button), corrected by the
@@ -159,7 +166,7 @@ struct NoteDetailView: View {
     // a personal-notes GET-replies route and NetworkService.fetchReplies
     // being able to call it -- NoteDetailView itself never invokes that
     // branch (isGroupNote guards both the fetch and the render below).
-    private var isGroupNote: Bool { !note.group_id.isEmpty }
+    private var isGroupNote: Bool { !shown.group_id.isEmpty }
     @State private var replies:            [FSNote] = []
     // True once a load attempt has actually completed (success or failure)
     // for a group note -- gates the whole section so it never flashes
@@ -193,7 +200,7 @@ struct NoteDetailView: View {
     private var currentPage: Int { min(max(pageID ?? 0, 0), pages.count - 1) }
 
     private func rebuildPages() {
-        pages = NotePaging.pages(html: note.text, title: note.title)
+        pages = NotePaging.pages(html: shown.text, title: shown.title)
         if (pageID ?? 0) >= pages.count { pageID = pages.count - 1 }
     }
 
@@ -239,8 +246,8 @@ struct NoteDetailView: View {
             rebuildPages()
             didAppear?(self)
         }
-        .onChange(of: note.text) { _, _ in rebuildPages() }
-        .onChange(of: note.id) { _, _ in
+        .onChange(of: shown.text) { _, _ in rebuildPages() }
+        .onChange(of: shown.id) { _, _ in
             pageID = 0
             rebuildPages()
         }
@@ -252,12 +259,29 @@ struct NoteDetailView: View {
         // needed separate reasoning).
         .onDisappear {
             speechController.stop()
+            reader.stop()
+        }
+        .onAppear {
+            reader.holds = { SpeechController.shared.isSpeaking(for: dictationSource) }
+            reader.start(note, userId: userId, live: liveEnabled && !readOnly)
+        }
+        .onChange(of: liveEnabled) { _, on in
+            if on { reader.start(note, userId: userId, live: !readOnly) } else { reader.turnOff() }
+        }
+        .onChange(of: isSpeakingNote) { _, speaking in if !speaking { reader.resume() } }
+        .overlay {
+            if reader.accessLost {
+                ZStack {
+                    Theme.bgPage.ignoresSafeArea()
+                    NoteAccessLostView(recovery: nil, userId: userId, onRemoved: {}, onClose: closeAction)
+                }
+            }
         }
         // Group notes only -- see isGroupNote. `.task(id:)` re-fires if the
         // sheet is ever re-hosted for a different note (item-presented
         // sheets already tear down/rebuild per note, but id: is a cheap,
         // correct guard either way) and is a no-op for a personal note.
-        .task(id: note.id) {
+        .task(id: shown.id) {
             await loadReplies()
         }
         #if DEBUG
@@ -285,6 +309,7 @@ struct NoteDetailView: View {
                 .suppressAutomaticGlassChrome()
                 // Read aloud lives in the bottom bar (`listenButton`).
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    liveFaces
                     if let onSendInChat, !readOnly {
                         Button(action: onSendInChat) {
                             NoteRoundIcon(symbol: "paperplane")
@@ -312,9 +337,9 @@ struct NoteDetailView: View {
             // so NoteEditorView always receives the correct content.
             .sheet(isPresented: $showEditor) {
                 NoteEditorView(
-                    note:       note,
-                    noteId:     note.id,
-                    groupId:    note.group_id,
+                    note:       shown,
+                    noteId:     shown.id,
+                    groupId:    shown.group_id,
                     isReadOnly: false
                 ) { saved in
                     let msg = await onSave(saved)
@@ -368,7 +393,7 @@ struct NoteDetailView: View {
                 NoteEditorView(
                     note:       reply,
                     noteId:     reply.id,
-                    groupId:    note.group_id,
+                    groupId:    shown.group_id,
                     isReadOnly: false
                 ) { saved in
                     do {
@@ -405,7 +430,7 @@ struct NoteDetailView: View {
 
                 // Page 1 already shows the title, so it is left out here; the
                 // empty text keeps the header from moving between pages.
-                Text(currentPage == 0 ? "" : (note.title.isEmpty ? "Untitled" : note.title))
+                Text(currentPage == 0 ? "" : (shown.title.isEmpty ? "Untitled" : shown.title))
                     .font(.inter(Theme.fontBody, weight: .semibold))
                     .foregroundColor(Theme.textPrimary)
                     .lineLimit(1)
@@ -413,6 +438,8 @@ struct NoteDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityHidden(currentPage == 0)
+
+                liveFaces
 
                 if let onSendInChat, !readOnly {
                     Button(action: onSendInChat) { NoteRoundIcon(symbol: "paperplane") }
@@ -444,6 +471,28 @@ struct NoteDetailView: View {
         }
     }
 
+    /// Who else is on this note (option A), in the top bar of both layouts.
+    @ViewBuilder private var liveFaces: some View {
+        if let session = reader.session, !reader.accessLost {
+            PresenceFaces(people: session.people, arrivedRef: session.arrivedRef,
+                          maxFaces: inline ? 3 : (canEdit ? 1 : 2))
+        }
+    }
+
+    /// "View only", with the connection state when it is not current.
+    @ViewBuilder private var liveViewLine: some View {
+        if let session = reader.session, !canEdit {
+            let text: String = {
+                switch session.status {
+                case .offline: return "View only · Offline, may be out of date"
+                case .reconnecting: return "Reconnecting…"
+                default: return "View only"
+                }
+            }()
+            NoteStatusLabel(info: NoteStatusInfo(text: text, icon: "eye"))
+        }
+    }
+
     /// Progress bar, pager and bottom bar, shared by the sheet and the inline
     /// (iPad panel) layouts.
     private var detailScroll: some View {
@@ -454,6 +503,9 @@ struct NoteDetailView: View {
                     .padding(.top, 8)
             }
             pager
+                .overlay(alignment: .topTrailing) {
+                    PresencePill(pill: reader.session?.pill).padding(.trailing, Theme.spacingMD)
+                }
             // Hidden while replying: the keyboard needs the room.
             if !showReplyComposer {
                 bottomBar
@@ -505,7 +557,7 @@ struct NoteDetailView: View {
                                 noteHeader
                             }
 
-                            let verseTag = NotePaging.verseTag(note.verses)
+                            let verseTag = NotePaging.verseTag(shown.verses)
                             if verseTag != nil || pages.count > 1 {
                                 NoteMetaRow(verseTag: verseTag, page: index + 1,
                                             pageCount: pages.count, wraps: index == 0)
@@ -654,7 +706,7 @@ struct NoteDetailView: View {
 
     private var noteHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(note.title.isEmpty ? "Untitled" : note.title)
+            Text(shown.title.isEmpty ? "Untitled" : shown.title)
                 .font(.custom("Geist-Bold", size: 24.5, relativeTo: .title))
                 .lineSpacing(titleLeading)
                 .foregroundColor(Theme.parchment)
@@ -666,8 +718,8 @@ struct NoteDetailView: View {
             // did not write; same "no chip for yourself" rule as NoteRow.
             if showsParentAuthorChip {
                 HStack(spacing: 8) {
-                    replyMonogram(note.username, photoURL: note.profile_photo_url)
-                    Text(note.username)
+                    replyMonogram(shown.username, photoURL: shown.profile_photo_url)
+                    Text(shown.username)
                         .font(.interScaled(Theme.fontSM, weight: .semibold))
                         .foregroundColor(Theme.textPrimary)
                 }
@@ -677,14 +729,16 @@ struct NoteDetailView: View {
                 readOnlyBanner
             }
 
-            if !note.formattedTimestamp.isEmpty {
-                Text(note.formattedTimestamp)
+            if !shown.formattedTimestamp.isEmpty {
+                Text(shown.formattedTimestamp)
                     .font(.interScaled(12.5, weight: .semibold, relativeTo: .caption))
                     .tracking(1)
                     .textCase(.uppercase)
                     .foregroundColor(Color(hex: "#D9CCAF"))
                     .frame(minHeight: 18)
             }
+
+            liveViewLine
         }
     }
 
@@ -757,7 +811,7 @@ struct NoteDetailView: View {
     private func loadReplies() async {
         guard isGroupNote, !userId.isEmpty else { repliesLoaded = false; return }
         let fetched = (try? await service.fetchReplies(
-            userId: userId, noteId: note.id, groupId: note.group_id)) ?? []
+            userId: userId, noteId: shown.id, groupId: shown.group_id)) ?? []
         replies = fetched
         repliesLoaded = true
     }
@@ -775,10 +829,10 @@ struct NoteDetailView: View {
         draft.user     = userId
         draft.username = username
         draft.text     = text
-        draft.group_id = note.group_id
+        draft.group_id = shown.group_id
         draft.is_reply = true
         do {
-            let id = try await service.postReply(draft, noteId: note.id)
+            let id = try await service.postReply(draft, noteId: shown.id)
             draft.id = id
             draft.timestamp = ISO8601DateFormatter().string(from: Date())
             replies.append(draft)

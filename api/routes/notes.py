@@ -1,4 +1,5 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, StrictBool
 from schemas.users import Note
 import psycopg2 as sql
@@ -6,12 +7,16 @@ from db import DBManager
 from backend.errors import SaveFailedError
 from backend.interactions.groups import GroupsManager
 from backend.subscription.limits import check_limit, check_note_chars
+from schemas.subscription import PAID_NOTE_CHAR_LIMIT
 from backend.interactions.activity import ActivityManager, NOTE_CREATED, NOTE_EDITED, NOTE_REPLIED, VERSE_HIGHLIGHTED
 from backend.interactions.bible_text import is_valid_reference, parse_highlight_key
 from backend.interactions import flags
+from backend.interactions import note_autosave
+from backend.interactions import testflight
+from backend.interactions.collab_notes import FLAG as LIVE_NOTES_FLAG, manager as live_notes
 from backend.interactions.highlight_passages import MAX_COLOR_LENGTH, delete_range, parse_range, write_passage
 from backend.interactions.highlight_visibility import get_share_setting, set_share_setting, shared_with_sql
-from backend.auth.dependencies import get_current_user, require_match
+from backend.auth.dependencies import get_current_user, get_session_hash, require_match
 from backend.moderation.content_filter import check_clean, ContentRejected, rejection_message
 from backend.interactions.attachments import generate_download_url
 from backend import content_store
@@ -20,9 +25,16 @@ from backend.interactions.note_search import scan_matches
 from backend.interactions.highlight_search import HighlightSearch
 from backend.interactions.verse_reactions import validate_emoji, NEUTRAL_COLOR
 from backend.interactions.reaction_highlight_push import notify_friend_highlight
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 import logging
+
+# A session with live editing must not replace a shared live note with a
+# whole-note PUT. Clients without it are never refused this way.
+UPDATE_APP_MESSAGE = (
+    "Update FellowScript to edit this shared note. Your changes weren't saved. "
+    "Copy them before closing."
+)
 
 notes_router = APIRouter(prefix="/notes")
 logger = logging.getLogger(__name__)
@@ -54,6 +66,27 @@ def _record_activity(user_id: str, activity_type: str) -> None:
         logger.error("Failed to record activity for %s: %s", user_id, e)
     finally:
         activity.close()
+
+
+async def _autosave_scan(user_id: str, note_dict: dict) -> tuple[bool, ContentRejected | None]:
+    """For an autosave write: apply its rate limit, then scan the content off the
+    event loop (a large note takes over a second). Returns ``(scanned, rejection)``;
+    the caller raises the rejection where its own check would be, after
+    authorization. Text larger than any plan allows is not scanned here, so that
+    nothing unauthorized or over the cap buys a scan: if it gets that far, the
+    caller's own check scans it."""
+    title, text = (v if isinstance(v, str) else "" for v in (note_dict.get("title"), note_dict.get("text")))
+    wait = note_autosave.retry_after(user_id, len(title) + len(text))
+    if wait is not None:
+        raise HTTPException(status_code=429, headers={"Retry-After": str(wait)},
+                            detail={"code": "rate", "message": "Saving too fast. Retrying shortly."})
+    if len(title) + len(text) > PAID_NOTE_CHAR_LIMIT:
+        return False, None
+    try:
+        await run_in_threadpool(check_clean, title=title, text=text)
+    except ContentRejected as e:
+        return True, e
+    return True, None
 
 
 def _can_view_note(note_data: dict, user_id: str) -> bool:
@@ -462,6 +495,36 @@ async def post_reply(note_id: str, reply: dict, current_user: str = Depends(get_
 
 @notes_router.post("/{user_id}", status_code=201)
 async def create_note(user_id: str, note_dict: dict, _: str = Depends(require_match("user_id"))) -> dict:
+    """Create a note. Optional body fields (released apps send neither):
+
+    - ``client_key`` (UUID): names one new note for this user. A retry returns
+      the note already made, ``{"id", "revision", "replayed": true}``, without
+      writing or using the weekly limit again. With a key the response also
+      carries ``revision``.
+    - ``announce_later`` (bool): no activity or friend notification until
+      ``POST /{user_id}/note/{note_id}/finalize``.
+    """
+    client_key = note_dict.get("client_key")
+    announce_later = note_dict.get("announce_later", False)
+    if client_key is not None:
+        try:
+            client_key = str(uuid.UUID(client_key))
+        except (ValueError, TypeError, AttributeError):
+            raise HTTPException(status_code=422, detail="client_key must be a UUID")
+    if not isinstance(announce_later, bool):
+        raise HTTPException(status_code=422, detail="announce_later must be a boolean")
+    # Before any read: the only await, so lookup and insert stay one step.
+    scanned, rejected = await _autosave_scan(user_id, note_dict) if client_key else (False, None)
+    if client_key:
+        db = DBManager()
+        try:
+            db.cur.execute("SELECT _id::text, revision FROM notes WHERE user_id = %s AND client_key = %s",
+                           (user_id, client_key))
+            made = db.cur.fetchone()
+        finally:
+            db.close()
+        if made:
+            return {"id": made[0], "revision": made[1], "replayed": True}
     gate = check_limit(user_id, "notes")
     if not gate["allowed"]:
         raise HTTPException(status_code=403, detail=gate)
@@ -486,10 +549,19 @@ async def create_note(user_id: str, note_dict: dict, _: str = Depends(require_ma
             finally:
                 gm.close()
         try:
-            check_clean(title=note.title, text=note.text)
+            if rejected:
+                raise rejected
+            if not scanned:
+                check_clean(title=note.title, text=note.text)
         except ContentRejected as e:
             raise HTTPException(status_code=422, detail=rejection_message(e))
+        extra = {}
+        if client_key:
+            extra["client_key"] = client_key
+        if announce_later:
+            extra["unannounced_at"] = datetime.now(timezone.utc)
         if not db.insertion("notes", {
+            **extra,
             "_id":        note_id,
             # Deliberately the require_match-verified path param, NOT
             # note.user: note_dict.setdefault("user", user_id) above only
@@ -541,10 +613,33 @@ async def create_note(user_id: str, note_dict: dict, _: str = Depends(require_ma
         # resetting the victim's midday/guilt dedup markers. See
         # .claude/pipeline/20260826-activity-based-notifications security
         # review (step 3).
-        _record_activity(user_id, NOTE_CREATED)
-        return {"id": note_id}
+        if not announce_later:
+            _record_activity(user_id, NOTE_CREATED)
+        # Released iOS decodes this as [String: String]: add a number only for a
+        # client that sent a key.
+        return {"id": note_id, "revision": 0} if client_key else {"id": note_id}
     finally:
         db.close()
+
+
+@notes_router.post("/{user_id}/note/{note_id}/finalize")
+async def finalize_note(user_id: str, note_id: str, _: str = Depends(require_match("user_id"))) -> dict:
+    """The creator is done with a note made with ``announce_later``: removed if
+    still empty, otherwise announced once. Send it after the last save (or live
+    update) is acknowledged. Safe to repeat.
+
+    Returns ``{"result": "deleted" | "announced" | "kept" | "gone"}``; ``gone``
+    covers both a missing note and one the caller does not own.
+    """
+    try:
+        note_id = str(uuid.UUID(note_id))
+    except ValueError:
+        return {"result": "gone"}
+    try:
+        return {"result": note_autosave.finalize(user_id, note_id)}
+    except Exception as e:
+        logger.error("DB_WRITE_FAILURE op=finalize table=notes error=%s", type(e).__name__)
+        raise SaveFailedError() from e
 
 
 @notes_router.get("/{user_id}")
@@ -586,7 +681,8 @@ async def get_notes(
             where += " AND (n.created_at, n._id) < (%s::timestamptz, %s::uuid)"
             params += [cursor_created_at, cursor_id]
         db.cur.execute(
-            "SELECT n._id, n.user_id, n.title, n.text, n.public, n.group_id, n.is_reply, n.timestamp, n.created_at "
+            "SELECT n._id, n.user_id, n.title, n.text, n.public, n.group_id, n.is_reply, n.timestamp, n.created_at, "
+            "n.revision "
             "FROM notes n "
             f"WHERE {where} "
             "ORDER BY n.created_at DESC, n._id DESC "
@@ -612,6 +708,7 @@ async def get_notes(
                 "is_reply":   row[6],
                 "timestamp":  str(row[7] or ""),
                 "created_at": str(row[8] or ""),
+                "revision":   row[9],
                 "verses":     verses,
                 "replies":    [],
             }
@@ -660,7 +757,8 @@ async def search_notes(
         # decrypts and filters (backend/interactions/note_search.py).
         rows, _truncated = scan_matches(
             db.cur,
-            "SELECT n._id, n.user_id, n.title, n.text, n.public, n.group_id, n.is_reply, n.timestamp, n.created_at "
+            "SELECT n._id, n.user_id, n.title, n.text, n.public, n.group_id, n.is_reply, n.timestamp, n.created_at, "
+            "n.revision "
             "FROM notes n",
             "n.user_id = %s AND n.is_reply = false AND n.group_id IS NULL",
             [user_id],
@@ -687,6 +785,7 @@ async def search_notes(
                 "is_reply":   row[6],
                 "timestamp":  str(row[7] or ""),
                 "created_at": str(row[8] or ""),
+                "revision":   row[9],
                 "verses":     verses,
                 "replies":    [],
             }
@@ -769,6 +868,7 @@ async def get_note(user_id: str, note_id: str, _: str = Depends(require_match("u
             "is_reply":   note_data.get("is_reply"),
             "timestamp":  str(note_data.get("timestamp") or ""),
             "created_at": str(note_data.get("created_at") or ""),
+            "revision":   note_data.get("revision"),
             "verses":     verses,
             "replies":    [],
         }
@@ -802,7 +902,8 @@ async def get_notes_count(user_id: str, _: str = Depends(require_match("user_id"
 
 
 @notes_router.put("/{user_id}")
-async def update_note(user_id: str, note_id: str, note_dict: dict, _: str = Depends(require_match("user_id"))) -> None:
+async def update_note(user_id: str, note_id: str, note_dict: dict, _: str = Depends(require_match("user_id")),
+                      session: str | None = Depends(get_session_hash)) -> dict | None:
     """Update an existing note.
 
     The owner may always edit their own note. A non-owner may edit an
@@ -818,7 +919,27 @@ async def update_note(user_id: str, note_id: str, note_dict: dict, _: str = Depe
     note, a reply has no legitimate owner-or-group-edit-permission exception
     at all, so the non-owner branch below is skipped entirely for replies
     and any non-author edit attempt is rejected outright.
+
+    Optional ``base_revision`` (the ``revision`` the editor loaded): if the note
+    has moved on, 409 ``{"code": "revision_conflict", "revision"}`` and nothing
+    is written; otherwise the response is ``{"revision": <new>}``. Without it
+    (released apps) the write and the ``null`` response are as before.
+
+    Live editing (flag ``live_notes``) is per session. A session without it saves
+    as before; on a note with live state its write is applied to the live
+    document, and unseen live edits are first kept as a conflict copy.
     """
+    base = note_dict.get("base_revision")
+    if base is not None and (not isinstance(base, int) or isinstance(base, bool)):
+        raise HTTPException(status_code=422, detail="base_revision must be an integer")
+    # Live rooms are keyed by the canonical id. Postgres also matches other
+    # spellings, which would write past an open room and be lost.
+    try:
+        note_id = str(uuid.UUID(note_id))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Note not found")
+    # Before any read: the only await, so compare and write stay one step.
+    scanned, rejected = await _autosave_scan(user_id, note_dict) if base is not None else (False, None)
     db = DBManager()
     try:
         existing = db.lookup("notes", {"_id": note_id})
@@ -868,6 +989,19 @@ async def update_note(user_id: str, note_id: str, note_dict: dict, _: str = Depe
                     raise HTTPException(status_code=403, detail="Not a member of this group")
             finally:
                 gm.close()
+        # Live group notes (flag live_notes, TestFlight sessions only). For
+        # those sessions only the owner may change the group-editing toggle.
+        live_session = flags.is_enabled(LIVE_NOTES_FLAG, user_id, testflight=testflight.is_verified(session))
+        if live_session and not is_owner:
+            note.public = bool(note_data.get("public"))
+        db.cur.execute("SELECT 1 FROM note_crdt WHERE _id = %s", (note_id,))
+        has_live_state = db.cur.fetchone() is not None
+        if (live_session and has_live_state and note_data.get("group_id")
+                and not note_data.get("is_reply") and note_data.get("public")):
+            raise HTTPException(status_code=422, detail=UPDATE_APP_MESSAGE)
+        db.conn.rollback()  # end the read; no row lock may be held by a live write below
+        if has_live_state:
+            note_autosave.sync_live_copy(note_id)  # before the row lock below
         # Per-note character cap. The acting EDITOR's plan applies (group
         # editors included); this only picks the plan for the cap and never
         # changes who may edit (authorization was decided above). Lock the row
@@ -875,16 +1009,51 @@ async def update_note(user_id: str, note_id: str, note_dict: dict, _: str = Depe
         # autosaves cannot both pass against a stale old_len; the lock is held
         # until db.update() commits (or the connection closes on rejection).
         # Stored text may be ciphertext, so the length is of the opened text.
-        db.cur.execute("SELECT text FROM notes WHERE _id = %s FOR UPDATE", (note_id,))
+        db.cur.execute("SELECT text, revision FROM notes WHERE _id = %s FOR UPDATE", (note_id,))
         locked = db.cur.fetchone()
+        revision = locked[1] if locked else 0
+        if base is not None and locked and base != revision:
+            raise HTTPException(status_code=409, detail={
+                "code": "revision_conflict", "message": "This note changed on another device.",
+                "revision": revision,
+            })
         old_len = len(content_store.open_(note_id, content_store.F_NOTE_TEXT, locked[0]) or "") if locked else 0
         chars_gate = check_note_chars(user_id, len(note.text or ""), old_len)
         if not chars_gate["allowed"]:
             raise HTTPException(status_code=403, detail=chars_gate)
         try:
-            check_clean(title=note.title, text=note.text)
+            if rejected:
+                raise rejected
+            if not scanned:
+                check_clean(title=note.title, text=note.text)
         except ContentRejected as e:
             raise HTTPException(status_code=422, detail=rejection_message(e))
+        unannounced = note_data.get("unannounced_at") is not None
+        if has_live_state:
+            # Never delete or bypass live state: apply as a CRDT diff so open
+            # rooms get it and the stored copy stays derived from the document.
+            db.conn.rollback()  # release the row lock: the live store writes on its own connection
+            verses = [(str(v[0]), str(v[1]), str(v[2])) for v in note.verses
+                      if isinstance(v, list) and len(v) >= 3]
+            try:
+                live_notes.legacy_write(
+                    note_id, note.text, note.title, verses,
+                    public=note.public, group_id=note.group_id or None,
+                    # A current base_revision means the writer has seen the live text.
+                    keep_copy=not live_session and base is None, live_client=live_session,
+                )
+            except Exception as e:
+                logger.error("DB_WRITE_FAILURE op=live_note_put table=note_crdt error=%s", type(e).__name__)
+                raise SaveFailedError() from e
+            if not unannounced:
+                _record_activity(user_id, NOTE_EDITED)
+            if base is None:
+                return None
+            db.cur.execute("SELECT revision FROM notes WHERE _id = %s", (note_id,))
+            return {"revision": db.cur.fetchone()[0]}
+        if unannounced:
+            # Still being written: the cleanup counts idle time from the last save.
+            db.cur.execute("UPDATE notes SET unannounced_at = NOW() WHERE _id = %s", (note_id,))
         # `existing` above already confirmed the note exists, so a False
         # return here is a real write failure, not an expected no-op.
         if not db.update(
@@ -895,6 +1064,7 @@ async def update_note(user_id: str, note_id: str, note_dict: dict, _: str = Depe
                 "public":    note.public,
                 "group_id":  note.group_id or None,
                 "timestamp": datetime.now(),   # bump so lists can sort by last-edited
+                "revision":  revision + 1,
             },
             {"_id": note_id},
         ):
@@ -923,7 +1093,9 @@ async def update_note(user_id: str, note_id: str, note_dict: dict, _: str = Depe
         # above (note.user_id was already re-validated against user_id
         # earlier in this handler, so this call can't be pointed at a
         # victim's activity row either).
-        _record_activity(user_id, NOTE_EDITED)
+        if not unannounced:
+            _record_activity(user_id, NOTE_EDITED)
+        return None if base is None else {"revision": revision + 1}
     finally:
         db.close()
 

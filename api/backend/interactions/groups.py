@@ -670,7 +670,7 @@ class GroupsManager(DBManager):
             params += [cursor_created_at, cursor_id]
         self.cur.execute(
             "SELECT _id, user_id, title, text, public, group_id, is_reply, "
-            "parent_note_id, timestamp, created_at FROM notes "
+            "parent_note_id, timestamp, created_at, revision FROM notes "
             f"WHERE {where} "
             "ORDER BY created_at DESC, _id DESC "
             "LIMIT %s",
@@ -749,11 +749,11 @@ class GroupsManager(DBManager):
         # non-reply, block filter), the app decrypts and filters
         # (backend/interactions/note_search.py).
         cols = ["_id", "user_id", "title", "text", "public", "group_id", "is_reply",
-                "parent_note_id", "timestamp", "created_at"]
+                "parent_note_id", "timestamp", "created_at", "revision"]
         rows, _truncated = scan_matches(
             self.cur,
             "SELECT _id, user_id, title, text, public, group_id, is_reply, "
-            "parent_note_id, timestamp, created_at FROM notes",
+            "parent_note_id, timestamp, created_at, revision FROM notes",
             "group_id = %s AND is_reply = false "
             "AND user_id NOT IN ("
             "SELECT blocked_id FROM blocked_users WHERE blocker_id = %s "
@@ -817,8 +817,9 @@ class GroupsManager(DBManager):
         """
         blocked = self._blocked_set()
         replies = self.lookup("notes", {"is_reply": True, "parent_note_id": note_id})
+        private = ("client_key", "unannounced_at")  # the author's bookkeeping
         return [
-            {**data, "id": str(rid)}
+            {**{k: v for k, v in data.items() if k not in private}, "id": str(rid)}
             for rid, data in replies.items()
             if str(data.get("user_id")) not in blocked
         ]

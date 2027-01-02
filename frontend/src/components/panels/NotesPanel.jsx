@@ -1,12 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Button, Select, Typography, Spin } from 'antd';
-import { PlusOutlined, FilterOutlined, LockOutlined } from '@ant-design/icons';
+import { PlusOutlined, FilterOutlined, LockOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useNotesPanel } from '../../context/ReaderPanelContexts.jsx';
 import NoteEditor from './notes/NoteEditor.jsx';
+import AutosaveNoteEditor from './notes/AutosaveNoteEditor.jsx';
+import LiveNoteEditor from './notes/LiveNoteEditor.jsx';
+import LiveNoteDetail from './notes/LiveNoteDetail.jsx';
+import { RecoveryCards, useStoreVersion } from './notes/NoteStates.jsx';
+import { useCapabilities } from '../../hooks/useCapabilities.js';
+import { resumePending } from '../../lib/noteAutosave.js';
+import { getRecord, listRecords, liveRecords, removeRecord } from '../../lib/noteStore.js';
+import { CAPABILITIES_OFF } from '../../lib/capabilities.js';
 import NoteCard from './notes/NoteCard.jsx';
 import NoteDetail from './notes/NoteDetail.jsx';
 import FilterPanel from './notes/FilterPanel.jsx';
-import { validVerses } from './notes/noteFormat.js';
+import { validVerses, stripHtml } from './notes/noteFormat.js';
 import { canShareNote } from '../../lib/sharedObjects.js';
 
 const { Title, Text } = Typography;
@@ -45,6 +53,34 @@ export default function NotesPanel() {
 
   const notes = notesData || {};
 
+  // Both capabilities default off; off means today's Save-button flow.
+  const caps = useCapabilities();
+  const liveOn = !!caps?.isEnabled?.('live_notes');
+  const autosaveOn = !!caps?.isEnabled?.('note_autosave');
+  const [draftKey, setDraftKey] = useState(null);
+  // Which editor the open note uses, decided once: a capability refresh or a
+  // list reload must never swap the editor out from under someone typing.
+  const opened = useRef(null);
+  const userId = user?.user_id || null;
+  useStoreVersion();
+
+  // Send whatever is still on this device: on open, on reconnect, on return.
+  useEffect(() => {
+    if (!userId || !(liveOn || autosaveOn)) return undefined;
+    const run = () => {
+      if (document.visibilityState !== 'hidden') resumePending(userId, { autosave: autosaveOn, live: liveOn });
+    };
+    run();
+    window.addEventListener('online', run);
+    document.addEventListener('visibilitychange', run);
+    return () => {
+      window.removeEventListener('online', run);
+      document.removeEventListener('visibilitychange', run);
+    };
+  }, [userId, liveOn, autosaveOn]);
+
+  const groupNoteById = (id) => Object.values(notes.group || {}).reduce((found, m) => found || m[id], null);
+
   const verseList = React.useMemo(() => {
     const list = [];
     if (currentGroupId) {
@@ -72,14 +108,14 @@ export default function NotesPanel() {
     });
   }, [notes, currentGroupId, user, filterActive]);
 
-  const openEditor = (id = null) => { loadNoteCharLimit?.(); setEditorNoteId(id); setEditorOpen(true); };
-  const closeEditor = () => { setEditorOpen(false); setEditorNoteId(null); };
+  const openEditor = (id = null) => { loadNoteCharLimit?.(); setEditorNoteId(id); setDraftKey(null); setEditorOpen(true); };
+  const openDraft = (key) => { loadNoteCharLimit?.(); setEditorNoteId(null); setDraftKey(key); setEditorOpen(true); };
+  const closeEditor = () => { opened.current = null; setEditorOpen(false); setEditorNoteId(null); setDraftKey(null); };
 
   const handleEditorSave = async (body, noteId) => await saveNote(body, noteId);
 
   const openDetail = async (id) => {
-    const note = notes.all?.[id]
-      || Object.values(notes.group || {}).reduce((f, m) => f || m[id], null);
+    const note = notes.all?.[id] || groupNoteById(id);
     if (!note) return;
     setDetailId(id);
     setDetailNote(note);
@@ -157,26 +193,84 @@ export default function NotesPanel() {
     );
   }
 
+  // The live socket answers the same for "no access" and "feature off".
+  const leaveLiveIfOff = async () => {
+    const next = await caps.refresh?.();
+    if (next && next !== CAPABILITIES_OFF && next.features.live_notes !== true && opened.current) {
+      opened.current.kind = 'legacy';
+      setDraftKey(null);
+    }
+  };
+
   if (editorOpen) {
-    const editorNote = editorNoteId ? (notes.all?.[editorNoteId] || null) : null;
+    if (!opened.current) {
+      // A group note is only in the group map, never in the personal list.
+      const found = editorNoteId
+        ? (notes.all?.[editorNoteId] || (currentGroupId ? groupNoteById(editorNoteId) : null))
+        : null;
+      const draft = draftKey ? getRecord('draft', userId, draftKey) : null;
+      const leftover = editorNoteId ? getRecord('draft', userId, editorNoteId) : null;
+      const groupId = draft ? draft.groupId : currentGroupId;
+      const live = liveOn && !!groupId && (!editorNoteId || !!found);
+      const autosave = !live && !groupId && (
+        autosaveOn ? (!editorNoteId || !!leftover || Number.isInteger(found?.revision)) : !!(draft || leftover)
+      );
+      opened.current = {
+        kind: live ? 'live' : autosave ? 'autosave' : 'legacy',
+        note: found, groupId,
+        draftKey: draftKey || (autosave && leftover ? editorNoteId : null),
+        manual: !autosaveOn,
+      };
+    }
+    const { kind, note: editorNote, groupId, draftKey: openKey, manual } = opened.current;
+    const Editor = kind === 'live' ? LiveNoteEditor : kind === 'autosave' ? AutosaveNoteEditor : NoteEditor;
+    const extra = kind === 'live' ? { draftKey: openKey, onLiveOff: leaveLiveIfOff }
+      : kind === 'autosave' ? { draftKey: openKey, manual }
+        : { onSave: handleEditorSave };
     return (
       <div className="notes-sidebar">
-        <NoteEditor
+        <Editor
+          key={editorNoteId || openKey || 'new'}
           note={editorNote}
           noteId={editorNoteId}
           user={user}
-          currentGroupId={currentGroupId}
+          currentGroupId={groupId}
           books={books || []}
           chapterCount={chapterCount || (() => 0)}
           verseCount={verseCount || (() => 0)}
           noteCharLimit={noteCharInfo?.limit ?? null}
           isSubscribed={noteCharInfo?.subscribed ?? null}
-          onSave={handleEditorSave}
           onBack={closeEditor}
+          {...extra}
         />
       </div>
     );
   }
+
+  // Notes that exist only on this device so far, and markers for unsent edits.
+  const drafts = userId
+    ? listRecords('draft', userId).filter(([, d]) => !d.noteId && (d.groupId || '') === (currentGroupId || ''))
+    : [];
+  const syncState = (id) => {
+    const d = userId && getRecord('draft', userId, id);
+    if (d) return d.refusal ? 'Not saved' : 'Not synced';
+    return userId && liveRecords(userId, id).length ? 'Not synced' : null;
+  };
+  const discardDraft = (key) => {
+    if (window.confirm('Discard this draft?')) removeRecord('draft', userId, key);
+  };
+  const draftRows = drafts.map(([key, d]) => (
+    <div key={key} className="note-card ant-card note-draft-row">
+      <button type="button" className="note-draft-open" onClick={() => openDraft(key)}
+        aria-label={`Draft ${d.title || 'Untitled'}, ${d.refusal ? 'not saved' : 'not synced'}`}>
+        <strong>{d.title || stripHtml(d.text).slice(0, 60) || 'Untitled'}</strong>
+        <span className="note-sync-marker">Draft · {d.refusal ? 'Not saved' : 'Not synced'}</span>
+      </button>
+      <Button type="text" size="small" aria-label="Discard draft" icon={<DeleteOutlined />} onClick={() => discardDraft(key)} />
+    </div>
+  ));
+
+  const DetailView = liveOn && currentGroupId && detailId && groupNoteById(detailId) ? LiveNoteDetail : NoteDetail;
 
   return (
     <div className="notes-sidebar">
@@ -202,8 +296,13 @@ export default function NotesPanel() {
         </div>
       </div>
 
+      {!detailNote && userId && <RecoveryCards userId={userId} />}
+      {!detailNote && draftRows}
+
       {detailNote
-        ? <NoteDetail
+        ? <DetailView
+            key={detailId}
+            {...(DetailView === LiveNoteDetail ? { userId, onLiveOff: caps.refresh } : {})}
             note={detailNote} noteId={detailId}
             onBack={closeDetail}
             canReply={!!currentGroupId}
@@ -216,7 +315,7 @@ export default function NotesPanel() {
             {groupLoading && currentGroupId && verseList.length === 0
               ? <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '3rem 0' }}><Spin size="default" /></div>
               : verseList.length === 0
-              ? verseEmpty
+              ? (drafts.length ? null : verseEmpty)
               : (() => {
                   const bookGroups = new Map();
                   verseList.forEach(entry => {
@@ -248,7 +347,7 @@ export default function NotesPanel() {
                     </div>,
                     ...entries.map(([id, note, owner, isOwn]) => (
                       <div key={id} style={{ paddingLeft: '0.85rem' }}>
-                        <NoteCard id={id} note={note} owner={owner} isOwn={isOwn}
+                        <NoteCard id={id} note={note} owner={owner} isOwn={isOwn} syncState={syncState(id)}
                           onEdit={openEditor} onDelete={handleDelete} onOpen={openDetail}
                           onNavigateVerse={onNavigateVerse}
                           onShare={onShareNote && canShareNote(note, { owner, isOwn }) ? (nid) => onShareNote(nid, note) : undefined} />

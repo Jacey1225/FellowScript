@@ -80,3 +80,7 @@ defusedxml==0.7.1
 # of which TimeZone.knownTimeZoneIdentifiers on iOS does return, so without
 # this, picking one of those in TimeZonePickerSheet 422s on save).
 tzdata==2026.2
+# api/backend/interactions/collab_*.py: Yjs-compatible CRDT for live group
+# notes. Keep in step with the web/iOS yjs version
+# (docs/architecture/collab-notes-protocol.md).
+pycrdt==0.14.13

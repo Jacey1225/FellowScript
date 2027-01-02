@@ -474,6 +474,7 @@ struct DashboardView: View {
         .sheet(item: $friendNote) { note in
             NoteDetailView(
                 note:     note,
+                liveEnabled: appState.capabilities.isEnabled("live_notes"),
                 userId:   appState.currentUser?.user_id ?? "",
                 username: appState.currentUser?.username ?? "",
                 service:  appState.service
@@ -489,6 +490,7 @@ struct DashboardView: View {
         .sheet(item: $pickupSheetNote) { note in
             NoteDetailView(
                 note:     note,
+                liveEnabled: appState.capabilities.isEnabled("live_notes"),
                 userId:   appState.currentUser?.user_id ?? "",
                 username: appState.currentUser?.username ?? "",
                 service:  appState.service

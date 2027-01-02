@@ -248,6 +248,8 @@ final class AppState: ObservableObject {
         let seq = capabilitiesSeq
         Task { [weak self] in
             guard let self else { return }
+            // Before the fetch, so a lapsed TestFlight session does not read as off first.
+            await self.service.sendTestFlightProof()
             let fetched: FSCapabilities
             var ok = true
             do { fetched = try await self.service.fetchCapabilities() } catch { fetched = .allOff; ok = false }

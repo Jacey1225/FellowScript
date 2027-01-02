@@ -627,6 +627,27 @@ final class NotesViewModel: ObservableObject {
     /// and clear it (see `consumePlanBlock`).
     var lastSaveBlockedByPlan = false
 
+    /// A note saved, created or removed by autosave or a live session.
+    func apply(_ event: NoteSyncEvent, userId: String, username: String) {
+        guard let content = event.content else {
+            notes.removeValue(forKey: event.noteId)
+            return
+        }
+        var note: FSNote
+        if let existing = notes[event.noteId] {
+            note = existing
+        } else {
+            note = FSNote(id: event.noteId, user: userId, username: username, group_id: event.groupId,
+                          timestamp: ISO8601DateFormatter().string(from: Date()))
+        }
+        note.title = content.title.isEmpty ? "Untitled" : content.title
+        note.text = content.html
+        note.verses = content.verses.map { [.string($0.book), .int($0.chapter), .int($0.verse)] }
+        if !event.groupId.isEmpty { note.public = event.isPublic }
+        note.revision = event.revision ?? note.revision
+        notes[event.noteId] = note
+    }
+
     /// Editor `onSave` helper: the error string to hand back to NoteEditorView
     /// after a failed save (`PlanBlock.handledMarker` when the prompt was shown).
     func failedSaveMessage() -> String {

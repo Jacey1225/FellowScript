@@ -51,7 +51,8 @@ class LimitsManager(DBManager):
         if resource == "notes":
             self.cur.execute(
                 "SELECT COUNT(*) FROM notes "
-                "WHERE user_id = %s AND timestamp >= now() - (%s || ' days')::interval",
+                "WHERE user_id = %s AND timestamp >= now() - (%s || ' days')::interval "
+                "AND NOT conflict_copy",  # server-made, never the user's create
                 (user_id, NOTES_WINDOW_DAYS),
             )
         elif resource == "agent_events":

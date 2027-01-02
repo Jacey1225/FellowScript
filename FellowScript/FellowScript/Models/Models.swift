@@ -259,6 +259,8 @@ struct FSNote: Codable, Identifiable {
     var timestamp: String  = ""
     var verses:    [[FSVerseComponent]] = []
     var replies:   [FSNote] = []
+    // Task 20270101-collab-note-editing: the server's write counter for autosave.
+    var revision:  Int?    = nil
 
     var preview: String {
         String(stripHTMLTags(text).prefix(120))
@@ -319,6 +321,7 @@ extension FSNote {
         timestamp = decodeLenient(c, forKey: .timestamp, default: "",                type: "FSNote")
         verses    = decodeLenient(c, forKey: .verses,    default: [[FSVerseComponent]](), type: "FSNote")
         replies   = decodeLenient(c, forKey: .replies,   default: [FSNote](),        type: "FSNote")
+        revision  = decodeLenient(c, forKey: .revision,  default: nil,               type: "FSNote")
     }
 }
 

@@ -250,7 +250,7 @@ final class ReplyComposerSheetRestyleRegressionTests: XCTestCase {
 
     func test_postReplyDraft_networkAndOptimisticAppendLogicUnchanged() throws {
         let source = try noteDetailViewSource()
-        XCTAssertTrue(source.contains("let id = try await service.postReply(draft, noteId: note.id)"),
+        XCTAssertTrue(source.contains("let id = try await service.postReply(draft, noteId: shown.id)"),
                       "postReplyDraft's network call must be unchanged by a visual-only restyle")
         XCTAssertTrue(source.contains("replies.append(draft)"),
                       "postReplyDraft's optimistic local append must be unchanged")

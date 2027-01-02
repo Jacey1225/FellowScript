@@ -69,6 +69,7 @@ struct DeleteAccountSheet: View {
         defer { deleting = false }
         do {
             try await appState.service.deleteUser(userId: userId)
+            NoteDraftStore.shared.removeAll(userId: userId)
             await MainActor.run { dismiss(); appState.signOut() }
         } catch {
             await MainActor.run {

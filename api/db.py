@@ -109,6 +109,9 @@ DDL_MODULES = (
     "ask_ai_usage",
     "ask_ai_library",
     "highlight_sharing",
+    "collab_notes",
+    "note_autosave",
+    "testflight_sessions",
 )
 
 

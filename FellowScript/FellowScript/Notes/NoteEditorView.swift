@@ -103,6 +103,7 @@ struct NoteEditorView: View {
     @EnvironmentObject var appState: AppState
 
     @State private var titleVal    = ""
+    @State private var bodyTouched = false
     // Task 20260903-notes-public-repurpose: repurposed from a visibility
     // flag to a group-edit-permission flag -- whether other members of this
     // note's group may edit it, not whether it's visible to them (visibility
@@ -139,6 +140,20 @@ struct NoteEditorView: View {
     @State private var measuredScreenSize: CGSize = .zero
 
     @StateObject private var rtc = RichTextEditorController()
+    // Autosave and live group notes (task 20270101-collab-note-editing). In
+    // `.legacy` mode nothing here changes the editor.
+    @StateObject private var sync = NoteSyncController()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var closing = false
+    @State private var notSavedDialog: (title: String, message: String)? = nil
+    @State private var confirmDeleteNew = false
+    @State private var showOtherVersion = false
+    /// A draft kept from when autosave was on, opened with the flag off.
+    @State private var leftoverDraft: NoteDraft? = nil
+    /// Live editing is off and the editor holds this group note's text from the
+    /// device or the live session: Save writes it to that note.
+    @State private var heldTarget: NoteDraft? = nil
 
     @FocusState private var titleFocused: Bool
 
@@ -172,12 +187,46 @@ struct NoteEditorView: View {
         // scroll-to-dismiss feel.
         .dismissesKeyboardOnScrollAndTap()
         .onboardingCoach(surfaces: [.noteEditor])
-        .onAppear { populate(); OnboardingEngine.shared.report(.noteEditorOpened) }
+        .onAppear { populate(); startSync(); OnboardingEngine.shared.report(.noteEditorOpened) }
         .onDisappear {
             appState.unsavedNoteEditorActive = false
             OnboardingEngine.shared.surfaceDismissed(.noteEditor)
+            // Inline (iPad), leaving the screen may be a rotation: finalize only on Done.
+            sync.close(finalize: !isInline)
         }
         .task { await loadNoteCharLimit() }
+        .modifier(NoteSyncLifecycle(
+            scenePhase: scenePhase,
+            onForeground: { sync.foreground() },
+            onBackground: { sync.background() }))
+        .onChange(of: titleVal) { _, _ in if sync.mode != .legacy { userChanged() } }
+        .onChange(of: sync.autosave?.replacedContent) { _, content in if let content { show(content) } }
+        .onChange(of: sync.fellBack) { _, fell in if fell { keepTextAfterFallback() } }
+        .onChange(of: sync.isUnsent) { _, unsent in
+            if sync.mode != .legacy { appState.unsavedNoteEditorActive = unsent; reportDraft() }
+        }
+        .confirmationDialog(notSavedDialog?.title ?? "", isPresented: Binding(
+            get: { notSavedDialog != nil }, set: { if !$0 { notSavedDialog = nil } }
+        ), titleVisibility: .visible) {
+            if notSavedDialog?.title == "Not synced yet" {
+                Button("Close") { dismiss(finalizing: true) }
+                Button("Keep editing", role: .cancel) {}
+            } else {
+                Button("Keep editing", role: .cancel) {}
+                Button("Close") { dismiss(finalizing: true) }
+            }
+        } message: {
+            Text(notSavedDialog?.message ?? "")
+        }
+        .confirmationDialog(deleteTitle, isPresented: $confirmDeleteNew, titleVisibility: .visible) {
+            Button(sync.newDraft?.noteId == nil ? "Discard" : "Delete", role: .destructive) {
+                Task { if await sync.discard() { dismiss() } }
+            }
+            Button("Keep", role: .cancel) {}
+        } message: {
+            Text(deleteMessage)
+        }
+        .sheet(isPresented: $showOtherVersion) { otherVersionSheet }
         // Free-plan note cap: shared upgrade prompt above the editor; Subscribe closes the editor.
         // Inline (iPad): the Account sheet shows over the workspace, so the draft stays put.
         // Sheet: closing goes through the same unsaved-draft gate.
@@ -195,7 +244,7 @@ struct NoteEditorView: View {
             reportDraft()
         }
         .onChange(of: draftContent) { _, _ in reportDraft() }
-        .interactiveDismissDisabled(isDirty)
+        .interactiveDismissDisabled(isDirty || sync.autosave?.status == .notSaved || sync.live?.status == .notSaved)
         .preference(key: NoteDraftDirtyKey.self, value: isInline && isDirty)
         .confirmationDialog("Discard changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { dismiss() }
@@ -264,6 +313,9 @@ struct NoteEditorView: View {
                 VStack(spacing: 0) {
                     // ── Header bar (Option C: ghost-chip Cancel, icon-badge Public;
                     // Save relocated to the bottom-right FAB below) ───────────
+                    if sync.mode != .legacy {
+                        syncHeader
+                    } else {
                     HStack {
                         cancelChip
 
@@ -288,6 +340,8 @@ struct NoteEditorView: View {
                     .padding(.horizontal, Theme.spacingMD)
                     .padding(.top, Theme.spacingSM)
                     .padding(.bottom, Theme.spacingXS)
+                    }
+                    syncBanners
                     // Top clearance comes from the real safe area (see body: no
                     // NavigationStack). Do not pad this row from a measured
                     // preference: the 20261206 self-measuring padding relaid only
@@ -295,16 +349,16 @@ struct NoteEditorView: View {
                     // frames, so the cancel chip ended up under the format toolbar.
 
                     // ── Verse bar (mirrors note-editor-verse-bar) ─────────────
-                    if !verseList.isEmpty || !isReadOnly {
+                    if !shownVerses.isEmpty || canType {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: Theme.spacingXS) {
-                                ForEach(Array(verseList.enumerated()), id: \.offset) { i, v in
+                                ForEach(Array(shownVerses.enumerated()), id: \.offset) { _, v in
                                     VerseTag(label: v.label) {
-                                        if !isReadOnly { verseList.remove(at: i) }
+                                        removeVerse(v)
                                     }
                                     .accessibilityLabel("Verse reference: \(v.label). Tap to remove.")
                                 }
-                                if !isReadOnly {
+                                if canType {
                                     Button(action: { openVersePicker() }) {
                                         Text("+ Verse")
                                             .font(.system(size: Theme.fontXS))
@@ -329,7 +383,7 @@ struct NoteEditorView: View {
                     }
 
                     // ── Format toolbar ────────────────────────────────────────
-                    if !isReadOnly {
+                    if canType {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 FormatButton(label: "Bold",      bold: true,           isActive: rtc.isBold)         { rtc.toggleBold() }
@@ -387,14 +441,29 @@ struct NoteEditorView: View {
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: Theme.spacingSM) {
                             // Title
-                            TextField("Title", text: $titleVal, axis: .vertical)
-                                .font(.system(size: Theme.fontDisplayMD, weight: .heavy))
-                                .foregroundColor(Theme.parchment)
-                                .focused($titleFocused)
-                                .submitLabel(.next)
-                                .onSubmit { rtc.textView?.becomeFirstResponder() }
-                                .disabled(isReadOnly)
-                                .accessibilityLabel("Note title")
+                            if sync.mode == .live {
+                                ZStack(alignment: .topLeading) {
+                                    Text("Title")
+                                        .font(.system(size: Theme.fontDisplayMD, weight: .heavy))
+                                        .foregroundColor(Theme.textMuted)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
+                                        .opacity(sync.binding.title.isEmpty ? 1 : 0)
+                                    LiveTitleField(binding: sync.binding, isEditable: canType,
+                                                   focusOnAppear: note == nil,
+                                                   onChange: { titleVal = sync.binding.titleView?.text ?? "" },
+                                                   onReturn: { rtc.textView?.becomeFirstResponder() })
+                                }
+                            } else {
+                                TextField("Title", text: $titleVal, axis: .vertical)
+                                    .font(.system(size: Theme.fontDisplayMD, weight: .heavy))
+                                    .foregroundColor(Theme.parchment)
+                                    .focused($titleFocused)
+                                    .submitLabel(.next)
+                                    .onSubmit { rtc.textView?.becomeFirstResponder() }
+                                    .disabled(isReadOnly)
+                                    .accessibilityLabel("Note title")
+                            }
 
                             // Body — rich text editor / HTML renderer
                             if isReadOnly {
@@ -416,7 +485,8 @@ struct NoteEditorView: View {
                                     RichTextEditorView(
                                         controller:  rtc,
                                         initialHTML: initialEditorHTML,
-                                        placeholder: "Start writing…"
+                                        placeholder: "Start writing…",
+                                        isEditable:  sync.editingEnabled
                                     )
                                     .frame(maxWidth: .infinity, minHeight: 220)
                                     .accessibilityLabel("Note body text")
@@ -469,7 +539,7 @@ struct NoteEditorView: View {
                 // nested sheet negotiates for everything else), sidesteps
                 // the whole ambient container-size propagation chain rather
                 // than depending on it.
-                if !isReadOnly, measuredScreenSize != .zero {
+                if !isReadOnly, sync.mode == .legacy, measuredScreenSize != .zero {
                     saveFAB
                         .position(
                             x: measuredScreenSize.width  - saveFABRadius - saveFABMargin,
@@ -480,6 +550,16 @@ struct NoteEditorView: View {
                 // ── Verse picker submenu overlay (task 20260921-verse-picker-submenu-style)
                 // Floating ZStack layer, same convention as ChatThreadView.swift's
                 // `if showSessionsMenu { sessionsMenuOverlay.zIndex(1) }`.
+                if sync.accessLost {
+                    ZStack {
+                        Theme.bgPage.ignoresSafeArea()
+                        NoteAccessLostView(recovery: sync.live?.recovery ?? sync.autosave?.recovery, userId: sync.userId,
+                                           onRemoved: { sync.live?.discardRecovery() },
+                                           onClose: { dismiss() })
+                    }
+                    .zIndex(2)
+                }
+
                 if showVersePicker {
                     versePickerOverlay
                         .zIndex(1)
@@ -508,14 +588,391 @@ struct NoteEditorView: View {
         VersePicker(
             onSelect: { book, chapter, verse in
                 let ref = VerseRef(book: book, chapter: chapter, verse: verse)
-                if !verseList.contains(where: { $0.book == book && $0.chapter == chapter && $0.verse == verse }) {
-                    verseList.append(ref)
-                }
+                addVerse(ref)
                 closeVersePicker()
             },
             onCancel: { closeVersePicker() },
             reduceMotion: reduceMotion
         )
+    }
+
+    // ── Autosave and live notes ─────────────────────────────────────────────
+
+    private var canType: Bool { !isReadOnly && sync.editingEnabled }
+
+    private var shownVerses: [VerseRef] {
+        sync.mode == .live
+            ? sync.binding.verses.map { VerseRef(book: $0.book, chapter: $0.chapter, verse: $0.verse) }
+            : verseList
+    }
+
+    private func addVerse(_ v: VerseRef) {
+        let verse = CollabVerse(book: v.book, chapter: v.chapter, verse: v.verse)
+        if sync.mode == .live {
+            guard !sync.binding.verses.contains(verse) else { return }
+            sync.binding.verses.append(verse)
+            sync.live?.addVerse(verse)
+        } else {
+            guard !verseList.contains(where: { $0.label == v.label }) else { return }
+            verseList.append(v)
+        }
+        userChanged()
+    }
+
+    private func removeVerse(_ v: VerseRef) {
+        guard canType else { return }
+        if sync.mode == .live {
+            let verse = CollabVerse(book: v.book, chapter: v.chapter, verse: v.verse)
+            sync.binding.verses.removeAll { $0 == verse }
+            sync.live?.removeVerse(verse)
+        } else {
+            verseList.removeAll { $0.label == v.label }
+        }
+        userChanged()
+    }
+
+    /// The editor's content as it would be sent now.
+    private var syncContent: NoteContent {
+        let text = rtc.textView?.attributedText
+        // Untouched content keeps its stored HTML byte for byte.
+        let html = bodyTouched ? (text.map { attributedStringToHTML($0) } ?? rtc.htmlOutput) : initialSyncHTML
+        let title = titleVal == "Untitled" && note?.title == "Untitled" ? "" : titleVal
+        return NoteContent(title: title, html: html,
+                           verses: shownVerses.map { CollabVerse(book: $0.book, chapter: $0.chapter, verse: $0.verse) })
+    }
+
+    private var initialSyncHTML: String { sync.autosave?.content.html ?? sync.newDraft?.content.html ?? baselineHTML }
+
+    private func userChanged() {
+        sync.changed()
+        reportDraft()
+    }
+
+    private func startSync() {
+        let userId = appState.currentUser?.user_id ?? ""
+        let group = note?.group_id ?? groupId
+        var mode = NoteSyncMode.decide(
+            isReply: note?.is_reply ?? false, isReadOnly: isReadOnly, groupId: group, isNew: note == nil,
+            hasRevision: note?.revision != nil,
+            liveNotes: appState.capabilities.isEnabled("live_notes"),
+            autosave: appState.capabilities.isEnabled("note_autosave"))
+        if userId.isEmpty { mode = .legacy }
+        let restored = restoredDraft?.syncDraft
+        if mode == .legacy {
+            // Flag off with a draft left over: shown as unsaved changes, sent only on Save.
+            if !isReadOnly, group.isEmpty, let id = noteId,
+               let draft = NoteDraftStore.shared.draft(forNote: id, userId: userId), draft.unsent, leftoverDraft == nil {
+                leftoverDraft = draft
+                titleVal = draft.content.title
+                verseList = draft.content.verses.map { VerseRef(book: $0.book, chapter: $0.chapter, verse: $0.verse) }
+                DispatchQueue.main.async { rtc.setHTML(draft.content.html) }
+            }
+            if !isReadOnly, !group.isEmpty, note?.is_reply != true { showHeldText(group: group, userId: userId) }
+            return
+        }
+        sync.current = { syncContent }
+        let shown = sync.start(.init(
+            note: note, noteId: noteId, groupId: groupId, userId: userId, mode: mode, restored: restored,
+            content: NoteContent(title: note?.title == "Untitled" ? "" : (note?.title ?? ""), html: baselineHTML,
+                                 verses: verseList.map { CollabVerse(book: $0.book, chapter: $0.chapter, verse: $0.verse) })))
+        if titleVal == "Untitled" { titleVal = "" }
+        sync.binding.controller = rtc
+        if mode == .live {
+            sync.undo.disableUndoRegistration()
+            rtc.liveUndo = sync.undo
+        }
+        rtc.onUserEdit = {
+            bodyTouched = true
+            if mode == .live { sync.binding.bodyChanged() }
+            userChanged()
+        }
+        if let shown, !shown.content.isEmpty { show(shown.content) }
+    }
+
+    /// Live editing is off: group text still only on this device is shown as
+    /// unsaved changes, so it is never stranded. Sent only on Save.
+    private func showHeldText(group: String, userId: String) {
+        guard heldTarget == nil else { return }
+        if let restored = restoredDraft?.syncDraft {
+            if restored.noteId != nil { heldTarget = restored }
+            return
+        }
+        guard note != nil, let id = noteId else { return }
+        let store = NoteDraftStore.shared
+        let draft = store.draft(forNote: id, userId: userId)
+        var content = draft.flatMap { $0.unsent && !$0.content.isEmpty ? $0.content : nil }
+        if let pending = store.pending(id, userId: userId),
+           let document = try? CollabDocument(bundle: NoteSyncEnvironment.bundleSource, clientID: pending.clientId),
+           (try? document.apply(pending.state)) != nil {
+            content = NoteContent(title: document.title, html: document.body.html, verses: document.verses)
+        }
+        guard let content else { return }
+        heldTarget = NoteDraft(key: draft?.key ?? id, noteId: id, groupId: group)
+        show(content)
+        bodyTouched = true
+    }
+
+    /// The text view already holds the text; only the other fields move over.
+    private func keepTextAfterFallback() {
+        titleVal = sync.binding.titleView?.text ?? titleVal
+        verseList = sync.binding.verses.map { VerseRef(book: $0.book, chapter: $0.chapter, verse: $0.verse) }
+        isPublic = sync.fallbackPublic ?? sync.newDraft?.isPublic ?? note?.public ?? isPublic
+        bodyTouched = true
+        rtc.liveUndo = nil
+        rtc.onUserEdit = nil
+        if rtc.textView != nil { rtc.htmlOutput = rtc.currentHTML() }
+        if let id = sync.fallbackNoteId {
+            heldTarget = NoteDraft(key: sync.newDraft?.key ?? id, noteId: id,
+                                   groupId: note?.group_id ?? groupId, isPublic: isPublic)
+        }
+        reportDraft()
+    }
+
+    /// Saves to the note the text belongs to (the parent only knows the note it
+    /// opened, and a new live note already exists on the server).
+    private func saveHeld(_ saved: FSNote, to target: NoteDraft) {
+        guard let id = target.noteId else { return }
+        let userId = appState.currentUser?.user_id ?? ""
+        Task {
+            do {
+                _ = try await appState.service.saveNote(saved, editingId: id, userId: userId)
+                let store = NoteDraftStore.shared
+                store.removePending(id, userId: userId)
+                store.removeDraft(target.key, userId: userId)
+                NoteSyncEvent(noteId: id,
+                              content: NoteContent(title: saved.title, html: saved.text,
+                                                   verses: verseList.map { CollabVerse(book: $0.book, chapter: $0.chapter, verse: $0.verse) }),
+                              groupId: saved.group_id, isPublic: saved.public,
+                              authorUsername: appState.currentUser?.username ?? "").post()
+                isSaving = false
+                dismiss()
+            } catch {
+                isSaving = false
+                if !UpgradePromptCenter.shared.present(for: error) { saveErrorMessage = error.localizedDescription }
+            }
+        }
+    }
+
+    /// Puts stored or newer content into the fields without counting it as an edit.
+    private func show(_ content: NoteContent) {
+        titleVal = content.title
+        verseList = content.verses.map { VerseRef(book: $0.book, chapter: $0.chapter, verse: $0.verse) }
+        bodyTouched = false
+        DispatchQueue.main.async {
+            // A conflict copy or refresh must not move the caret.
+            let selection = rtc.textView?.selectedRange
+            rtc.setHTML(content.html)
+            if let view = rtc.textView, let selection {
+                let length = view.textStorage.length
+                let start = min(selection.location, length)
+                view.selectedRange = NSRange(location: start, length: min(selection.length, length - start))
+            }
+            sync.binding.titleView?.text = content.title
+        }
+    }
+
+    private func dismiss(finalizing: Bool) {
+        sync.close(finalize: finalizing)
+        dismiss()
+    }
+
+    private func finish() {
+        guard !closing else { return }
+        closing = true
+        Task {
+            let question = await sync.done()
+            closing = false
+            if let question {
+                if let counts = sync.autosave?.weeklyLimited == true ? sync.autosave?.weeklyCounts : sync.weeklyCounts {
+                    UpgradePromptCenter.shared.present(for: AppError.limitReached(resource: "notes", used: counts.used, limit: counts.limit))
+                }
+                notSavedDialog = question
+            } else {
+                OnboardingEngine.shared.report(.noteSaved)
+                dismiss(finalizing: true)
+            }
+        }
+    }
+
+    private var statusInfo: NoteStatusInfo? {
+        switch sync.mode {
+        case .legacy: return nil
+        case .autosave: return sync.autosave.flatMap { NoteStatusInfo($0.status) }
+        case .live:
+            if let status = sync.createStatus { return NoteStatusInfo(status) }
+            // A new note shows "Saving…" until the live session has everything.
+            if sync.createdHere, sync.live?.everSynced != true {
+                return sync.newDraft?.unsent == true ? .saving : nil
+            }
+            return sync.live.map { NoteStatusInfo($0.status) }
+        }
+    }
+
+    private var maxFaces: Int { sizeClass == .regular ? 3 : 2 }
+
+    private var showsDiscard: Bool {
+        sync.mode == .live && sync.createdHere && sync.newDraft != nil
+            && !(syncContent.title.isEmpty && syncContent.html.isEmpty && syncContent.verses.isEmpty
+                 && sync.live?.document.body.isEmpty != false)
+    }
+
+    private var syncHeader: some View {
+        VStack(spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.spacingSM) {
+                    NoteStatusLabel(info: statusInfo)
+                    Spacer(minLength: 4)
+                    headerControls
+                }
+                // Large type: the status takes its own line before a target shrinks.
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: Theme.spacingSM) { Spacer(minLength: 0); headerControls }
+                    NoteStatusLabel(info: statusInfo)
+                }
+            }
+        }
+        .padding(.horizontal, Theme.spacingMD)
+        .padding(.top, Theme.spacingSM)
+        .padding(.bottom, Theme.spacingXS)
+        .overlay(alignment: .bottomTrailing) {
+            PresencePill(pill: sync.live?.pill)
+                .padding(.trailing, Theme.spacingMD)
+                .offset(y: 34)
+        }
+        .zIndex(1)
+    }
+
+    @ViewBuilder private var headerControls: some View {
+        if let live = sync.live {
+            PresenceFaces(people: live.people, arrivedRef: live.arrivedRef, maxFaces: maxFaces)
+        }
+        if sync.mode == .live && sync.isOwner {
+            ownerToggle
+        }
+        if showsDiscard {
+            Button { confirmDeleteNew = true } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Theme.textSecondary)
+                    .frame(width: 44, height: 44)
+            }
+            .disabled(sync.newDraft?.noteId != nil && (statusInfo == .offline || statusInfo == .reconnecting))
+            .accessibilityLabel("Discard note")
+            .accessibilityHint(statusInfo == .offline ? "Needs a connection" : "")
+        }
+        Button(action: finish) {
+            ZStack {
+                if closing { ProgressView().tint(Theme.gold) }
+                else {
+                    Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundColor(Theme.gold)
+                }
+            }
+            .frame(width: 48, height: 36)
+            .background(Capsule().fill(Theme.parchment.opacity(0.06)))
+            .overlay(Capsule().stroke(Theme.parchment.opacity(0.12), lineWidth: 1))
+            .frame(minWidth: 44, minHeight: 44)
+        }
+        .accessibilityLabel("Done")
+    }
+
+    /// Owner only, takes effect at once. Icon only on iPhone while others are here.
+    private var ownerToggle: some View {
+        let isOn = sync.isPublic
+        let compact = sizeClass != .regular && sync.live?.people.isEmpty == false
+        let offline = statusInfo == .offline || statusInfo == .reconnecting
+        // Before the note exists this is a local choice.
+        let needsConnection = sync.newDraft?.noteId != nil || !sync.createdHere
+        return Button { sync.setPublic(!isOn) } label: {
+            HStack(spacing: 6) {
+                if sync.live?.settingPublic == true { ProgressView().controlSize(.mini).tint(Theme.gold) }
+                else { Image(systemName: isOn ? "pencil" : "lock").font(.system(size: 12, weight: .semibold)) }
+                if !compact { Text(isOn ? "Group Can Edit" : "Owner Only").font(.system(size: Theme.fontXS)).lineLimit(1).fixedSize() }
+            }
+            .foregroundColor(Theme.textGoldMuted)
+            .padding(.horizontal, compact ? 0 : Theme.spacingMD)
+            .frame(minWidth: compact ? 36 : nil, minHeight: 36)
+            .background(Capsule().fill(Theme.parchment.opacity(0.06)))
+            .overlay(Capsule().stroke(Theme.parchment.opacity(0.12), lineWidth: 1))
+            .frame(minWidth: 44, minHeight: 44)
+        }
+        .disabled(sync.live?.settingPublic == true || (needsConnection && (offline || sync.live?.everSynced != true)))
+        .accessibilityLabel(isOn
+            ? "Other members of this group can edit this note. Tap to make it owner-only."
+            : "Only you can edit this note. Tap to allow other group members to edit it.")
+        .accessibilityHint(needsConnection && offline ? "Needs a connection" : "")
+    }
+
+    @ViewBuilder private var syncBanners: some View {
+        if heldTarget != nil, sync.mode == .legacy {
+            NoteSyncBanner(text: "Live editing is off. Your changes are not synced yet. Tap Save to keep them.")
+        }
+        if let autosave = sync.autosave {
+            if autosave.conflictNotice {
+                NoteSyncBanner(text: "This note changed on another device. Your version is saved as a copy.",
+                               actionTitle: "View other version", action: { showOtherVersion = true },
+                               onDismiss: { autosave.dismissConflict() })
+            }
+            if let banner = autosave.banner {
+                NoteSyncBanner(text: banner, actionTitle: autosave.weeklyLimited ? "See plans" : nil,
+                               action: { NotificationCenter.default.post(name: .fsOpenSubscriptionPlans, object: nil) })
+            }
+            if let recovery = autosave.recovery, !autosave.accessLost, !recovery.text.isEmpty {
+                NoteRecoveryCard(recovery: recovery, userId: sync.userId) { dismiss() }
+            }
+        }
+        if sync.mode == .live {
+            if let banner = liveBanner {
+                NoteSyncBanner(text: banner, actionTitle: sync.weeklyCounts != nil ? "See plans" : nil,
+                               action: { NotificationCenter.default.post(name: .fsOpenSubscriptionPlans, object: nil) })
+            }
+            if let recovery = sync.live?.recovery, sync.live?.ended != .accessLost {
+                NoteRecoveryCard(recovery: recovery, userId: sync.userId) { sync.live?.discardRecovery() }
+            }
+        }
+    }
+
+    private var liveBanner: String? {
+        if let banner = sync.createBanner { return banner }
+        guard let live = sync.live else { return nil }
+        if live.ended == .outdated { return "Update FellowScript to edit this shared note. Your changes are kept on this device." }
+        if live.ended == .signedOut { return "Sign in again to keep editing. Your changes are kept on this device." }
+        if let refusal = live.refusal { return refusal }
+        if let error = live.publicError { return error }
+        if live.everSynced, !live.canEdit { return "The owner turned off group editing." }
+        if live.status == .offline {
+            if !live.everSynced { return "You can read this note. Editing starts when you reconnect." }
+            return live.isUnacked
+                ? "You're offline. Changes are kept on this device and will sync when you reconnect."
+                : "You're offline. This note may be out of date."
+        }
+        return live.notice
+    }
+
+    private var deleteTitle: String { sync.newDraft?.noteId == nil ? "Discard this draft?" : "Delete this note?" }
+    private var deleteMessage: String {
+        guard sync.newDraft?.noteId != nil else { return "Your text will be lost." }
+        if let person = sync.live?.people.first {
+            return "\(person.username) is here now. Deleting removes it for everyone."
+        }
+        return "It will be removed for everyone in your group."
+    }
+
+    private var otherVersionSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.spacingMD) {
+                Text("Other version")
+                    .font(.inter(Theme.fontXS)).foregroundColor(Theme.textSecondary)
+                Text(sync.autosave?.otherVersion?.title ?? "")
+                    .font(.system(size: Theme.fontDisplayMD, weight: .heavy)).foregroundColor(Theme.parchment)
+                NoteHTMLView(html: sync.autosave?.otherVersion?.html ?? "")
+                Button("Close") { showOtherVersion = false }
+                    .font(.inter(Theme.fontSM, weight: .semibold)).foregroundColor(Theme.gold)
+                    .frame(minHeight: 44)
+            }
+            .padding(Theme.spacingLG)
+        }
+        .warmBloomBackground()
+        .preferredColorScheme(.dark)
     }
 
     // ── Header controls (Option C — ghost-chip Cancel, icon-badge Public,
@@ -650,11 +1107,22 @@ struct NoteEditorView: View {
     }
     private func reportDraft() {
         guard isInline else { return }
-        onDraftChange?(isDirty ? draftContent : nil)
+        if sync.mode != .legacy {
+            // Carried across a rotation even when saved, so the same note stays open.
+            guard let stash = sync.stash, !stash.content.isEmpty || stash.noteId != nil else { onDraftChange?(nil); return }
+            var content = draftContent
+            content.syncDraft = stash
+            onDraftChange?(content)
+            return
+        }
+        var content = draftContent
+        content.syncDraft = heldTarget
+        onDraftChange?(isDirty ? content : nil)
     }
     /// Read-only views and a save in flight never prompt.
     private var isDirty: Bool {
-        !isReadOnly && !isSaving
+        // Autosaved and live notes are already on the device: never a discard prompt.
+        !isReadOnly && !isSaving && sync.mode == .legacy
             && NoteDraftGuard.isDirty(baseline: baselineSnapshot, current: currentSnapshot)
     }
 
@@ -671,6 +1139,7 @@ struct NoteEditorView: View {
         }
         // Re-mount after a rotation: put back exactly what the user had typed.
         if let r = restoredDraft {
+            bodyTouched = true
             titleVal  = r.title
             isPublic  = r.isPublic
             verseList = r.verses.map { VerseRef(book: $0.book, chapter: $0.chapter, verse: $0.verse) }
@@ -708,7 +1177,7 @@ struct NoteEditorView: View {
             case .warn: return "Approaching the limit."
             case .over:
                 let over = NoteLength.format(count - limit)
-                let base = blocked ? "\(over) characters over. Shorten your note to save. Your text is kept."
+                let base = blocked || sync.mode != .legacy ? "\(over) characters over. Shorten your note to save. Your text is kept."
                                    : "\(over) characters over. Saving is allowed only if you shorten it."
                 return isSubscribedPlan == false ? base + " Upgrade for a higher limit." : base
             }
@@ -745,6 +1214,7 @@ struct NoteEditorView: View {
             if let usage = try await appState.service.fetchUsage(userId: uid),
                let nc = usage.note_chars, nc.limit > 0 {
                 noteCharLimit = nc.limit
+                sync.autosave?.charLimit = nc.limit
                 isSubscribedPlan = usage.subscribed
             }
         } catch {
@@ -800,6 +1270,28 @@ struct NoteEditorView: View {
             verses:    verseList.map { [.string($0.book), .int($0.chapter), .int($0.verse)] },
             replies:   note?.replies ?? []
         )
+        if var draft = leftoverDraft {
+            // The draft has its own base revision: a newer server copy is kept too.
+            draft.content = NoteContent(title: titleVal, html: html,
+                                        verses: verseList.map { CollabVerse(book: $0.book, chapter: $0.chapter, verse: $0.verse) })
+            draft.unsent = true
+            let userId = appState.currentUser?.user_id ?? ""
+            NoteDraftStore.shared.save(draft, userId: userId)
+            Task {
+                await NoteAutosaveSession.flushStored(draft, userId: userId, api: NoteSyncEnvironment.api, store: .shared)
+                isSaving = false
+                if NoteDraftStore.shared.draft(forNote: noteId ?? "", userId: userId)?.unsent == true {
+                    saveErrorMessage = "Couldn't save. Your draft is kept on this device."
+                } else {
+                    dismiss()
+                }
+            }
+            return
+        }
+        if let target = heldTarget {
+            saveHeld(saved, to: target)
+            return
+        }
         Task {
             let errorMessage = await onSave?(saved)
             isSaving = false
@@ -808,9 +1300,29 @@ struct NoteEditorView: View {
             } else if let errorMessage {
                 saveErrorMessage = errorMessage
             } else {
+                // A kept draft opened with autosave off is now saved.
+                if let draft = restoredDraft?.syncDraft {
+                    NoteDraftStore.shared.removeDraft(draft.key, userId: appState.currentUser?.user_id ?? "")
+                }
                 dismiss()
             }
         }
+    }
+}
+
+/// Foreground, background and network return for an open editor.
+private struct NoteSyncLifecycle: ViewModifier {
+    let scenePhase: ScenePhase
+    let onForeground: () -> Void
+    let onBackground: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { onForeground() }
+                if phase == .background { onBackground() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NoteSyncCenter.networkReturned)) { _ in onForeground() }
     }
 }
 

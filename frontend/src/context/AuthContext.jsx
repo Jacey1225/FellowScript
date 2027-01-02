@@ -4,6 +4,7 @@ import { resetSessionEnded } from '../lib/sessionEnd.js';
 import { clearProfileCache } from '../lib/profileCache.js';
 import { clearPendingPurchase } from '../lib/pendingPurchase.js';
 import { clearPendingInvite, clearPendingExplore } from '../lib/pendingInvite.js';
+import { clearOnSignOut } from '../lib/noteStore.js';
 
 const AuthContext = createContext(null);
 
@@ -32,6 +33,7 @@ export function AuthProvider({ children }) {
     // the only way to actually invalidate it (clearing local state alone
     // would leave the session live and reusable).
     fetch(`${API}/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
+    clearOnSignOut(getStoredUser()?.user_id);
     sessionStorage.removeItem('user');
     localStorage.removeItem('fs_user');
     localStorage.removeItem('last_page');

@@ -331,7 +331,7 @@ final class NoteReplySectionTests: XCTestCase {
             "the hairline/label/card-list/\"See all\" machinery must stay gated on a non-empty replies list -- still earned by content, unlike the composer pill"
         )
         XCTAssertTrue(
-            source.contains("private var isGroupNote: Bool { !note.group_id.isEmpty }"),
+            source.contains("private var isGroupNote: Bool { !shown.group_id.isEmpty }"),
             "isGroupNote must be derived purely from group_id, matching the mid-task group-notes-only correction"
         )
     }

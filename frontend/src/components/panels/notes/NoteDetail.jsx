@@ -9,7 +9,7 @@ const { TextArea } = Input;
 const { Text } = Typography;
 
 // ── Note detail ───────────────────────────────────────────────────────────────
-export default function NoteDetail({ note, noteId, onBack, canReply, onReply, replies, repliesLoading, onNavigateVerse, onShare }) {
+export default function NoteDetail({ note, noteId, onBack, canReply, onReply, replies, repliesLoading, onNavigateVerse, onShare, status = null }) {
   const [replyText, setReplyText] = useState('');
   const [replying,  setReplying]  = useState(false);
   const verses = validVerses(note?.verses);
@@ -36,6 +36,7 @@ export default function NoteDetail({ note, noteId, onBack, canReply, onReply, re
         )}
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: '0.85rem 0.6rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        {status}
         <NoteBody html={note?.text} />
         {verses.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>

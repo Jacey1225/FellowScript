@@ -1,13 +1,13 @@
 import React from 'react';
 import { Button, Typography, Tag } from 'antd';
-import { EditOutlined, DeleteOutlined, SendOutlined } from '@ant-design/icons';
+import { EditOutlined, DeleteOutlined, SendOutlined, DisconnectOutlined } from '@ant-design/icons';
 import VerseChip from './VerseChip.jsx';
 import { fmtDate, validVerses, stripHtml } from './noteFormat.js';
 
 const { Text } = Typography;
 
 // ── Note card ─────────────────────────────────────────────────────────────────
-export default function NoteCard({ id, note, owner, isOwn, onEdit, onDelete, onOpen, onNavigateVerse, onShare }) {
+export default function NoteCard({ id, note, owner, isOwn, onEdit, onDelete, onOpen, onNavigateVerse, onShare, syncState = null }) {
   const verses  = validVerses(note.verses);
   // A personal note (no owner label shown) is always the caller's own, and
   // an author can always edit/delete their own note. A non-owner group
@@ -36,6 +36,11 @@ export default function NoteCard({ id, note, owner, isOwn, onEdit, onDelete, onO
               meaningful (and only shown) on a group note. */}
           {owner && note.public && <Tag style={{ marginLeft: 6, fontSize: '0.52rem', letterSpacing: '0.12em' }}>Editable</Tag>}
           {owner && <Tag color="gold" style={{ marginLeft: 4, fontSize: '0.52rem' }}>{owner}</Tag>}
+          {syncState && (
+            <span className="note-sync-marker" style={syncState === 'Not saved' ? { color: '#ff9c8f' } : undefined}>
+              <DisconnectOutlined aria-hidden="true" /> {syncState}
+            </span>
+          )}
         </Text>
         {(canEdit || canDelete || onShare) && (
           <div style={{ display: 'flex', gap: 2, flexShrink: 0 }} onClick={e => e.stopPropagation()}>

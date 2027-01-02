@@ -3,7 +3,12 @@ from psycopg2.errors import UniqueViolation
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
+import asyncio
 from routes.notes import notes_router
+from routes.notes_ws import notes_ws_router
+from backend.interactions.collab_notes import manager as live_notes
+from backend.interactions import note_autosave
+from constants import ALLOWED_WEB_ORIGINS
 from routes.messaging import ws_router, chime_router
 from routes.community import group_router, friend_router
 from routes.filtering import filter_router, sorting_router
@@ -281,7 +286,16 @@ async def lifespan(_: FastAPI):
     # in __init__.
     from routes.messaging import manager as ws_manager
     ws_manager.start_heartbeat()
+    # Finish any live-note copy a crash left behind; never blocks the boot.
+    try:
+        live_notes.materialize_dirty()
+    except Exception as e:  # noqa: BLE001
+        logger.error("live note boot recovery failed: %s", type(e).__name__)
+    # Finishes new notes whose client never did (announce once, or remove if empty).
+    cleanup = asyncio.create_task(note_autosave.cleanup_forever())
     yield
+    cleanup.cancel()
+    live_notes.shutdown()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -376,11 +390,7 @@ app.add_exception_handler(NoSummarizableContentError, _no_summarizable_content_h
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "https://fellowscript.com",
-        "https://www.fellowscript.com",
-        "http://localhost:5173",
-    ],
+    allow_origins=list(ALLOWED_WEB_ORIGINS),
     allow_methods=["*"],
     allow_headers=["*"],
     # Explicit rather than relying on the library default (False): the
@@ -394,6 +404,7 @@ app.add_middleware(
 )
 
 app.include_router(notes_router)
+app.include_router(notes_ws_router)
 app.include_router(ws_router)
 app.include_router(chime_router)
 app.include_router(group_router)
